@@ -116,5 +116,5 @@ class TestLeistenEinlesen(IntegrationTestCase):
 
 	def test_alle_eigenen_dateien(self):
 		namen = {p.split("/")[-1] for p in navigation._eigene_dateien()}
-		self.assertTrue({"traeger_complete.json", "vertraege_und_abrechnung.json", "bank_und_belege.json", "ein-_und_austritt.json"} <= namen)
-		self.assertEqual(len(navigation._eigene_dateien()), 5)
+		self.assertTrue({"traeger_complete.json", "vertraege_und_abrechnung.json", "bank_und_belege.json", "ein-_und_austritt.json", "helpdesk.json"} <= namen)
+		self.assertEqual(len(navigation._eigene_dateien()), 6)
