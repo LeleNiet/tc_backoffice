@@ -154,6 +154,12 @@ def kacheln(bootinfo):
 	for name, app in eingehaengte_leisten().items():
 		if name in leisten and app in frappe.get_installed_apps():
 			leisten[name]["app"] = app
+	# Die Kachel öffnet /desk/traeger-complete; der Desk nimmt dafür die erste Leiste, die den Workspace führt.
+	# Liegt eine weitere Leiste im Modul (auf dem Mac 5.12.: alte Datei „Ein- und Austritt“), landete der Klick dort
+	# statt in App Control. Den Workspace führt deshalb nur die Leiste „Traeger Complete“.
+	for name, andere in leisten.items():
+		if name != MODUL and MODUL in (andere.get("workspaces") or []):
+			andere["workspaces"] = [w for w in andere["workspaces"] if w != MODUL]
 
 
 def eingehaengte_leisten() -> dict[str, str]:
