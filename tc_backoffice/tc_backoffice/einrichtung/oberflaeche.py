@@ -7,11 +7,11 @@ rotes Band „TEST“ und der Name den Zusatz, damit niemand Test und Produktion
 import frappe
 
 NAME = "Träger Complete"
-# Quadratisches Symbol auf eigenem farbigem Grund: Frappe zeigt dieses Logo oben links in der
-# Kopfzeile (hell und dunkel), auf der Anmeldeseite und in E-Mails. Ein breites Logo schiebt
-# in der Kopfzeile die Suche aus der Mitte, ein Schriftzug wäre im Dunkelmodus unlesbar.
+# Träger-Complete-Logo mit dunklem Schriftzug: Frappe zeigt es oben links auf dem
+# Startbildschirm, auf der Anmeldeseite und in E-Mails (Wunsch Nutzer 5.12.2026).
+# public/css/kopfzeile.css hält die Suche mittig und tauscht im Dunkelmodus auf den hellen Schriftzug.
 MARKE = "/assets/tc_backoffice/images/marke/"
-LOGO = MARKE + "app-kachel.svg"
+LOGO = MARKE + "logo-waagerecht-hell.svg"
 
 # Kacheln auf dem Schreibtisch: kurze deutsche Namen ohne Frappe/ERPNext (sipgate bleibt
 # sipgate), eigenes Symbol, wo die App keines hat. Frappe baut die Liste beim Anmelden (bootinfo.app_data); geändert wird sie
