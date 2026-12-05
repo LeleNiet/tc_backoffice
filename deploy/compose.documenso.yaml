@@ -1,0 +1,75 @@
+# BO-14: Documenso Community Edition für die elektronische Unterschrift (sign.traeger-complete.de).
+# Eigener Compose-Stapel neben dem Backoffice, auf test-office und in der Produktion gleich.
+#
+# Start:  docker compose -f deploy/compose.documenso.yaml --env-file /etc/tc/documenso.env up -d
+#
+# Alle Geheimnisse stehen in der Datei /etc/tc/documenso.env auf dem Server (aus 1Password),
+# nie im Repository. Fehlt eine Pflichtangabe, bricht Compose mit Meldung ab (${…:?}).
+# Das Zertifikat zum Versiegeln liegt als PKCS#12-Datei unter /etc/tc/documenso-cert.p12
+# (Besitzer UID 1001, nur lesbar), das Passwort dazu in DOCUMENSO_SIGNING_PASSPHRASE.
+#
+# Danach in Documenso einmal einrichten (Konto, Team, Vorlagen mit Fassungsnummer im Titel):
+# - API-Schlüssel des Teams anlegen -> TC_DOCUMENSO_SCHLUESSEL im Container des Backoffice
+# - Webhook auf https://office.traeger-complete.de/api/method/tc_backoffice.vertrag.documenso_meldung
+#   mit den Ereignissen DOCUMENT_COMPLETED, DOCUMENT_REJECTED, DOCUMENT_CANCELLED und einem
+#   zufälligen Geheimnis -> TC_DOCUMENSO_GEHEIMNIS im Container des Backoffice
+# - In den Team-Einstellungen „Signaturprotokoll an das Dokument anhängen“ einschalten
+# - Je Vorlage Vorlagen-ID, Empfänger-ID und Fassung im Desk unter „TC Vertragsvorlage“ eintragen
+name: tc-documenso
+
+services:
+  database:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: documenso
+      POSTGRES_PASSWORD: ${DOCUMENSO_DB_PASSWORD:?DOCUMENSO_DB_PASSWORD fehlt}
+      POSTGRES_DB: documenso
+    volumes:
+      - datenbank:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U documenso -d documenso]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [intern]
+
+  documenso:
+    # Fester, geprüfter Stand (v2.22.0). Anheben nur nach Test auf test-office, wie die übrigen Apps.
+    image: documenso/documenso:v2.22.0@sha256:f9976d2142d34ee89506e161b0a5ec859a0c327f3fe0a398b46d3941fc8dd35e
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      NEXTAUTH_SECRET: ${DOCUMENSO_NEXTAUTH_SECRET:?DOCUMENSO_NEXTAUTH_SECRET fehlt}
+      NEXT_PRIVATE_ENCRYPTION_KEY: ${DOCUMENSO_ENCRYPTION_KEY:?DOCUMENSO_ENCRYPTION_KEY fehlt}
+      NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY: ${DOCUMENSO_ENCRYPTION_SECONDARY_KEY:?DOCUMENSO_ENCRYPTION_SECONDARY_KEY fehlt}
+      NEXT_PUBLIC_WEBAPP_URL: ${DOCUMENSO_URL:-https://sign.traeger-complete.de}
+      NEXT_PRIVATE_INTERNAL_WEBAPP_URL: http://localhost:3000
+      NEXT_PRIVATE_DATABASE_URL: postgres://documenso:${DOCUMENSO_DB_PASSWORD}@database:5432/documenso
+      NEXT_PRIVATE_DIRECT_DATABASE_URL: postgres://documenso:${DOCUMENSO_DB_PASSWORD}@database:5432/documenso
+      NEXT_PUBLIC_UPLOAD_TRANSPORT: database
+      NEXT_PUBLIC_DISABLE_SIGNUP: "true"
+      NEXT_PRIVATE_SMTP_TRANSPORT: smtp-auth
+      NEXT_PRIVATE_SMTP_HOST: ${DOCUMENSO_SMTP_HOST:?DOCUMENSO_SMTP_HOST fehlt}
+      NEXT_PRIVATE_SMTP_PORT: ${DOCUMENSO_SMTP_PORT:-587}
+      NEXT_PRIVATE_SMTP_USERNAME: ${DOCUMENSO_SMTP_USERNAME:?DOCUMENSO_SMTP_USERNAME fehlt}
+      NEXT_PRIVATE_SMTP_PASSWORD: ${DOCUMENSO_SMTP_PASSWORD:?DOCUMENSO_SMTP_PASSWORD fehlt}
+      NEXT_PRIVATE_SMTP_FROM_NAME: Träger Complete
+      NEXT_PRIVATE_SMTP_FROM_ADDRESS: ${DOCUMENSO_SMTP_FROM:-vertrag@traeger-complete.de}
+      NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: /opt/documenso/cert.p12
+      NEXT_PRIVATE_SIGNING_PASSPHRASE: ${DOCUMENSO_SIGNING_PASSPHRASE:?DOCUMENSO_SIGNING_PASSPHRASE fehlt}
+    volumes:
+      - /etc/tc/documenso-cert.p12:/opt/documenso/cert.p12:ro
+    # Nur lokal am Server; nach außen geht es über den Reverse Proxy mit HTTPS.
+    ports:
+      - 127.0.0.1:${DOCUMENSO_PORT:-3000}:3000
+    networks: [intern]
+
+volumes:
+  datenbank:
+
+networks:
+  intern:

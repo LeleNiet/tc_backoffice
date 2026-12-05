@@ -17,6 +17,7 @@ from tc_backoffice.einrichtung import (
 	rechte,
 	team,
 	termine_telefonie,
+	vertrag,
 	vertrieb,
 	wechsel,
 )
@@ -35,4 +36,5 @@ def einrichten():
 	rechnung.einrichten()
 	team.einrichten()
 	termine_telefonie.einrichten()
+	vertrag.einrichten()
 	frappe.db.commit()

@@ -44,8 +44,9 @@ doc_events = {
 		"on_update": "tc_backoffice.vertrieb.lead_geaendert",
 	},
 	"CRM Deal": {
-		"validate": "tc_backoffice.vertrieb.deal_pruefen",
-		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
+		# BO-14: „Gewonnen“ nur mit Unterschrift, Vertrag in der Stufe „Vertrag“ verschicken
+		"validate": ["tc_backoffice.vertrieb.deal_pruefen", "tc_backoffice.vertrag.deal_pruefen"],
+		"on_update": ["tc_backoffice.vertrieb.deal_geaendert", "tc_backoffice.vertrag.deal_geaendert"],
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
 	# BO-07: Abo-Modul fest eingestellt, Kündigung nur über die eigene App
@@ -101,6 +102,8 @@ scheduler_events = {
 		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
 		# BO-19: kurz nach Mitternacht Konten zum Eintritt anlegen und zum Austritt sperren
 		"5 0 * * *": ["tc_backoffice.team.taeglich"],
+		# BO-14: Erinnerung an die Unterschrift, täglich um 9 Uhr Serverzeit
+		"0 9 * * *": ["tc_backoffice.vertrag.erinnern"],
 	},
 	"daily": [
 		"tc_backoffice.abgleich.tagesstand",
