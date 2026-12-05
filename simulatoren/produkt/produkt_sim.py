@@ -36,6 +36,8 @@ MAX_PDF = 5 * 1024 * 1024
 NUR_LESEN_JE_STUNDE = int(os.environ.get("SIM_NUR_LESEN_JE_STUNDE", "20"))
 KUNDENNUMMER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Wie src/lib/mail-sperrliste.ts
+DOMAIN = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
 KURZNAME = re.compile(r"^[a-z0-9-]{3,40}$")
 # Pakete und KI (Pflege aus dem Backoffice): Funktionskatalog wie im Produkt, Namen erfunden
 # Funktionskatalog und erste Belegung der Pakete wie im Produkt (Kopie: tc_backoffice/produkt_katalog.json, Test prüft Gleichheit)
@@ -118,6 +120,12 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 			"ki_schluessel": {"smart": None, "pruefstand": None},
 			"anweisungen": [],
 			"ki_traeger": {},
+			# Plattform-Einstellungen, die das Backoffice pflegt (plans.ts PLATFORM_SETTING_CATALOG)
+			"einstellungen": {
+				"plans.change_on": {"wert": "any_day", "stand": 0, "geaendert_am": None},
+				"mail.blocked_domains": {"wert": ["azav-pilot.de"], "stand": 0, "geaendert_am": None},
+				"startseite.wetter": {"wert": False, "stand": 0, "geaendert_am": None},
+			},
 		}
 	)
 	for i in range(anzahl if anzahl is not None else int(os.environ.get("SIM_MANDANTEN", "3"))):
@@ -349,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
 		if t == ["wartung"] and methode == "DELETE":
 			zustand["wartung"] = None
 			return self.antwort(204)
-		if t and t[0] in ("pakete", "ki"):
+		if t and t[0] in ("pakete", "ki", "einstellungen"):
 			return self.plattform(methode, t, d)
 		if len(t) >= 2 and t[0] == "mandanten":
 			m = self.mandant(t[1])
@@ -405,6 +413,8 @@ class Handler(BaseHTTPRequestHandler):
 			return self.antwort(200, pakete_uebersicht())
 		if t == ["pakete"] and methode == "PUT":
 			return self.pakete_speichern(d)
+		if len(t) == 2 and t[0] == "einstellungen":
+			return self.einstellung(methode, t[1], d)
 		if t == ["ki"] and methode == "GET":
 			return self.antwort(200, ki_stand())
 		if t == ["ki"] and methode == "PUT":
@@ -419,6 +429,29 @@ class Handler(BaseHTTPRequestHandler):
 				return self.fehler(404, "nicht_gefunden", "Fassung unbekannt")
 			return self.anweisung(d["basis_nummer"], alt["text"], f"Rückfall auf Fassung {d['nummer']}", {"rueckfall_auf": d["nummer"]})
 		return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")
+
+	def einstellung(self, methode: str, schluessel: str, d: dict):
+		e = zustand["einstellungen"].get(schluessel)
+		if e is None:
+			return self.fehler(404, "nicht_gefunden", "Einstellung unbekannt")
+		if methode == "GET":
+			return self.antwort(200, e)
+		if methode != "PUT":
+			return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")
+		wert = d.get("wert")
+		gueltig = {
+			"plans.change_on": lambda w: w in ("any_day", "month_start"),
+			"mail.blocked_domains": lambda w: isinstance(w, list) and len(w) <= 50 and len(set(w)) == len(w) and all(isinstance(x, str) and DOMAIN.match(x) for x in w),
+			"startseite.wetter": lambda w: isinstance(w, bool),
+		}[schluessel]
+		if not gueltig(wert):
+			return self.fehler(422, "ungueltig", f"Wert für {schluessel} ungültig")
+		if wert == e["wert"]:
+			return self.antwort(200, e)
+		if d.get("stand") != e["stand"]:
+			return self.fehler(409, "stand_veraltet", "Die Einstellung wurde inzwischen geändert")
+		e.update({"wert": wert, "stand": e["stand"] + 1, "geaendert_am": iso(jetzt())})
+		return self.antwort(200, e)
 
 	def pakete_speichern(self, d: dict):
 		if d["ab"] not in ("sofort", "monatserster") or sorted(p["paket"] for p in d["pakete"]) != sorted(PAKETE):

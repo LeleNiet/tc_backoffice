@@ -568,7 +568,7 @@ def ki_traeger_aufruf(nutzlast: dict):
 @frappe.whitelist()
 def abholen(was: str = "alles") -> bool:
 	"""Stand aus dem Produkt holen (beim Öffnen einer Maske und auf Knopfdruck). Gibt zurück, ob sich etwas änderte."""
-	lesbar = any(frappe.has_permission(d, "read") for d in (PAKETE_DT, KI, "TC KI Anweisung"))
+	lesbar = any(frappe.has_permission(d, "read") for d in (PAKETE_DT, KI, "TC KI Anweisung", "TC Plattform Einstellungen"))
 	if not lesbar:
 		frappe.throw(_("Keine Berechtigung."), frappe.PermissionError)
 	if not dienst_aktiv("produkt"):
@@ -581,6 +581,8 @@ def abholen(was: str = "alles") -> bool:
 			geaendert |= ki_uebernehmen(aufruf("GET", "/ki")[1] or {})
 		if was in ("alles", "anweisungen"):
 			geaendert |= anweisungen_abholen()
+		if was in ("alles", "einstellungen"):
+			geaendert |= frappe.get_attr("tc_backoffice.plattform_einstellungen.abholen")()
 	except ProduktFehler as e:
 		if frappe.request:
 			frappe.msgprint(_("Das Produkt ist gerade nicht erreichbar ({0}). Angezeigt wird der zuletzt gelesene Stand.").format(e.kennung), indicator="orange")
