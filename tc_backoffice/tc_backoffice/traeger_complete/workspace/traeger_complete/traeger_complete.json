@@ -18,7 +18,7 @@
  "is_hidden": 0,
  "label": "Traeger Complete",
  "links": [],
- "modified": "2026-12-05 20:30:00.000000",
+ "modified": "2026-12-06 08:00:00.000000",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
@@ -38,38 +38,31 @@
    "color": "Grey"
   },
   {
-   "label": "KI",
-   "link_to": "TC KI Einstellungen",
-   "type": "DocType",
+   "label": "Nutzung",
+   "link_to": "tc-nutzung",
+   "type": "Page",
    "doc_view": "",
    "color": "Grey"
   },
   {
-   "label": "Mandanten",
-   "link_to": "TC Mandantenstatus",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Was ist neu?",
+   "label": "Was ist neu? (Pflege)",
    "link_to": "TC Neuigkeit",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"
   },
   {
-   "label": "Geplante Aktualisierungen",
+   "label": "Geplante Aktualisierung",
    "link_to": "TC Aktualisierung",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"
   },
   {
-   "label": "Preisänderungen",
-   "link_to": "TC Preisaenderung",
-   "type": "DocType",
-   "doc_view": "List",
+   "label": "KI",
+   "link_to": "tc-ki",
+   "type": "Page",
+   "doc_view": "",
    "color": "Grey"
   },
   {
@@ -96,13 +89,6 @@
   {
    "label": "Tagesstand",
    "link_to": "TC Tagesstand",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Fassungen der Anweisungen",
-   "link_to": "TC KI Anweisung",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"

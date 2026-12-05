@@ -33,7 +33,7 @@ class TestLeiste(IntegrationTestCase):
 		leisten = get_module_sidebars()
 		app_control = {i.get("link_to") for i in leisten["Traeger Complete"]["items"]}
 		erp = {i.get("link_to") for n in ("Verträge und Abrechnung", "Bank und Belege") for i in leisten[n]["items"]}
-		for ziel in ("TC Vertrag", "Subscription", "TC Rechnungslauf", "Dunning", "TC Beleg", "TC Lastschrift", "TC Lastschriftgebuehren"):
+		for ziel in ("TC Vertrag", "Subscription", "TC Rechnungslauf", "Dunning", "TC Beleg", "TC Lastschrift", "TC Lastschriftgebuehren", "TC Preisaenderung"):
 			self.assertIn(ziel, erp)
 			self.assertNotIn(ziel, app_control)
 		self.assertIn("TC Lohnbericht", {i.get("link_to") for i in leisten["Ein- und Austritt"]["items"]})

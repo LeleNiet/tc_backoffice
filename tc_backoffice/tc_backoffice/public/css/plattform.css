@@ -64,7 +64,6 @@
 .tcp-seitensymbol svg { width: 22px; height: 22px; }
 .tcp-kopf-aktionen { display: flex; gap: 8px; flex-wrap: wrap; }
 .tcp-beschreibung { margin: 0; color: var(--tcp-leise); font-size: 15px; }
-.tcp-unterzeile { color: var(--tcp-leise); font-size: 15px; margin: -2px 0 0; }
 
 /* Knöpfe: Kapselform */
 .tcp-knopf { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 500; cursor: pointer; border: 1px solid var(--tcp-text); background: var(--tcp-flaeche); color: var(--tcp-text); white-space: nowrap; }
@@ -103,8 +102,6 @@ button.tcp-kennzahl { cursor: pointer; }
 .tcp-karte-aktion { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .tcp-karte-inhalt { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .tcp-karte-inhalt > p { margin: 0; color: var(--tcp-leise); line-height: 1.45; }
-.tcp-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .tcp-paar { grid-template-columns: 1fr; } }
 
 /* Angaben als weiße Kacheln */
 .tcp-angaben { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -114,13 +111,6 @@ button.tcp-kennzahl { cursor: pointer; }
 .tcp-angabe-wert { font-size: 15px; word-break: break-word; }
 
 /* Weg der Einrichtung: vier Schritte */
-.tcp-weg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.tcp-weg-schritt { padding: 12px 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 2px; }
-.tcp-weg-schritt strong { font-weight: 500; }
-.tcp-weg-schritt span { font-size: 13px; color: var(--tcp-leise); }
-.tcp-weg-schritt.tcp-erledigt { background: var(--tcp-erfolg-leise); color: var(--tcp-erfolg); }
-.tcp-weg-schritt.tcp-erledigt span { color: var(--tcp-erfolg); }
-.tcp-weg-schritt.tcp-laeuft { background: var(--tcp-akzent-leise); color: var(--tcp-akzent); }
 
 /* Kapsel mit Zeichen */
 .tcp-kapsel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--tcp-text); white-space: nowrap; }
@@ -148,13 +138,11 @@ button.tcp-kennzahl { cursor: pointer; }
 
 /* Liste: Werkzeugzeile, weiße Tabelle mit Rundung, Fußzeile */
 .tcp-liste { display: flex; flex-direction: column; gap: 12px; }
-.tcp-liste-flaeche { padding: 20px; border-radius: 22px; background: var(--tcp-bereich); }
 .tcp-werkzeuge { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .tcp-suche { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 10px; background: var(--tcp-flaeche); border: 1px solid var(--tcp-linie); margin: 0; min-width: 220px; }
-.tcp-liste:not(.tcp-liste-flaeche) .tcp-suche { margin-left: auto; border-radius: 999px; background: var(--tcp-kachel); border-color: transparent; min-width: 280px; }
+.tcp-liste .tcp-suche { margin-left: auto; border-radius: 999px; background: var(--tcp-kachel); border-color: transparent; min-width: 280px; }
 .tcp-suche svg { width: 15px; height: 15px; color: var(--tcp-leise); }
 .tcp-suche input { border: 0; outline: 0; background: transparent; color: var(--tcp-text); font-size: 14px; width: 100%; }
-.tcp-pruefkasten { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 0; }
 .tcp-tabelle-rahmen { border-radius: 16px; background: var(--tcp-flaeche); border: 1px solid var(--tcp-linie); overflow: hidden; }
 .tcp-tabelle { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tcp-tabelle th { text-align: left; font-weight: 500; font-size: 14px; padding: 12px 14px; background: color-mix(in srgb, var(--tcp-bereich) 45%, var(--tcp-flaeche)); color: var(--tcp-text); }
@@ -185,50 +173,28 @@ button.tcp-kennzahl { cursor: pointer; }
 .tcp-karte-weiss .tcp-verlauf { height: 100px; }
 
 /* Zustand des Trägers: Zeilen mit Knopf */
-.tcp-zeilen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.tcp-zeilen li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--tcp-linie); }
-.tcp-zeilen li:first-child { border-top: 0; }
-.tcp-zeilen li div { display: flex; flex-direction: column; gap: 2px; }
-.tcp-zeilen li span { color: var(--tcp-leise); font-size: 14px; }
 .tcp-laden { padding: 40px; text-align: center; color: var(--tcp-leise); }
 .tcp-text-lang { white-space: pre-wrap; font-family: inherit; font-size: 15px; line-height: 1.5; padding: 14px 16px; border-radius: 12px; background: var(--tcp-flaeche); border: 1px solid var(--tcp-linie); max-height: 420px; overflow: auto; margin: 0; }
 .tcp-feldtext { width: 100%; min-height: 380px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--tcp-linie); background: var(--tcp-flaeche); color: var(--tcp-text); font: inherit; line-height: 1.5; }
 .tcp-feldhinweis { font-size: 13px; color: var(--tcp-leise); margin: 0; }
 .tcp-feldhinweis.tcp-rechts { text-align: right; }
 .tcp-feldname { font-size: 14px; font-weight: 500; }
-@media (max-width: 760px) { .tcp-weg { grid-template-columns: 1fr 1fr; } .tcp-kopf h1 { font-size: 26px; } }
+@media (max-width: 760px) { .tcp-kopf h1 { font-size: 26px; } }
 
-/* Trägerakte: Bausteine in Karten */
+/* Bausteine in Karten */
 .tcp-flaeche { padding: 20px; border-radius: 22px; background: var(--tcp-bereich); }
 .tcp-flaeche .tcp-liste .tcp-suche { margin-left: 0; border-radius: 10px; background: var(--tcp-flaeche); border-color: var(--tcp-linie); min-width: 220px; }
 .tcp-flaeche .tcp-werkzeuge { margin-bottom: 0; }
 .tcp-flaeche .tcp-liste { gap: 20px; }
 .tcp-schalter { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 400; margin: 0; color: var(--tcp-text); }
 .tcp-schalter input { width: 18px; height: 18px; margin: 0; accent-color: var(--tcp-akzent); }
-.tcp-kopf-zustand { margin: -6px 0 0; }
-.tcp-zeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--tcp-linie); flex-wrap: wrap; }
-.tcp-zeile:first-child { border-top: 0; padding-top: 0; }
-.tcp-zeile p { margin: 2px 0 0; }
 .tcp-gedaempft { color: var(--tcp-leise); line-height: 1.45; }
 p.tcp-gedaempft { margin: 0; }
-.tcp-fett { font-weight: 600; margin: 0; }
 .tcp-karte-inhalt > p:not(.tcp-gedaempft) { color: var(--tcp-text); }
 .tcp-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
-.tcp-unterkopf { font-size: 16px; font-weight: 600; margin: 10px 0 0; color: var(--tcp-text); }
-.tcp-liste-angaben { display: flex; flex-direction: column; gap: 14px; }
-.tcp-liste-angaben > div { display: flex; flex-direction: column; gap: 2px; }
-.tcp-liste-angaben .tcp-fett { font-weight: 500; font-size: 15px; }
 .tcp-feld { display: flex; flex-direction: column; gap: 6px; max-width: 440px; }
 .tcp-feld label { font-size: 14px; font-weight: 500; margin: 0; }
 .tcp-eingabe { height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--tcp-leise); background: var(--tcp-flaeche); color: var(--tcp-text); font: inherit; }
-.tcp-punkte, .tcp-arten { list-style: disc; margin: 0; padding-left: 40px; display: flex; flex-direction: column; gap: 14px; }
-.tcp-arten { list-style: circle; gap: 10px; padding-left: 64px; }
-.tcp-punkt > div, .tcp-arten > li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.tcp-punkt p { margin: 2px 0 0; }
-.tcp-arten > li > p { flex-basis: 100%; margin: 0; }
-.tcp-schritte { list-style: none; margin: 0; padding-left: 40px; display: flex; flex-direction: column; gap: 18px; }
-.tcp-schritte h4 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
-.tcp-geheim { font-size: 15px; word-break: break-all; user-select: all; }
 .tcp-tabelle.tcp-klein { border-radius: 4px; overflow: hidden; background: var(--tcp-flaeche); }
 .tcp-tabelle.tcp-klein td { padding: 10px 14px; }
 .tck-zeile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

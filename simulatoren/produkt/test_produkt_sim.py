@@ -330,58 +330,13 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(self.ruf("GET", "/ki/anweisungen")[1]["aktuell"], 1)
 
 
-	# --- Betreiberbereich (Trägerakte, Anträge mit zwei Personen, KI-Übersicht) -----------------------------------
-
-	def test_akte_wie_plattform(self):
-		code, a = self.ruf("GET", "/mandanten/SIM-00001/akte")
-		self.assertEqual(code, 200)
-		self.assertEqual(a["name"], "Beispielträger 1")
-		self.assertEqual(len(a["quellen"][0]["schritte"]), 6)
-		self.assertEqual(a["pruefpunkte"]["gesamt"], 7)
-		self.assertEqual(len(a["smart"]["verlauf"]), 7)
+	# --- KI-Seiten in App Control (Übersicht, Meldungen, Rückmeldungen) ---------------------------------------------
 
 	def test_schreiben_braucht_betreiber(self):
-		code, f = self.ruf("POST", "/mandanten/SIM-00001/zustand", {"aktion": "sperren", "stand": "x"}, betreiber=None)
+		meldung = self.ruf("GET", "/ki/meldungen")[1]
+		m = (meldung if isinstance(meldung, list) else meldung["eintraege"])[0]
+		code, f = self.ruf("POST", f"/ki/meldungen/{m['id']}/erledigt", {}, betreiber=None)
 		self.assertEqual((code, f["fehler"]), (400, "betreiber_fehlt"))
-
-	def test_stand_veraltet(self):
-		code, f = self.ruf("PUT", "/mandanten/SIM-00001/stammdaten", {"name": "Neu", "stand": "alt"})
-		self.assertEqual((code, f["fehler"]), (409, "stand_veraltet"))
-		stand = self.ruf("GET", "/mandanten/SIM-00001/akte")[1]["stand"]
-		code, a = self.ruf("PUT", "/mandanten/SIM-00001/stammdaten", {"name": "Neu", "stand": stand})
-		self.assertEqual((code, a["name"]), (200, "Neu"))
-
-	def test_loeschen_braucht_zwei_personen(self):
-		pfad = "/mandanten/SIM-00002/antraege"
-		falsch = {"art": "loeschen", "zweite_person": "b@example.invalid", "bestaetigung": "falsch"}
-		self.assertEqual(self.ruf("POST", pfad, falsch)[0], 422)
-		selbst = {"art": "loeschen", "zweite_person": "a@example.invalid", "bestaetigung": "sim-2"}
-		self.assertEqual(self.ruf("POST", pfad, selbst)[1]["fehler"], "own_account")
-		code, x = self.ruf("POST", pfad, {**selbst, "zweite_person": "b@example.invalid"})
-		self.assertEqual((code, x["zustand"]), (201, "wartet"))
-		self.assertEqual(self.ruf("POST", pfad, {**selbst, "zweite_person": "b@example.invalid"})[1]["fehler"], "schon_beantragt")
-		# Antragsteller darf nicht selbst bestätigen; nur die angefragte Person
-		self.assertEqual(self.ruf("POST", f"{pfad}/{x['id']}/bestaetigen", {})[1]["fehler"], "own_account")
-		self.assertEqual(self.ruf("POST", f"{pfad}/{x['id']}/bestaetigen", {}, betreiber="c@example.invalid")[0], 403)
-		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00002/loeschbestaetigung")[1]["fehler"], "nicht_geloescht")
-		code, x = self.ruf("POST", f"{pfad}/{x['id']}/bestaetigen", {}, betreiber="b@example.invalid")
-		self.assertEqual((code, x["zustand"]), (200, "ausgefuehrt"))
-		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00002/loeschbestaetigung")[0], 200)
-		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00002/akte")[0], 404)
-
-	def test_antrag_abbrechen_nur_antragsteller(self):
-		pfad = "/mandanten/SIM-00001/antraege"
-		_, x = self.ruf("POST", pfad, {"art": "einrichtung_zuruecksetzen", "zweite_person": "b@example.invalid", "bestaetigung": "sim-1"})
-		self.assertEqual(self.ruf("POST", f"{pfad}/{x['id']}/abbrechen", {}, betreiber="b@example.invalid")[0], 403)
-		code, x = self.ruf("POST", f"{pfad}/{x['id']}/abbrechen", {})
-		self.assertEqual((code, x["zustand"]), (200, "abgebrochen"))
-		self.assertEqual(self.ruf("POST", f"{pfad}/{x['id']}/abbrechen", {})[1]["fehler"], "nicht_offen")
-
-	def test_uebernahme_bericht_csv(self):
-		code, b = self.ruf("GET", "/mandanten/SIM-00001/uebernahme/bericht")
-		self.assertEqual(code, 200)
-		self.assertTrue(b["dateiname"].endswith(".csv"))
-		self.assertGreater(len(b["csv"].splitlines()), 6)
 
 	def test_ki_uebersicht_meldungen_rueckmeldungen(self):
 		code, n = self.ruf("GET", "/ki/nutzung")
@@ -392,11 +347,9 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(self.ruf("POST", f"/ki/rueckmeldungen/{r['id']}/loeschen", {"grund": "x"})[0], 422)
 		self.assertEqual(self.ruf("POST", f"/ki/rueckmeldungen/{r['id']}/loeschen", {"grund": "Doppelt erfasst"})[0], 200)
 
-	def test_loeschprobelauf_und_betreiber(self):
-		self.assertEqual(self.ruf("GET", "/loeschprobelauf")[0], 200)
-		_, konten = self.ruf("GET", "/betreiber")
-		eigen = next(k for k in konten if k["eigenes"])
-		self.assertEqual(self.ruf("POST", f"/betreiber/{eigen['id']}/deaktivieren", {})[1]["fehler"], "eigenes_konto")
+	def test_entfernte_betreiberseiten_gibt_es_nicht(self):
+		for pfad in ("/mandanten/SIM-00001/akte", "/loeschprobelauf", "/betreiber"):
+			self.assertEqual(self.ruf("GET", pfad)[0], 404, pfad)
 
 
 if __name__ == "__main__":

@@ -277,87 +277,17 @@ class VertragSimulatorTest(unittest.TestCase):
 		self.ruf("GET", "/mandanten/{kundennummer}/ki", kundennummer=kn)
 		self.ruf("PUT", "/mandanten/{kundennummer}/ki", {"aktiv": False, "modell": None}, kundennummer=kn)
 
-		self.betreiberseiten(kn)
+		self.betreiberseiten()
 		self.assertEqual(set(self.aufrufe) - self.gesehen, set(), "Aufrufe des Vertrags, die dieser Test nicht gegen den Simulator prüft")
 
-	def betreiberseiten(self, neu: str):
-		"""Plattform-Verwaltung in App Control: jede Handlung mit der angemeldeten Person, Heikles mit zweiter Person."""
-		a, b, c = "a@example.invalid", "b@example.invalid", "c@example.invalid"
-		eins, zwei, drei = "SIM-00001", "SIM-00002", "SIM-00003"
-		akte = lambda kn: self.ruf("GET", "/mandanten/{kundennummer}/akte", kundennummer=kn)  # noqa: E731
+	def betreiberseiten(self):
+		"""KI-Seiten in App Control: jede Handlung mit der angemeldeten Person (Frappe-Nutzer) im Kopf X-Betreiber."""
+		a = "a@example.invalid"
 
-		# Ohne die angemeldete Person geht keine Handlung der Betreiberseiten
-		status, antwort = self.ruf_roh("POST", f"/mandanten/{eins}/zustand", {"aktion": "sperren", "stand": akte(eins)["stand"]})
+		# Ohne die angemeldete Person geht keine Handlung
+		offen = next(m for m in self.ruf("GET", "/ki/meldungen") if not m["erledigt"])
+		status, antwort = self.ruf_roh("POST", f"/ki/meldungen/{offen['id']}/erledigt", {})
 		self.assertEqual((status, antwort["fehler"]), (400, "betreiber_fehlt"))
-
-		# Trägerakte: Stammdaten, Zustand
-		stamm = "/mandanten/{kundennummer}/stammdaten"
-		self.ruf("PUT", stamm, {"name": "Träger Eins", "stand": "veraltet"}, erwartet=409, betreiber=a, kundennummer=eins)
-		self.ruf("PUT", stamm, {"name": "", "stand": akte(eins)["stand"]}, erwartet=422, betreiber=a, kundennummer=eins)
-		geaendert = self.ruf("PUT", stamm, {"name": "Träger Eins", "zeitzone": "Europe/Berlin", "stand": akte(eins)["stand"]}, betreiber=a, kundennummer=eins)
-		self.assertEqual(geaendert["name"], "Träger Eins")
-		zustand = "/mandanten/{kundennummer}/zustand"
-		self.assertEqual(self.ruf("POST", zustand, {"aktion": "sperren", "stand": akte(eins)["stand"]}, betreiber=a, kundennummer=eins), {"zustand": "gesperrt"})
-		self.ruf("POST", zustand, {"aktion": "entsperren", "stand": akte(eins)["stand"]}, erwartet=422, betreiber=a, kundennummer=eins)
-		self.ruf("POST", zustand, {"aktion": "entsperren", "ziel": "aktiv", "stand": akte(eins)["stand"]}, betreiber=a, kundennummer=eins)
-		self.ruf("POST", zustand, {"aktion": "freischalten", "stand": akte(eins)["stand"]}, erwartet=409, betreiber=a, kundennummer=eins)
-
-		# Zugang der ersten verwaltenden Person: Link oder Code nur, solange die Einladung offen ist
-		zugang = "/mandanten/{kundennummer}/zugang"
-		link = self.ruf("POST", zugang, {"aktion": "link"}, betreiber=a, kundennummer=neu)
-		self.assertEqual(link["art"], "link")
-		self.assertEqual(self.ruf("POST", zugang, {"aktion": "code"}, betreiber=a, kundennummer=neu)["art"], "code")
-		self.ruf("POST", zugang, {"aktion": "link"}, erwartet=409, betreiber=a, kundennummer=eins)
-
-		# Vorlagenrollen, Bericht der Übernahme
-		rollen = "/mandanten/{kundennummer}/vorlagenrollen"
-		self.assertGreater(self.ruf("GET", rollen, kundennummer=eins)["neue_rechte"], 0)
-		self.assertEqual(self.ruf("POST", rollen, betreiber=a, kundennummer=eins)["neue_rechte"], 0)
-		self.assertTrue(self.ruf("GET", "/mandanten/{kundennummer}/uebernahme/bericht", kundennummer=eins)["dateiname"].endswith(".csv"))
-
-		# Vier Augen: Antrag von Person A, Entscheidung nur durch die angefragte Person B
-		antraege, entscheiden = "/mandanten/{kundennummer}/antraege", "/mandanten/{kundennummer}/antraege/{id}/{aktion}"
-		loeschen = {"art": "loeschen", "zweite_person": b, "bestaetigung": "sim-2"}
-		self.ruf("POST", antraege, {**loeschen, "bestaetigung": "falsch"}, erwartet=422, betreiber=a, kundennummer=zwei)
-		self.ruf("POST", antraege, {**loeschen, "zweite_person": a}, erwartet=409, betreiber=a, kundennummer=zwei)
-		antrag = self.ruf("POST", antraege, loeschen, erwartet=201, betreiber=a, kundennummer=zwei)
-		self.assertEqual((antrag["zustand"], antrag["beantragt_von"], antrag["zweite_person"]), ("wartet", a, b))
-		self.assertEqual(len(self.ruf("GET", antraege, kundennummer=zwei)), 1)
-		self.ruf("POST", entscheiden, erwartet=409, betreiber=a, kundennummer=zwei, id=antrag["id"], aktion="bestaetigen")
-		self.ruf("POST", entscheiden, erwartet=403, betreiber=c, kundennummer=zwei, id=antrag["id"], aktion="bestaetigen")
-		self.ruf("POST", entscheiden, erwartet=404, betreiber=b, kundennummer=zwei, id="00000000-0000-4000-8000-000000000000", aktion="bestaetigen")
-		bestaetigung = "/mandanten/{kundennummer}/loeschbestaetigung"
-		self.ruf("GET", bestaetigung, erwartet=409, kundennummer=zwei)
-		fertig = self.ruf("POST", entscheiden, betreiber=b, kundennummer=zwei, id=antrag["id"], aktion="bestaetigen")
-		self.assertEqual(fertig["zustand"], "ausgefuehrt")
-		self.assertEqual(self.ruf("GET", bestaetigung, kundennummer=zwei)["freigegeben_von"], b)
-
-		# Einrichtung zurücksetzen: abbrechen nur die antragstellende Person; danach fehlt die verwaltende Person
-		reset = {"art": "einrichtung_zuruecksetzen", "zweite_person": b, "bestaetigung": "sim-3"}
-		antrag = self.ruf("POST", antraege, reset, erwartet=201, betreiber=a, kundennummer=drei)
-		self.ruf("POST", entscheiden, erwartet=403, betreiber=b, kundennummer=drei, id=antrag["id"], aktion="abbrechen")
-		self.assertEqual(self.ruf("POST", entscheiden, betreiber=a, kundennummer=drei, id=antrag["id"], aktion="abbrechen")["zustand"], "abgebrochen")
-		verwaltung = "/mandanten/{kundennummer}/verwaltung"
-		self.assertFalse(self.ruf("GET", verwaltung, kundennummer=drei)["noetig"])
-		person = {"modus": "neu", "name": "Erika Beispiel", "email": "gf@example.invalid"}
-		self.ruf("POST", verwaltung, person, erwartet=409, betreiber=a, kundennummer=drei)
-		antrag = self.ruf("POST", antraege, reset, erwartet=201, betreiber=a, kundennummer=drei)
-		self.ruf("POST", entscheiden, betreiber=b, kundennummer=drei, id=antrag["id"], aktion="bestaetigen")
-		self.assertTrue(self.ruf("GET", verwaltung, kundennummer=drei)["noetig"])
-		self.ruf("POST", verwaltung, {"modus": "neu", "name": "Erika Beispiel"}, erwartet=422, betreiber=a, kundennummer=drei)
-		self.ruf("POST", verwaltung, person, betreiber=a, kundennummer=drei)
-
-		# Notfallweg: Antrag mit PDF; das Ergebnis nennt nie Link oder Code
-		pdf = base64.b64encode(b"%PDF-1.4 Antrag").decode()
-		notfall = {"art": "notfallweg", "zweite_person": b, "antrag": {"vertretung": "Erika Beispiel", "datum": "2026-12-01", "abgeglichen": True, "pdf": pdf}}
-		self.ruf("POST", antraege, {**notfall, "antrag": {"vertretung": "Erika Beispiel"}}, erwartet=422, betreiber=a, kundennummer=eins)
-		antrag = self.ruf("POST", antraege, notfall, erwartet=201, betreiber=a, kundennummer=eins)
-		self.assertTrue(antrag["pdf_da"])
-		self.assertNotIn("pdf", antrag)
-		self.assertEqual(self.ruf("POST", entscheiden, betreiber=b, kundennummer=eins, id=antrag["id"], aktion="ablehnen")["zustand"], "abgelehnt")
-		antrag = self.ruf("POST", antraege, notfall, erwartet=201, betreiber=a, kundennummer=eins)
-		ergebnis = self.ruf("POST", entscheiden, betreiber=b, kundennummer=eins, id=antrag["id"], aktion="bestaetigen")["ergebnis"]
-		self.assertEqual(set(ergebnis), {"zugang", "gueltig_bis", "mail"})
 
 		# KI: Übersicht, Meldungen, Rückmeldungen
 		nutzung = self.ruf("GET", "/ki/nutzung")
@@ -381,15 +311,6 @@ class VertragSimulatorTest(unittest.TestCase):
 		self.ruf("POST", loeschen, {"grund": "x"}, erwartet=422, betreiber=a, id=zweite["id"])
 		self.assertEqual(self.ruf("POST", loeschen, {"grund": "Doppelt erfasst"}, betreiber=a, id=zweite["id"]), {"geloescht": True})
 		self.ruf("POST", loeschen, {"grund": "Doppelt erfasst"}, erwartet=404, betreiber=a, id=zweite["id"])
-
-		# Löschprobelauf und Betreiberkonten
-		self.assertTrue(self.ruf("GET", "/loeschprobelauf")["tabellen"])
-		konten = self.ruf("GET", "/betreiber")
-		deaktivieren = "/betreiber/{id}/deaktivieren"
-		self.ruf("POST", deaktivieren, erwartet=409, betreiber=a, id=next(k["id"] for k in konten if k["eigenes"]))
-		anderes = next(k for k in konten if k["aktiv"] and not k["eigenes"])
-		self.assertFalse(self.ruf("POST", deaktivieren, betreiber=a, id=anderes["id"])["aktiv"])
-		self.ruf("POST", deaktivieren, erwartet=404, betreiber=a, id="00000000-0000-4000-8000-000000000000")
 
 
 # --- 2. und 3. Vertrag ↔ Backoffice ----------------------------------------------------------

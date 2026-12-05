@@ -31,7 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import betreiber_sim  # noqa: E402  Betreiberbereich (Trägerakte, KI-Übersicht, Meldungen, Löschprobelauf, Betreiberkonten)
+import betreiber_sim  # noqa: E402  KI-Seiten (Übersicht, Meldungen, Rückmeldungen)
 
 PREFIX = "/api/betreiber/v1"
 PAKETE = ["basic", "premium", "ultra"]

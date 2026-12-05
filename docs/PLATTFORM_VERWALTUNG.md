@@ -1,26 +1,28 @@
-# Verwaltung der Plattform in App Control
+# Steuerung der Plattform in App Control
 
-Die Seiten des Betreiberbereichs der Plattform stehen 1:1 in App Control (Leiste „Produkt“), mit denselben Namen, derselben Reihenfolge, denselben Unterseiten und demselben Aussehen der Tabellen und Karten. Gelesen wird live aus dem Produkt; das Backoffice speichert nur, was es für Rechnung und Abgleich braucht (`TC Mandantenstatus`).
+App Control steuert nur das Produkt. Was Frappe schon kann, regelt Frappe: Betreiberkonten sind Frappe-Nutzer mit Rollen und Zwei-Faktor-Anmeldung, Träger entstehen über das CRM (Abschluss „Gewonnen“) und stehen als Kunde im ERP, Preise und Preisänderungen im ERP („Verträge und Abrechnung“). Jede Funktion der alten Seiten Pakete, Nutzung, Was ist neu?, Geplante Aktualisierung und KI muss hier vorhanden sein; das Aussehen folgt Frappe. Gelesen wird live aus dem Produkt; das Backoffice speichert nur, was es für Rechnung und Abgleich braucht (`TC Mandantenstatus`).
 
-## Seiten
+## Leiste
 
-| Seite | Adresse | Inhalt |
+| Eintrag | Adresse | Inhalt |
 |---|---|---|
-| Träger | `/app/tc-traeger` | Kennzahlen als Filter (Träger, In Betrieb, In Einrichtung, Testträger), Tabelle mit Suche „Name oder Kurzname“ und „Nur gesperrte“. „Träger anlegen“ führt ins CRM (Abschluss „Gewonnen“ legt an). |
-| Trägerakte | `/app/tc-traeger/<Kundennummer>` | Kopf mit „Bearbeiten“ und Zustand, wartende Anträge, Weg der Einrichtung, Zugang der Geschäftsführung (Mail ansehen, Einladung erneut, Link, Code, Zurücksetzen, Notfallweg), Paket, Stand der Einrichtung, Gesperrte E-Mail-Domains, Verwaltende Person wiederherstellen, Rolle „Geschäftsführung“ ergänzen, Smart, Grunddaten, Einrichtung und Datenübernahme (Bericht als CSV), Zustand des Trägers (Sperren, Entsperren, Freischalten, Zurücksetzen, Löschen). |
-| Nutzung | `/app/tc-nutzung` | Summen je Träger ohne Personen. |
-| Löschprobelauf | `/app/tc-loeschprobelauf` | Probelauf der Löschfristen, nur lesend. |
-| KI | `/app/tc-ki/uebersicht`, `/einstellungen`, `/meldungen`, `/rueckmeldungen` | Übersicht (Anfragen, Kosten, Anteil je Träger, Anfragen pro Tag), Einstellungen (Smart für alle Träger, Modell und Grenzen, Beratung und Aufwand, Schlüssel, Anweisungen mit echtem Text und Fassungen), Meldungen, Rückmeldungen (Filter, Gruppen, „Als Paket ausgeben“, Löschen mit Grund). |
-| Betreiberkonten | `/app/tc-betreiber` | Konten des Betreibers, Deaktivieren; das Konto des Backoffice und das letzte aktive Konto nicht. |
+| Übersicht | `/app/traeger-complete` | Startseite mit den Gruppen Produkt und Technik. |
+| Pakete | `/app/tc-pakete` | Basic, Premium, Ultra nebeneinander; Grund- und Zusatzfunktionen je Paket. |
+| Nutzung | `/app/tc-nutzung` | Summen je Träger ohne Personen; ein Klick öffnet den Kunden im ERP. |
+| Was ist neu? (Pflege) | `/app/tc-neuigkeit` | Neuigkeiten für alle Träger. |
+| Geplante Aktualisierung | `/app/tc-aktualisierung` | Wartungsfenster ankündigen. |
+| KI | `/app/tc-ki/uebersicht`, `/einstellungen`, `/meldungen`, `/rueckmeldungen` | Übersicht (Anfragen, Kosten, Anteil als Balken je Träger, Anfragen pro Tag), Einstellungen (Smart für alle Träger, Modell und Grenzen, Beratung und Aufwand, Schlüssel, Anweisungen an Smart mit Fassungen), Meldungen zum Abarbeiten, Rückmeldungen (Filter, Gruppen, „Als Paket ausgeben“, Löschen mit Grund). |
+| Plattform-Einstellungen | `/app/tc-plattform-einstellungen` | Paketwechsel ab, gesperrte E-Mail-Domains, Wetter. |
+| Technik | | Aufträge ans Produkt, Schnittstellenprotokoll, Tagesstand, Einstellungen. |
 
-## Zwei Personen
+## Leiste nach jeder Aktualisierung
 
-Zurücksetzen des Zugangs, Notfallweg, Einrichtung zurücksetzen und Löschen brauchen zwei Personen, wie in der Plattform. Person A beantragt (`POST /mandanten/{kn}/antraege`), die angefragte zweite Person bestätigt oder lehnt ab, erst dann führt das Produkt aus. Das Produkt hält die Anträge; das Backoffice zeigt sie in der Akte und benachrichtigt die zweite Person. Jede schreibende Anfrage trägt den Kopf `X-Betreiber` (angemeldete Person) und, wo nötig, `Idempotency-Key`. Beantragen und bestätigen dürfen nur System Manager und TC Technik; die zweite Person muss eine andere aktive Person mit einer dieser Rollen sein. Löschen und Zurücksetzen verlangen den Kurznamen als Bestätigung, der Notfallweg den schriftlichen Antrag als PDF und den Abgleich im Register.
+`bench migrate` liest eine Leiste nur ein, wenn der Zeitstempel der Datei neuer ist als der Eintrag in der Datenbank. `einrichtung/navigation.leisten_einlesen` (Hook `after_migrate`) vergleicht deshalb jede eigene Leiste und den Workspace mit der Datei und liest bei einer Abweichung neu ein. Die Kurzbefehle des Workspace entsprechen der Leiste, damit auch der Ersatz, den Frappe ohne Leiste baut, dieselben Einträge zeigt.
 
 ## Rechte
 
-Lesen: System Manager, TC Technik, TC Onboarding Support, TC Geschäftsführung; die Trägerliste zusätzlich Vertrieb und Buchhaltung. Pflegen und Handeln: System Manager und TC Technik. Der Server prüft jede Handlung.
+Lesen: System Manager, TC Technik, TC Onboarding Support, TC Geschäftsführung. Pflegen und Handeln: System Manager und TC Technik. Der Server prüft jede Handlung. Jede schreibende Anfrage an die KI-Seiten des Produkts trägt den Kopf `X-Betreiber` mit der E-Mail der angemeldeten Person, nur für das Protokoll des Produkts.
 
-## Noch nicht übernommen
+## Nicht mehr in App Control
 
-Support-Einblick in einen Träger, Sperre der Einrichtung aufheben, Übergabe-Datei, Testträger anlegen, Glocke mit Hinweisen, einladbare Konten mit Vorschau je Konto, Paket zuweisen und widerrufen, Plattform-Einstellungen `recovery_confirm_hours` und `auditor.*`. Die Produkt-Seite (Betreiber-API) fehlt noch ganz; bis dahin läuft alles gegen den Simulator.
+Trägerakte (Zugang zurücksetzen, Notfallweg, Sperren, Löschen), Löschprobelauf und Betreiberkonten. Diese Handgriffe bleiben vorerst in der Verwaltung der Plattform selbst.

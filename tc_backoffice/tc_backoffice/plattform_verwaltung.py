@@ -1,8 +1,8 @@
-"""Betreiberseiten der Plattform in App Control: KI (Übersicht, Einstellungen, Meldungen, Rückmeldungen),
-Nutzung, Löschprobelauf und Betreiberkonten.
+"""Seiten der Plattform-Steuerung in App Control: KI (Übersicht, Einstellungen, Meldungen, Rückmeldungen) und
+Nutzung. Betreiberkonten regelt Frappe (Nutzer, Rollen), Träger entstehen über das CRM („Gewonnen“).
 
 Wie in der Plattform: Gelesen wird bei jedem Öffnen live aus dem Produkt, nichts davon wird im Backoffice
-gespeichert (Fragen und Antworten an Smart, Rückmeldungen und Konten gehören dem Produkt). Handlungen gehen
+gespeichert (Fragen und Antworten an Smart und Rückmeldungen gehören dem Produkt). Handlungen gehen
 sofort ans Produkt und melden Erfolg oder Fehler gleich; jeder Aufruf steht im Schnittstellenprotokoll.
 Die Einstellungen von Smart schreibt die Seite in „TC KI Einstellungen“ und „TC KI Anweisung“; von dort gehen
 sie wie bisher als Auftrag ans Produkt (plattform.py).
@@ -16,13 +16,11 @@ from frappe import _
 from tc_backoffice import produkt
 from tc_backoffice.produkt import ProduktFehler
 
-# Lesen: wie „operator.view“; Handlungen an Smart und Konten: Technik
+# Lesen: wie „operator.view“; Handlungen an Smart: Technik
 LESEN = ("System Manager", "TC Technik", "TC Onboarding Support", "TC Geschäftsführung")
 PFLEGEN = ("System Manager", "TC Technik")
 FEHLERTEXT = {
 	"stand_veraltet": _("Jemand hat die Rückmeldung inzwischen geändert. Die Liste ist neu geladen."),
-	"eigenes_konto": _("Das Konto, mit dem das Backoffice angemeldet ist, lässt sich nicht deaktivieren."),
-	"letztes_konto": _("Das letzte aktive Betreiberkonto lässt sich nicht deaktivieren."),
 }
 RUECK_ZUSTAENDE = ("NEU", "ANGENOMMEN", "ERLEDIGT", "ABGELEHNT", "ZURUECKGEZOGEN")
 ABLEHNUNG = ("nicht_umsetzbar", "doppelt", "kein_fehler", "sonstiges")
@@ -56,9 +54,11 @@ def ki_uebersicht() -> dict:
 	"""Reiter „Übersicht“: Anfragen und Kosten des Monats, Träger mit Nutzung, Websuchen, Tabelle je Träger, Verlauf."""
 	_lesen()
 	daten = _rufen("GET", "/ki/nutzung") or {}
-	pakete = dict(frappe.get_all("TC Mandantenstatus", fields=["name", "paket"], as_list=True))
+	status = {m.name: m for m in frappe.get_all("TC Mandantenstatus", fields=["name", "paket", "kunde"])}
 	for z in daten.get("je_traeger") or []:
-		z["paket"] = z.get("paket") or pakete.get(z.get("kundennummer"))
+		m = status.get(z.get("kundennummer")) or {}
+		z["paket"] = z.get("paket") or m.get("paket")
+		z["kunde"] = m.get("kunde")  # Träger stehen als Kunde im ERP (Trägerakte gibt es in App Control nicht mehr)
 	return daten
 
 
@@ -237,27 +237,3 @@ def nutzung() -> dict:
 	summe["traeger"] = len(zeilen)
 	return {"zeilen": zeilen, "summe": summe}
 
-
-# --- Löschprobelauf -----------------------------------------------------------------------
-
-
-@frappe.whitelist()
-def loeschprobelauf() -> dict:
-	"""„Probelauf starten“: Das Produkt zählt jetzt, was fällig wäre; gelöscht wird dabei nichts."""
-	_lesen()
-	return _rufen("GET", "/loeschprobelauf") or {"lauf_am": None, "tabellen": []}
-
-
-# --- Betreiberkonten ----------------------------------------------------------------------
-
-
-@frappe.whitelist()
-def betreiber() -> dict:
-	_lesen()
-	return {"konten": _rufen("GET", "/betreiber") or [], "darf_pflegen": _darf_pflegen()}
-
-
-@frappe.whitelist(methods=["POST"])
-def betreiber_deaktivieren(id: str) -> dict:
-	_pflegen()
-	return _rufen("POST", f"/betreiber/{_kennung(id)}/deaktivieren", {})
