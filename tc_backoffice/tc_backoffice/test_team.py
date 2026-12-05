@@ -46,6 +46,10 @@ def punkt(doc, anfang: str):
 	return next(p for p in doc.punkte if p.aufgabe.startswith(anfang))
 
 
+def gewaehlt(doc) -> list[str]:
+	return [z.vorlage for z in doc.vorlagenwahl]
+
+
 def hat(doc, anfang: str) -> bool:
 	return any(p.aufgabe.startswith(anfang) for p in doc.punkte)
 
@@ -95,7 +99,7 @@ class TestTeam(IntegrationTestCase):
 		self.assertEqual(doc.status, "Offen")
 		self.assertEqual(doc.rollenprofile, "TC Vertrieb (AE)")
 		self.assertEqual(doc.betreiber_stufe, "")
-		self.assertEqual(doc.vorlagen, "Alle Mitarbeitenden, Vertrieb (AE)")
+		self.assertEqual(gewaehlt(doc), ["Alle Mitarbeitenden", "Vertrieb (AE)"])
 		for anfang in ("Arbeitsvertrag", "Verpflichtung auf Vertraulichkeit", "Laptop ausgeben", "Konto und Postfach in Microsoft 365", "Gebiet und Kundenliste"):
 			self.assertTrue(hat(doc, anfang), anfang)
 		for anfang in ("Zur Organisation in GitHub", "Betreiberkonto", "Revolut-Karte"):
@@ -142,7 +146,7 @@ class TestTeam(IntegrationTestCase):
 		doc = liste(ma.name, "Eintritt")
 		self.assertIn("TC Technik und Betrieb", auto(doc).bemerkung)
 		self.assertEqual(doc.betreiber_stufe, "Verwaltung")
-		self.assertIn("Technik und Betrieb", doc.vorlagen)
+		self.assertIn("Technik und Betrieb", gewaehlt(doc))
 		for anfang in ("Zur Organisation in GitHub", "Zugang zum Hetzner-Projekt", "Betreiberkonto", "Eigenes Admin-Konto"):
 			self.assertTrue(hat(doc, anfang), anfang)
 
@@ -307,3 +311,56 @@ class TestTeam(IntegrationTestCase):
 		self.assertFalse(eintrag.get("hidden"))
 		ziele = [i.link_to for i in frappe.get_doc("Sidebar", "Ein- und Austritt").items]
 		self.assertEqual(ziele[:2], ["TC Zugangscheckliste", "TC Checklistenvorlage"])
+
+	# --- Vorlagen in der Maske wählen ---
+
+	def test_vorlagen_waehlen_und_punkte_uebernehmen(self):
+		ma = mitarbeiter("wahl", add_days(today(), 40), profile=("TC SDR", "TC Vertrieb (AE)"))
+		self.assertEqual(team.vorlagen_vorschlag(ma.name), ["Alle Mitarbeitenden", "SDR", "Vertrieb (AE)"])
+		frappe.delete_doc("TC Zugangscheckliste", liste(ma.name, "Eintritt").name, ignore_permissions=True, force=True)
+		# von Hand: nur die Vorlage SDR gewählt
+		doc = frappe.get_doc(
+			{"doctype": "TC Zugangscheckliste", "art": "Eintritt", "mitarbeiter": ma.name, "vorlagenwahl": [{"vorlage": "SDR"}]}
+		).insert(ignore_permissions=True)
+		self.assertTrue(hat(doc, "Lead-Listen"))
+		self.assertFalse(hat(doc, "Arbeitsvertrag"), "nur gewählte Vorlagen")
+		# Vorlage dazunehmen und übernehmen: fehlende Punkte kommen dazu, vorhandene bleiben
+		doc.punkte[1].erledigt = 1
+		doc.append("vorlagenwahl", {"vorlage": "Alle Mitarbeitenden"})
+		doc.save(ignore_permissions=True)
+		anzahl = len(doc.punkte)
+		neu = doc.punkte_uebernehmen()
+		self.assertGreater(neu, 10)
+		self.assertEqual(len(doc.reload().punkte), anzahl + neu)
+		self.assertTrue(hat(doc, "Arbeitsvertrag"))
+		self.assertTrue(doc.punkte[1].erledigt, "Haken bleiben")
+		self.assertEqual(doc.punkte_uebernehmen(), 0, "zweimal ohne Dubletten")
+
+	def test_erhalten_und_entzogen(self):
+		ma = mitarbeiter("erhalten", add_days(today(), -100))
+		eintritt = liste(ma.name, "Eintritt")
+		for p in eintritt.punkte:
+			p.erledigt = int(p.aufgabe.startswith(("Laptop ausgeben", "Konto und Postfach in Microsoft 365", "Personalfragebogen")))
+		eintritt.save(ignore_permissions=True)
+		zeilen = team.erhalten(ma.name)
+		self.assertEqual({z["aufgabe"][:6] for z in zeilen}, {"Laptop", "Konto "}, "nur Erhaltenes mit Rückgabe")
+		self.assertFalse(any(z["entzogen"] for z in zeilen))
+		ma.reload()
+		ma.relieving_date = add_days(today(), 5)
+		ma.save(ignore_permissions=True)
+		austritt = liste(ma.name, "Austritt")
+		punkt(austritt, "Laptop zurücknehmen").erledigt = 1
+		austritt.save(ignore_permissions=True)
+		stand = {z["aufgabe"][:6]: z["entzogen"] for z in team.erhalten(ma.name)}
+		self.assertEqual(stand, {"Laptop": True, "Konto ": False})
+
+	def test_beispiel_nur_einmal(self):
+		from tc_backoffice.einrichtung import team as einrichtung_team
+
+		einrichtung_team.beispiel()
+		einrichtung_team.beispiel()
+		ma = frappe.get_all("Employee", filters={"company_email": einrichtung_team.BEISPIEL_MAIL}, pluck="name")
+		self.assertEqual(len(ma), 1)
+		doc = liste(ma[0], "Eintritt")
+		self.assertEqual(gewaehlt(doc), ["Alle Mitarbeitenden", "SDR", "Vertrieb (AE)"])
+		self.assertTrue(punkt(doc, "Laptop ausgeben").erledigt)
