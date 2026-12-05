@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -125,6 +126,17 @@ class TestRechte(IntegrationTestCase):
 		self.assertFalse(darf(self.stb, "Sales Invoice", "write"))
 		self.assertFalse(darf(self.stb, "Customer", "write"))
 		self.assertIn("TC Steuerberater", [r.role for r in frappe.get_doc("Report", "DATEV").roles])
+
+	def test_bericht_rolle_ohne_entwicklermodus(self):
+		# Auf den Servern ist der Entwicklermodus aus; Standardberichte lassen sich dann nicht speichern.
+		from tc_backoffice.einrichtung import rechte
+
+		frappe.db.delete("Has Role", {"parenttype": "Report", "parent": "DATEV", "role": "TC Steuerberater"})
+		with patch.dict(frappe.conf, {"developer_mode": 0}):
+			rechte._berichte()
+			rechte._berichte()
+		rollen = [r.role for r in frappe.get_doc("Report", "DATEV").roles]
+		self.assertEqual(rollen.count("TC Steuerberater"), 1)
 
 	def test_hr_und_mitarbeitende_ohne_buchhaltung(self):
 		self.assertTrue(darf(self.hr, "Employee", "write"))
