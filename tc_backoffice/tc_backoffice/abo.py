@@ -146,7 +146,7 @@ def nach_speichern(doc, method=None):
 	if doc.get("tc_abo_art") != HAUPT:
 		return
 	werte = {feld: doc.get(feld) for feld in VOM_HAUPT_ABO}
-	for name in frappe.get_all("Subscription", {"tc_haupt_abo": doc.name, "tc_abo_art": NEBEN}, pluck="name"):
+	for name in frappe.get_all("Subscription", filters={"tc_haupt_abo": doc.name, "tc_abo_art": NEBEN}, pluck="name"):
 		frappe.db.set_value("Subscription", name, werte, update_modified=False)
 
 
@@ -156,9 +156,6 @@ def _vorbelegen(doc):
 	if not doc.get("tc_vertragsbeginn"):
 		doc.tc_vertragsbeginn = getdate(doc.start_date or nowdate())
 	doc.start_date = monatserster(doc.tc_vertragsbeginn)
-	if not doc.get("plans"):
-		plan = PLAN_GRUNDGEBUEHR if doc.tc_abo_art == HAUPT else PLAN_PLATZHALTER
-		doc.append("plans", {"plan": plan, "qty": 1})
 	if doc.get("tc_abo_art") == NEBEN:
 		_vom_haupt_abo(doc)
 
@@ -190,7 +187,7 @@ def _art_pruefen(doc):
 			doc.tc_haupt_abo = None
 		andere = frappe.get_all(
 			"Subscription",
-			{"party_type": doc.party_type, "party": doc.party, "tc_abo_art": HAUPT, "status": ("!=", "Cancelled"), "name": ("!=", doc.name)},
+			filters={"party_type": doc.party_type, "party": doc.party, "tc_abo_art": HAUPT, "status": ("!=", "Cancelled"), "name": ("!=", doc.name)},
 			pluck="name",
 		)
 		if andere and doc.status != "Cancelled":
@@ -327,6 +324,7 @@ def abo_anlegen(kunde: str, paket: str, laufzeit: str = MONAT, startdatum=None) 
 			"tc_vertragsbeginn": getdate(startdatum or nowdate()),
 			"sales_tax_template": _steuervorlage(),
 			"days_until_due": 14,
+			"plans": [{"plan": PLAN_GRUNDGEBUEHR, "qty": 1}],
 		}
 	)
 	doc.insert(ignore_permissions=True)
@@ -360,7 +358,7 @@ def kuendigen(abo: str, eingang: str | None = None, zum: str | None = None) -> d
 	ergebnis = _kuendigen(doc, getdate(eingang or nowdate()), getdate(zum) if zum else None)
 	if doc.tc_abo_art == HAUPT:
 		for name in frappe.get_all(
-			"Subscription", {"tc_haupt_abo": doc.name, "tc_abo_art": NEBEN, "status": ("!=", "Cancelled"), "tc_kuendigung_zum": ("is", "not set")}, pluck="name"
+			"Subscription", filters={"tc_haupt_abo": doc.name, "tc_abo_art": NEBEN, "status": ("!=", "Cancelled"), "tc_kuendigung_zum": ("is", "not set")}, pluck="name"
 		):
 			neben = frappe.get_doc("Subscription", name)
 			_kuendigen(neben, getdate(eingang or nowdate()), getdate(ergebnis["zum"]), frist_pruefen=False)
@@ -420,7 +418,7 @@ def jahresvertraege_verlaengern():
 	heute = getdate(nowdate())
 	for abo in frappe.get_all(
 		"Subscription",
-		{"tc_abo_art": HAUPT, "tc_laufzeit": JAHR, "tc_laufzeitende": ("<", heute), "status": ("!=", "Cancelled"), "tc_kuendigung_zum": ("is", "not set")},
+		filters={"tc_abo_art": HAUPT, "tc_laufzeit": JAHR, "tc_laufzeitende": ("<", heute), "status": ("!=", "Cancelled"), "tc_kuendigung_zum": ("is", "not set")},
 		fields=["name", "tc_laufzeitende", "tc_nicht_verlaengern"],
 	):
 		monate = verlaengerung_monate()

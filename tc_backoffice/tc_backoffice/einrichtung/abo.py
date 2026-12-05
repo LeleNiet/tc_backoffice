@@ -39,7 +39,6 @@ EIGENSCHAFTEN = [
 	("generate_invoice_at", "read_only", "1", "Check"),
 	("end_date", "read_only", "1", "Check"),
 	("start_date", "read_only", "1", "Check"),
-	("plans", "reqd", "0", "Check"),  # die App setzt Grundgebühr oder Platzhalter
 ]
 
 

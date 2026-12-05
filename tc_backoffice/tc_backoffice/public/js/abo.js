@@ -1,5 +1,16 @@
 // BO-07: Gekündigt wird nur über die eigene App (Enddatum, anteilige Grundgebühr).
 frappe.ui.form.on("Subscription", {
+	onload(frm) {
+		if (frm.is_new() && !(frm.doc.plans || []).length) frm.trigger("tc_abo_art");
+	},
+	tc_abo_art(frm) {
+		// Haupt-Abo mit Grundgebühr, Neben-Abo mit dem Platzhalter über 0 €
+		if (!frm.is_new()) return;
+		const plan = frm.doc.tc_abo_art === "Neben-Abo" ? "Platzhalter 0 €" : "Grundgebühr";
+		frm.clear_table("plans");
+		frm.add_child("plans", { plan: plan, qty: 1 });
+		frm.refresh_field("plans");
+	},
 	refresh(frm) {
 		frm.remove_custom_button(__("Cancel Subscription"), __("Actions"));
 		frm.remove_custom_button(__("Restart Subscription"), __("Actions"));

@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate
 
 from tc_backoffice import abo
+from tc_backoffice.einrichtung import abo as abo_einrichtung
 from tc_backoffice.einrichtung import einrichten
 from tc_backoffice.einrichtung.grunddaten import firma
 
@@ -64,6 +65,12 @@ class TestAbo(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
+		self._lauf = frappe.generate_hash(length=6)
+		einstellungen = frappe.get_single("TC Einstellungen")
+		if einstellungen.jahresvertrag_nachlass != 20 or einstellungen.jahresvertrag_monate != 12:
+			einstellungen.jahresvertrag_nachlass, einstellungen.jahresvertrag_monate = 20, 12
+			einstellungen.save()
+		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 		if not frappe.db.exists("Subscription Plan", TESTPLAN):
 			frappe.get_doc(
 				{
@@ -85,6 +92,8 @@ class TestAbo(IntegrationTestCase):
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 
 	def _kunde(self, name):
+		# eindeutig je Lauf: die Einrichtung schreibt fest, Testdaten bleiben sonst liegen
+		name = f"{name} {self._lauf}"
 		if not frappe.db.exists("Customer", name):
 			frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_type": "Company"}).insert()
 		return name
@@ -101,13 +110,14 @@ class TestAbo(IntegrationTestCase):
 				**werte,
 			}
 		)
-		if "plans" not in werte and doc.get("tc_abo_art", abo.HAUPT) == abo.HAUPT:
-			doc.append("plans", {"plan": TESTPLAN, "qty": 1})
+		if "plans" not in werte:
+			plan = TESTPLAN if werte.get("tc_abo_art", abo.HAUPT) == abo.HAUPT else abo.PLAN_PLATZHALTER
+			doc.append("plans", {"plan": plan, "qty": 1})
 		return doc.insert()
 
 	def _rechnungen(self, name):
 		return frappe.get_all(
-			"Sales Invoice", {"subscription": name}, ["name", "from_date", "to_date", "docstatus", "posting_date"], order_by="from_date"
+			"Sales Invoice", filters={"subscription": name}, fields=["name", "from_date", "to_date", "docstatus", "posting_date"], order_by="from_date"
 		)
 
 	def _grundgebuehr(self, rechnung):
@@ -234,7 +244,7 @@ class TestAbo(IntegrationTestCase):
 		# 99 × 15 / 31 = 47,90
 		self.assertEqual(self._grundgebuehr(rechnungen[0].name), Decimal("47.90"))
 		# Gekündigte Abos verarbeitet der Monatslauf von ERPNext nicht mehr
-		self.assertNotIn(doc.name, frappe.get_list("Subscription", {"status": ("!=", "Cancelled")}, pluck="name"))
+		self.assertNotIn(doc.name, frappe.get_list("Subscription", filters={"status": ("!=", "Cancelled")}, pluck="name"))
 
 	def test_kuendigung_frist(self):
 		doc = self._abo()
@@ -381,7 +391,7 @@ class TestAbo(IntegrationTestCase):
 
 	def test_einrichtung_wiederholbar(self):
 		vorher = {dt: frappe.db.count(dt) for dt in ("Custom Field", "Property Setter", "Subscription Plan", "Item")}
-		einrichten()
+		abo_einrichtung.einrichten()
 		self.assertEqual(vorher, {dt: frappe.db.count(dt) for dt in vorher})
 		self.assertEqual(frappe.db.get_single_value("Subscription Settings", "prorate"), 0)
 		self.assertEqual(frappe.db.get_value("Subscription Plan", abo.PLAN_PLATZHALTER, "cost"), 0)
