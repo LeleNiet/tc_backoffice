@@ -40,6 +40,21 @@ def deal(**werte):
 	return frappe.get_doc(doc).insert(ignore_permissions=True)
 
 
+def vertrag_felder():
+	return {
+		"tc_paket": "basic",
+		"tc_laufzeit": "Jahr",
+		"tc_rechnungsempfaenger": "Zentral",
+		"tc_unterzeichner_name": "Erika Beispiel",
+		"tc_unterzeichner_funktion": "Geschäftsführerin",
+		"tc_unterzeichner_email": "erika@traeger-sued.invalid",
+		"tc_vertretung_geprueft": 1,
+		"tc_startdatum": add_days(nowdate(), 14),
+		"tc_zahlungsweg": "Überweisung",
+		"tc_kurzname": "sued",
+	}
+
+
 class TestVertrieb(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -82,7 +97,7 @@ class TestVertrieb(IntegrationTestCase):
 
 	def test_vertrag_braucht_vertretungsbefugnis(self):
 		doc = deal(tc_einwaende="x", tc_wettbewerber="y", tc_entscheidungsweg="z")
-		doc.update(self._vertrag())
+		doc.update(vertrag_felder())
 		doc.tc_vertretung_geprueft = 0
 		doc.status = "Vertrag"
 		self.assertRaises(frappe.ValidationError, doc.save)
@@ -109,7 +124,7 @@ class TestVertrieb(IntegrationTestCase):
 		d.update({"status": "Angebot", "tc_paket": "basic", "tc_laufzeit": "Jahr", "tc_teilnehmer": 80, "tc_ue_je_teilnehmer": 10})
 		d.save()
 		self.assertEqual(Decimal(str(d.tc_monatswert)), Decimal("128.00"))
-		d.update({"status": "Vertrag", **self._vertrag()})
+		d.update({"status": "Vertrag", **vertrag_felder()})
 		d.save()
 		self.assertEqual(d.tc_einrichtung_email, d.tc_unterzeichner_email)
 		d.status = "Gewonnen"
@@ -140,18 +155,3 @@ class TestVertrieb(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Project Template", "Onboarding Start leer"))
 		self.assertTrue(frappe.db.exists("Project Template", "Onboarding Datenübernahme"))
 		self.assertTrue(frappe.db.exists("Web Form", {"route": "anfrage", "doc_type": "CRM Lead"}))
-
-	@staticmethod
-	def _vertrag():
-		return {
-			"tc_paket": "basic",
-			"tc_laufzeit": "Jahr",
-			"tc_rechnungsempfaenger": "Zentral",
-			"tc_unterzeichner_name": "Erika Beispiel",
-			"tc_unterzeichner_funktion": "Geschäftsführerin",
-			"tc_unterzeichner_email": "erika@traeger-sued.invalid",
-			"tc_vertretung_geprueft": 1,
-			"tc_startdatum": add_days(nowdate(), 14),
-			"tc_zahlungsweg": "Überweisung",
-			"tc_kurzname": "sued",
-		}

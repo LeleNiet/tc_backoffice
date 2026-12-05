@@ -14,6 +14,8 @@ x-frappe: &frappe
     - ../tc_backoffice:/home/frappe/frappe-bench/apps/tc_backoffice
     - ./resources/dev-entrypoint.sh:/usr/local/bin/tc-dev-entrypoint.sh:ro
   environment:
+    # Schlüssel des Simulators (SV-1), nur lokal. Auf Servern kommt er aus einem Docker-Secret.
+    TC_PRODUKT_SCHLUESSEL: sim-schluessel
     FRAPPE_REDIS_CACHE: redis://redis-cache:6379
     FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
   restart: on-failure

@@ -23,6 +23,8 @@ doc_events = {
 		"validate": "tc_backoffice.einrichtung.debitoren.vergeben",
 		# BO-05: HD-Kunde zu jedem Kunden
 		"on_update": "tc_backoffice.support.kunde_abgleichen",
+		# BO-09: Stand des Mandanten beim Öffnen auffrischen
+		"onload": "tc_backoffice.abgleich.kunde_geoeffnet",
 	},
 	# BO-05: Vertrieb in Frappe CRM, Kontakte im Helpdesk
 	"CRM Lead": {
@@ -55,5 +57,15 @@ doc_events = {
 doctype_js = {"Subscription": "public/js/abo.js"}
 
 scheduler_events = {
-	"daily": ["tc_backoffice.abo.jahresvertraege_verlaengern"],
+	"cron": {
+		# BO-08: fällige Aufträge an das Produkt
+		"* * * * *": ["tc_backoffice.produkt.auftraege_abarbeiten"],
+		# BO-09: Abgleich aller Mandanten
+		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
+	},
+	"daily": [
+		"tc_backoffice.abgleich.tagesstand",
+		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
+		"tc_backoffice.abo.jahresvertraege_verlaengern",
+	],
 }

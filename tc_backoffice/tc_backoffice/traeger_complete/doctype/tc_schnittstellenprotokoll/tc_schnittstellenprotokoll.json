@@ -1,0 +1,77 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "methode",
+  "pfad",
+  "status_code",
+  "dauer_ms",
+  "fehler",
+  "auftrag"
+ ],
+ "fields": [
+  {
+   "fieldname": "methode",
+   "fieldtype": "Data",
+   "label": "Methode",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pfad",
+   "fieldtype": "Data",
+   "label": "Pfad",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status_code",
+   "fieldtype": "Int",
+   "label": "HTTP-Status",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "dauer_ms",
+   "fieldtype": "Int",
+   "label": "Dauer (ms)"
+  },
+  {
+   "fieldname": "fehler",
+   "fieldtype": "Data",
+   "label": "Fehler"
+  },
+  {
+   "fieldname": "auftrag",
+   "fieldtype": "Link",
+   "label": "Auftrag",
+   "options": "TC Produktauftrag"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Schnittstellenprotokoll",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "hash",
+ "in_create": 1,
+ "description": "Jeder Aufruf an das Produkt, ohne Inhalte (keine Personendaten)."
+}

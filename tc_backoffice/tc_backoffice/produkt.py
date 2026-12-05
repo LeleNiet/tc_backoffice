@@ -1,0 +1,304 @@
+"""BO-08: Schnittstelle zum Produkt nach docs/schnittstelle/produkt.openapi.yaml.
+
+Die Richtung ist immer ERPNext → Produkt. Jeder schreibende Aufruf läuft über die Warteschlange
+„TC Produktauftrag“: wiederholbar (das Produkt erkennt Wiederholungen an der Kundennummer),
+mit wachsendem Abstand bei Störungen und ohne doppelte offene Aufträge. Jeder Aufruf steht im
+„TC Schnittstellenprotokoll“, ohne Inhalte.
+
+Der Schlüssel des Dienstkontos liegt nie im Repository und nie in der Datenbank. Er kommt aus
+dem Container: Umgebungsvariable TC_PRODUKT_SCHLUESSEL, eine Datei (TC_PRODUKT_SCHLUESSEL_DATEI,
+etwa ein Docker-Secret) oder site_config.json (tc_produkt_schluessel).
+"""
+
+import json
+import os
+import time
+
+import frappe
+import requests
+from frappe import _
+from frappe.utils import add_to_date, now_datetime
+
+from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import dienst_aktiv, einstellungen
+
+ABSTAND_MINUTEN = [1, 5, 15, 60, 240, 720]  # danach Fehler und Alarm
+ZEITLIMIT = 20
+ENDGUELTIG = {400, 401, 403, 404, 409, 422}  # Wiederholung ändert nichts
+
+
+class ProduktFehler(Exception):
+	def __init__(self, status: int, kennung: str, meldung: str):
+		super().__init__(f"{status} {kennung}: {meldung}")
+		self.status, self.kennung, self.meldung = status, kennung, meldung
+
+	@property
+	def endgueltig(self) -> bool:
+		return self.status in ENDGUELTIG
+
+
+def schluessel() -> str:
+	wert = os.environ.get("TC_PRODUKT_SCHLUESSEL")
+	datei = os.environ.get("TC_PRODUKT_SCHLUESSEL_DATEI")
+	if not wert and datei and os.path.exists(datei):
+		with open(datei, encoding="utf-8") as f:
+			wert = f.read().strip()
+	wert = wert or frappe.conf.get("tc_produkt_schluessel")
+	if not wert:
+		raise ProduktFehler(0, "kein_schluessel", "Schlüssel des Dienstkontos fehlt im Container")
+	return wert
+
+
+def aufruf(methode: str, pfad: str, daten: dict | None = None, auftrag: str | None = None, params: dict | None = None):
+	"""Ein Aufruf an das Produkt. Gibt (Status, JSON) zurück oder wirft ProduktFehler."""
+	basis = (einstellungen().get("produkt_url") or "").rstrip("/")
+	if not basis:
+		raise ProduktFehler(0, "keine_adresse", "Adresse des Produkts fehlt in den Einstellungen")
+	start = time.monotonic()
+	status, fehler, inhalt = 0, "", {}
+	try:
+		antwort = requests.request(
+			methode,
+			basis + pfad,
+			json=daten,
+			params=params,
+			headers={"Authorization": f"Bearer {schluessel()}", "Accept": "application/json"},
+			timeout=ZEITLIMIT,
+		)
+		status = antwort.status_code
+		try:
+			inhalt = antwort.json() if antwort.content else {}
+		except ValueError:
+			inhalt = {}
+		if status >= 400:
+			fehler = inhalt.get("fehler", "fehler") if isinstance(inhalt, dict) else "fehler"
+			raise ProduktFehler(status, fehler, (inhalt or {}).get("meldung", "") if isinstance(inhalt, dict) else "")
+		return status, inhalt
+	except requests.RequestException as e:
+		fehler = type(e).__name__
+		raise ProduktFehler(0, "nicht_erreichbar", fehler) from None
+	finally:
+		_protokoll(methode, pfad, status, int((time.monotonic() - start) * 1000), fehler, auftrag)
+
+
+def _protokoll(methode, pfad, status, dauer, fehler, auftrag):
+	try:
+		frappe.get_doc(
+			{
+				"doctype": "TC Schnittstellenprotokoll",
+				"methode": methode,
+				"pfad": pfad[:140],
+				"status_code": status,
+				"dauer_ms": dauer,
+				"fehler": (fehler or "")[:140],
+				"auftrag": auftrag,
+			}
+		).insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(title="TC Schnittstellenprotokoll nicht geschrieben")
+
+
+# --- Warteschlange -------------------------------------------------------------------------
+
+AUFRUFE = {
+	"mandant_anlegen": lambda n: ("POST", "/mandanten", n),
+	"einladung": lambda n: ("POST", f"/mandanten/{n['kundennummer']}/einladung", n.get("daten") or {}),
+	"paketwechsel": lambda n: ("POST", f"/mandanten/{n['kundennummer']}/paketwechsel", n["daten"]),
+	"laufzeit": lambda n: ("PUT", f"/mandanten/{n['kundennummer']}/laufzeit", n["daten"]),
+	"einschraenkung": lambda n: ("PUT", f"/mandanten/{n['kundennummer']}/einschraenkung", n["daten"]),
+}
+NACH_ERFOLG = {}  # art -> Funktion(auftrag, antwort); Pakete hängen sich an
+
+
+def auftrag_anlegen(art: str, kundennummer: str, nutzlast: dict, kunde: str | None = None, sofort: bool = True) -> str:
+	"""Legt einen Auftrag an. Gibt es schon einen offenen derselben Art und Nutzlast, wird er wiederverwendet."""
+	text = json.dumps(nutzlast, sort_keys=True, ensure_ascii=False)
+	offen = frappe.db.get_value(
+		"TC Produktauftrag", {"art": art, "kundennummer": kundennummer, "status": "Offen", "nutzlast": text}, "name"
+	)
+	if offen:
+		return offen
+	name = (
+		frappe.get_doc(
+			{
+				"doctype": "TC Produktauftrag",
+				"art": art,
+				"kundennummer": kundennummer,
+				"kunde": kunde,
+				"nutzlast": text,
+				"status": "Offen",
+				"naechster_versuch": now_datetime(),
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+	if sofort:
+		frappe.enqueue("tc_backoffice.produkt.auftrag_ausfuehren", name=name, enqueue_after_commit=True, queue="short")
+	return name
+
+
+def auftraege_abarbeiten():
+	"""Planer, jede Minute: fällige offene Aufträge ausführen."""
+	if not dienst_aktiv("produkt"):
+		return
+	faellig = frappe.get_all(
+		"TC Produktauftrag",
+		filters={"status": "Offen", "naechster_versuch": ["<=", now_datetime()]},
+		order_by="creation asc",
+		pluck="name",
+		limit=200,
+	)
+	for name in faellig:
+		auftrag_ausfuehren(name)
+
+
+def auftrag_ausfuehren(name: str):
+	if not dienst_aktiv("produkt"):
+		return
+	auftrag = frappe.get_doc("TC Produktauftrag", name, for_update=True)
+	if auftrag.status != "Offen":
+		return
+	nutzlast = json.loads(auftrag.nutzlast or "{}")
+	methode, pfad, daten = AUFRUFE[auftrag.art](nutzlast)
+	auftrag.versuche = (auftrag.versuche or 0) + 1
+	try:
+		_status, antwort = aufruf(methode, pfad, daten, auftrag=auftrag.name)
+	except ProduktFehler as e:
+		auftrag.letzter_fehler = f"{e.status} {e.kennung} {e.meldung}"[:500]
+		if e.endgueltig or auftrag.versuche > len(ABSTAND_MINUTEN):
+			auftrag.status = "Fehler"
+			_alarm(auftrag)
+		else:
+			auftrag.naechster_versuch = add_to_date(now_datetime(), minutes=ABSTAND_MINUTEN[auftrag.versuche - 1])
+		auftrag.save(ignore_permissions=True)
+		_festschreiben()
+		return
+	auftrag.status = "Erledigt"
+	auftrag.erledigt_am = now_datetime()
+	auftrag.antwort = json.dumps(antwort, ensure_ascii=False)[:10000]
+	auftrag.letzter_fehler = ""
+	auftrag.save(ignore_permissions=True)
+	nachher = NACH_ERFOLG.get(auftrag.art)
+	if nachher:
+		nachher(auftrag, antwort)
+	_festschreiben()
+
+
+def _alarm(auftrag):
+	from tc_backoffice.meldungen import raven_melden
+
+	raven_melden(_("Schnittstelle zum Produkt: Auftrag {0} ({1}, Kunde {2}) fehlgeschlagen: {3}").format(
+		auftrag.name, auftrag.art, auftrag.kundennummer, auftrag.letzter_fehler
+	))
+
+
+@frappe.whitelist()
+def erneut_versuchen(name: str):
+	frappe.only_for(("System Manager", "TC Technik"))
+	auftrag = frappe.get_doc("TC Produktauftrag", name)
+	if auftrag.status in ("Fehler", "Offen"):
+		auftrag.status = "Offen"
+		auftrag.naechster_versuch = now_datetime()
+		auftrag.save()
+		frappe.enqueue("tc_backoffice.produkt.auftrag_ausfuehren", name=name, enqueue_after_commit=True, queue="short")
+
+
+# --- Mandant anlegen -----------------------------------------------------------------------
+
+
+def kundennummer(kunde: str) -> str | None:
+	"""Kundennummer zum Produkt = Debitorennummer der eigenen Firma (BO-03)."""
+	from tc_backoffice.einrichtung.grunddaten import firma
+
+	return frappe.db.get_value(
+		"Party Account", {"parenttype": "Customer", "parent": kunde, "company": firma()}, "debtor_creditor_number"
+	)
+
+
+def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung_name: str, einrichtung_email: str) -> str:
+	nummer = kundennummer(kunde)
+	if not nummer:
+		frappe.throw(_("Kunde {0} hat keine Kundennummer.").format(kunde))
+	nutzlast = {
+		"kundennummer": nummer,
+		"kurzname": kurzname,
+		"name": frappe.db.get_value("Customer", kunde, "customer_name"),
+		"paket": paket.lower(),
+		"weg": weg,
+		"einrichtung": {"name": einrichtung_name, "email": einrichtung_email},
+	}
+	return auftrag_anlegen("mandant_anlegen", nummer, nutzlast, kunde=kunde)
+
+
+def _mandant_angelegt(auftrag, antwort: dict):
+	if auftrag.kunde and antwort.get("mandant_id"):
+		frappe.db.set_value("Customer", auftrag.kunde, "tc_mandant_id", antwort["mandant_id"], update_modified=False)
+
+
+NACH_ERFOLG["mandant_anlegen"] = _mandant_angelegt
+
+
+def gewonnen(deal):
+	"""„Gewonnen“ im Deal: Kunde, Abo (BO-07) und Mandant. Wiederholbar, nichts entsteht doppelt."""
+	kunde = frappe.db.get_value("Customer", {"tc_crm_deal": deal.name}, "name")
+	if not kunde:
+		name = deal.get("organization") or deal.get("organization_name") or deal.name
+		kunde = (
+			frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": name,
+					"customer_type": "Company",
+					"tc_crm_deal": deal.name,
+					"tc_kurzname": deal.get("tc_kurzname"),
+					"tc_rechnungsempfaenger": deal.get("tc_rechnungsempfaenger"),
+					"tc_zahlungsweg": deal.get("tc_zahlungsweg"),
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		_kontakt(kunde, deal)
+	abo = frappe.get_attr("tc_backoffice.abo.abo_anlegen") if _hat_abo_modul() else None
+	if abo:
+		abo(kunde, deal.get("tc_paket"), deal.get("tc_laufzeit") or "Monat", deal.get("tc_startdatum"))
+	weg = "azav_pilot" if (deal.get("tc_weg") == "AZAV Pilot" or deal.get("tc_datenuebernahme")) else "manuell"
+	mandant_anlegen(
+		kunde,
+		deal.get("tc_kurzname"),
+		deal.get("tc_paket"),
+		weg,
+		deal.get("tc_einrichtung_name"),
+		deal.get("tc_einrichtung_email"),
+	)
+	return kunde
+
+
+def _hat_abo_modul() -> bool:
+	try:
+		frappe.get_attr("tc_backoffice.abo.abo_anlegen")
+		return True
+	except (AttributeError, ImportError, frappe.AppNotInstalledError):
+		return False
+
+
+def _kontakt(kunde: str, deal):
+	if not deal.get("tc_unterzeichner_email"):
+		return
+	vorname, _, nachname = (deal.get("tc_unterzeichner_name") or "").partition(" ")
+	frappe.get_doc(
+		{
+			"doctype": "Contact",
+			"first_name": vorname or deal.get("tc_unterzeichner_email"),
+			"last_name": nachname,
+			"designation": deal.get("tc_unterzeichner_funktion"),
+			"email_ids": [{"email_id": deal.tc_unterzeichner_email, "is_primary": 1}],
+			"links": [{"link_doctype": "Customer", "link_name": kunde}],
+		}
+	).insert(ignore_permissions=True)
+
+
+def _festschreiben():
+	"""Commit nach jedem Schritt im Planer; in Tests bleibt alles in der Transaktion des Tests."""
+	if not frappe.flags.in_test:
+		frappe.db.commit()
