@@ -13,16 +13,16 @@ NAME = "Träger Complete"
 MARKE = "/assets/tc_backoffice/images/marke/"
 LOGO = MARKE + "app-kachel.svg"
 
-# Kacheln auf dem Schreibtisch: kurze deutsche Namen ohne Fremdmarken, eigenes Symbol, wo die
-# App keines hat. Frappe baut die Liste beim Anmelden (bootinfo.app_data); geändert wird sie
+# Kacheln auf dem Schreibtisch: kurze deutsche Namen ohne Frappe/ERPNext (sipgate bleibt
+# sipgate), eigenes Symbol, wo die App keines hat. Frappe baut die Liste beim Anmelden (bootinfo.app_data); geändert wird sie
 # über den Hook extend_bootinfo, ohne fremden Code. Der Desk übersetzt die Namen noch einmal;
 # deshalb nur Namen, die keine deutsche Übersetzung haben („Personal“ würde zu „Persönlich“).
 KACHELN = {
 	"frappe": {"app_title": "System"},
-	"erpnext": {"app_title": "Finanzen"},
-	"hrms": {"app_title": "Mitarbeiter"},
+	"erpnext": {"app_title": "ERP"},
+	"hrms": {"app_title": "Personalwesen"},
 	"working_time": {"app_title": "Arbeitszeit", "app_logo_url": MARKE + "kachel-arbeitszeit.svg"},
-	"sipgate": {"app_title": "Telefonie", "app_logo_url": MARKE + "kachel-telefonie.svg"},
+	"sipgate": {"app_title": "sipgate", "app_logo_url": MARKE + "kachel-sipgate.svg"},
 	"raven": {"app_title": "Nachrichten"},
 	"insights": {"app_title": "Auswertungen"},
 }
@@ -54,9 +54,30 @@ def einrichten():
 		_setzen("Navbar Settings", {"announcement_widget": ""})
 
 
+# Reihenfolge der Kacheln von links nach rechts (Wunsch Nutzer 5.12.2026); Arbeitszeit war nicht
+# genannt und steht hinter Personalwesen. Nicht genannte Apps folgen danach, „System“ ganz am Ende.
+REIHENFOLGE = [
+	"erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate",
+]
+ZULETZT = "frappe"
+
+# Die eigene App heißt „App Control“; Marke und Firmenname bleiben „Träger Complete“.
+# Kopf der Leiste links: Frappe zeigt dort den Namen des Moduls, solange es kein eigenes
+# Sidebar-Dokument gibt; der Modulname „Traeger Complete“ bleibt als interner Schlüssel.
+MODUL = "Traeger Complete"
+APP_NAME = "App Control"
+
+
 def kacheln(bootinfo):
 	for app in bootinfo.get("app_data") or []:
 		app.update(KACHELN.get(app.get("app_name"), {}))
+		if app.get("app_name") in REIHENFOLGE:
+			app["sequence_id"] = 10 * (REIHENFOLGE.index(app["app_name"]) + 1)
+		elif app.get("app_name") == ZULETZT:
+			app["sequence_id"] = 100000
+	leiste = (bootinfo.get("module_sidebars") or {}).get(MODUL)
+	if leiste is not None:
+		leiste["label"] = APP_NAME
 
 
 def _setzen(single: str, werte: dict):
