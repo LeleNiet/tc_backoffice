@@ -6,7 +6,18 @@ was Menschen im Desk geändert haben dürfen (z. B. Preise).
 
 import frappe
 
-from tc_backoffice.einrichtung import abo, abrechnung, bank_belege, grunddaten, oberflaeche, produkt, rechte, vertrieb, wechsel
+from tc_backoffice.einrichtung import (
+	abo,
+	abrechnung,
+	bank_belege,
+	grunddaten,
+	oberflaeche,
+	produkt,
+	rechnung,
+	rechte,
+	vertrieb,
+	wechsel,
+)
 
 
 def einrichten():
@@ -19,4 +30,5 @@ def einrichten():
 	abo.einrichten()
 	wechsel.einrichten()  # braucht die Abo-Felder aus abo
 	abrechnung.einrichten()
+	rechnung.einrichten()
 	frappe.db.commit()
