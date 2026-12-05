@@ -57,6 +57,26 @@ class TCEinstellungen(Document):
 				self.set(feld.fieldname, frappe.utils.cast(feld.fieldtype, feld.default))
 
 
+def vorgaben_eintragen() -> list[str]:
+	"""Für Felder, die nach dem ersten Speichern hinzukamen, steht in tabSingles noch keine Zeile.
+	Dann gilt die Vorgabe des Feldes; ein bewusst gesetzter Wert (auch 0 oder leer) bleibt stehen.
+	Gibt die eingetragenen Felder zurück."""
+	singles = frappe.qb.DocType("Singles")
+	gesetzt = {
+		z[0] for z in frappe.qb.from_(singles).select(singles.field).where(singles.doctype == "TC Einstellungen").run()
+	}
+	if not gesetzt:
+		return []  # noch nie gespeichert: das erste Laden setzt alle Vorgaben selbst
+	eingetragen = []
+	for feld in frappe.get_meta("TC Einstellungen").fields:
+		if feld.default and feld.fieldname not in gesetzt and feld.fieldtype not in frappe.model.no_value_fields:
+			frappe.db.set_single_value("TC Einstellungen", feld.fieldname, frappe.utils.cast(feld.fieldtype, feld.default))
+			eingetragen.append(feld.fieldname)
+	if eingetragen:
+		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
+	return eingetragen
+
+
 def ki_region_in_eu(region: str | None) -> bool:
 	"""EU-Regionen von Bedrock (eu-…) und Vertex (eu, europe-…)."""
 	region = (region or "").strip().lower()

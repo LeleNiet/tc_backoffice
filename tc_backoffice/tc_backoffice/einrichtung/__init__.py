@@ -20,9 +20,11 @@ from tc_backoffice.einrichtung import (
 	vertrieb,
 	wechsel,
 )
+from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import vorgaben_eintragen
 
 
 def einrichten():
+	vorgaben_eintragen()
 	grunddaten.einrichten()
 	rechte.einrichten()
 	oberflaeche.einrichten()
