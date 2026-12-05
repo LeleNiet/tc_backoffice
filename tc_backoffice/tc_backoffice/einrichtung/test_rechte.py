@@ -142,6 +142,7 @@ class TestRechte(IntegrationTestCase):
 		# Logo mit dunklem Schriftzug (weißer Grund); Dunkelmodus und Suche regelt kopfzeile.css
 		for single in ("Website Settings", "Navbar Settings"):
 			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/logo-waagerecht-hell.svg"))
+		self.assertTrue(frappe.db.get_single_value("Website Settings", "splash_image").endswith("/app-kachel.svg"))
 
 	def test_insights_kachel_nur_mit_recht(self):
 		from frappe.boot import get_app_data

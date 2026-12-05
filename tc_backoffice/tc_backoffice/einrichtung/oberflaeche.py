@@ -31,6 +31,8 @@ KACHELN = {
 	},
 }
 SYMBOL = "/assets/tc_backoffice/images/marke/favicon.svg"
+# Ladebild beim Öffnen des Desks (Feld splash_image der Website Settings, sonst Frappe-Logo)
+LADEBILD = MARKE + "app-kachel.svg"
 
 
 TEST_BAND = "<b>TEST</b>: Testumgebung, nur mit Testdaten und der Testinstanz des Produkts verbunden."
@@ -85,7 +87,7 @@ def einrichten():
 	titel_uebersetzen(TITEL | UMSCHALTER)
 	startseite()
 	name = f"TEST {NAME}" if ist_test() else NAME
-	_setzen("Website Settings", {"app_name": name, "app_logo": LOGO, "favicon": SYMBOL})
+	_setzen("Website Settings", {"app_name": name, "app_logo": LOGO, "favicon": SYMBOL, "splash_image": LADEBILD})
 	_setzen("Navbar Settings", {"app_logo": LOGO})
 	_setzen("System Settings", {"app_name": name})
 	if ist_test():
