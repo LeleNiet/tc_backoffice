@@ -162,6 +162,9 @@ def deal_geaendert(doc, method=None):
 	elif doc.status == "Verloren":
 		aufgabe(doc, _("Wiedervorlage"), doc.get("tc_wiedervorlage"), doc.get("deal_owner"))
 	elif doc.status == "Gewonnen":
+		from tc_backoffice.produkt import gewonnen
+
+		gewonnen(doc)
 		onboarding_projekt(doc)
 
 

@@ -37,3 +37,10 @@ doc_events = {
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
 }
+
+scheduler_events = {
+	"cron": {
+		# BO-08: fällige Aufträge an das Produkt
+		"* * * * *": ["tc_backoffice.produkt.auftraege_abarbeiten"],
+	},
+}
