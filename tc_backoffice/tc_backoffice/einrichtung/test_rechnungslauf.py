@@ -14,7 +14,7 @@ from tc_backoffice.einrichtung.test_rechte import person
 from tc_backoffice.rechnung.test_rechnung import _adresse, _kunde
 
 R = rechnungslauf
-GEAENDERT = ("produkt_aktiv", "produkt_url", "bundesland_sitz", "versand_aktiv", "rechnung_kontakt", "rechnung_obergrenze", "abweichung_vormonat")
+GEAENDERT = ("produkt_aktiv", "produkt_url", "bundesland_sitz", "versand_aktiv", "rechnung_kontakt", "rechnung_obergrenze", "abweichung_vormonat", "gutschrift_freigabe_ab")
 
 
 def firma_fuer_e_rechnung() -> str:
@@ -226,6 +226,22 @@ class TestRechnungslauf(IntegrationTestCase):
 		self.assertEqual(m.docstatus, 1)
 		self.assertGreaterEqual(m.grand_total, 0)
 		self.assertEqual(abrechnung.cent(m.net_total), abrechnung.zeilenbetrag("0.50", preis))
+
+	def test_gutschrift_ab_schwelle_wartet_auf_freigabe(self):
+		"""Plan, Rollen: Freigabe „Gutschrift ab Schwelle“ durch die Geschäftsführung, auch im Monatslauf."""
+		k, name, nummer = self._traeger("schwelle", beginn="2027-02-01")
+		februar, lauf_feb = self._monat(name, nummer, "2027-02", ["10.00"])
+		self.assertEqual(R.fortsetzen(lauf_feb), R.VERSENDET)
+		frappe.db.set_single_value("TC Einstellungen", "gutschrift_freigabe_ab", 1)  # 5 UE × 0,30 € = 1,50 € netto
+		maerz, lauf = self._monat(name, nummer, "2027-03", ["0.50"], [("-5.00", "2027-02")])
+		self.assertEqual(R.fortsetzen(lauf), R.AUSNAHME)
+		self.assertIn("Rechnungskorrektur", frappe.db.get_value("TC Rechnungslauf", lauf, "befunde"))
+		self.assertEqual(frappe.db.get_value("Sales Invoice", maerz, "docstatus"), 0)
+		frappe.set_user(person("lauf-gf", "TC Geschäftsführung"))
+		R.freigeben(lauf)
+		frappe.set_user("Administrator")
+		korrektur = frappe.db.get_value("TC Rechnungslauf", lauf, "gutschriften").split()[0]
+		self.assertEqual(frappe.db.get_value("Sales Invoice", korrektur, ["is_return", "docstatus"]), (1, 1))
 
 	# --- Jede Prüfregel grün und rot ---
 

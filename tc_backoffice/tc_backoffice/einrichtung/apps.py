@@ -117,6 +117,9 @@ DASHBOARDS = {
 }
 
 
+HD_PORTALROLLEN = ("HD Customer", "HD Customer Manager")
+
+
 def einrichten():
 	_anmeldung()
 	_feiertage()
@@ -325,10 +328,20 @@ def _helpdesk():
 		"public_knowledge_base": 0,
 		"allow_anyone_to_create_tickets": 0,
 		"hide_raise_ticket_button": 1,
+		# ohne den englischen Einrichtungsassistenten von Helpdesk
+		"setup_complete": 1,
+		"initial_helpdesk_name_setup_skipped": 1,
 	}
 	if frappe.db.exists("HD Ticket Type", HD_STANDARD_TICKETART):
 		werte["default_ticket_type"] = HD_STANDARD_TICKETART
 	_setzen("HD Settings", werte)
+	# Helpdesk trägt sich als Startseite nach der Anmeldung ein (für sein Kundenportal, auch an den Rollen der
+	# Portalkunden, die der Administrator mit allen Rollen trägt). Ohne Portal beginnt jeder auf dem Schreibtisch.
+	if frappe.db.get_single_value("Portal Settings", "default_portal_home") == "/helpdesk":
+		frappe.db.set_single_value("Portal Settings", "default_portal_home", "")
+	for rolle in frappe.get_all("Role", filters={"name": ["in", HD_PORTALROLLEN], "home_page": "/helpdesk"}, pluck="name"):
+		frappe.db.set_value("Role", rolle, "home_page", None)
+	frappe.cache.delete_key("home_page")
 	for team in HD_DEMO_TEAMS:
 		if frappe.db.exists("HD Team", team) and frappe.db.get_value("HD Team", team, "owner") == "Administrator":
 			frappe.delete_doc("HD Team", team, ignore_permissions=True, force=True)

@@ -23,6 +23,8 @@ Profil und Käuferreferenz der App `eu_einvoice` sind am Kunden schreibgeschütz
   Damit gilt die Rechnung als Ankündigung. Einzugstag = Rechnungsdatum + „Einzug nach
   Rechnungsdatum“ (Vorschlag 5 Tage, mindestens 2).
 - Gutschrift: kein GiroCode, Hinweis auf Verrechnung oder Erstattung.
+- Freigabe „Gutschrift ab Schwelle“: Eine Rechnungskorrektur ab dem Nettobetrag aus den TC Einstellungen (Vorschlag 500 €, Bestätigung offen, 0 schaltet ab) bucht nur die Geschäftsführung (`gutschrift.py`). Im Monatslauf wird sie zur Ausnahme und wartet auf die Freigabe.
+- Datenübernahme: Mit „Gewonnen“ und Haken „Datenübernahme aus AZAV Pilot“ entsteht einmal je Kunde ein Rechnungsentwurf über den Artikel zum Listenpreis, ohne Nachlass und außerhalb des Monatslaufs (`abo.datenuebernahme_berechnen`). Die Buchhaltung prüft und bucht.
 
 Die E-Rechnung trägt bei Überweisung Zahlungsart 58 mit IBAN und die Rechnungsnummer als
 Verwendungszweck, bei Lastschrift Zahlungsart 59 mit Mandatsreferenz, Gläubiger-ID und IBAN des

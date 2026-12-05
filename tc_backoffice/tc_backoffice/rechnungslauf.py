@@ -155,6 +155,16 @@ def regel_betrag(doc, abo):
 		return _("Der Betrag {0} € liegt über der Obergrenze {1} €.").format(flt(doc.grand_total, 2), grenze)
 
 
+def regel_gutschrift(doc, abo):
+	from tc_backoffice.gutschrift import braucht_freigabe, schwelle
+
+	for korrektur in _zugehoerige(doc)[1:]:
+		if braucht_freigabe(korrektur):
+			return _("Rechnungskorrektur {0} über {1} € netto liegt ab der Schwelle {2} €: Freigabe der Geschäftsführung.").format(
+				korrektur.name, abs(flt(korrektur.net_total, 2)), schwelle()
+			)
+
+
 def regel_e_rechnung(doc, abo):
 	if "eu_einvoice" not in frappe.get_installed_apps():
 		return None
@@ -194,6 +204,7 @@ REGELN = (
 	regel_preise_wie_preisliste,
 	regel_kein_zweiter_zeitraum,
 	regel_betrag,
+	regel_gutschrift,
 	regel_e_rechnung,
 	regel_abweichung_vormonat,
 )

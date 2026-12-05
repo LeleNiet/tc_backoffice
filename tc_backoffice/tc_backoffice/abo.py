@@ -14,6 +14,7 @@ from frappe.utils import add_days, add_months, date_diff, get_first_day, get_las
 
 GRUNDGEBUEHR_ARTIKEL = "GRUNDGEBUEHR"
 PLATZHALTER_ARTIKEL = "PLATZHALTER"
+DATENUEBERNAHME_ARTIKEL = "DATENUEBERNAHME"
 PLAN_GRUNDGEBUEHR = "Grundgebühr"
 PLAN_PLATZHALTER = "Platzhalter 0 €"
 HAUPT = "Haupt-Abo"
@@ -328,6 +329,43 @@ def abo_anlegen(kunde: str, paket: str, laufzeit: str = MONAT, startdatum=None) 
 		}
 	)
 	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
+def datenuebernahme_berechnen(kunde: str) -> str:
+	"""Eigene Rechnung über die Datenübernahme mit Vertragsschluss: einmal, in voller Höhe, ohne Nachlass,
+	nicht im Monatslauf (Plan, Preise). Sie entsteht als Entwurf, die Buchhaltung prüft und bucht.
+	Wiederholbar: Gibt es für den Kunden schon eine solche Rechnung, wird sie zurückgegeben."""
+	from tc_backoffice.abrechnung import listenpreis
+	from tc_backoffice.einrichtung.grunddaten import PREISLISTE
+
+	si, zeile = frappe.qb.DocType("Sales Invoice"), frappe.qb.DocType("Sales Invoice Item")
+	vorhanden = (
+		frappe.qb.from_(si)
+		.join(zeile)
+		.on(zeile.parent == si.name)
+		.select(si.name)
+		.where((si.customer == kunde) & (si.docstatus < 2) & (si.is_return == 0) & (zeile.item_code == DATENUEBERNAHME_ARTIKEL))
+		.limit(1)
+		.run()
+	)
+	if vorhanden:
+		return vorhanden[0][0]
+	doc = frappe.get_doc(
+		{
+			"doctype": "Sales Invoice",
+			"customer": kunde,
+			"company": _firma(),
+			"posting_date": nowdate(),
+			"currency": "EUR",
+			"selling_price_list": PREISLISTE,
+			"taxes_and_charges": _steuervorlage(),
+			"items": [{"item_code": DATENUEBERNAHME_ARTIKEL, "qty": 1, "rate": float(listenpreis(DATENUEBERNAHME_ARTIKEL, PREISLISTE))}],
+		}
+	)
+	doc.flags.ignore_permissions = True
+	doc.set_missing_values()
+	doc.insert()
 	return doc.name
 
 

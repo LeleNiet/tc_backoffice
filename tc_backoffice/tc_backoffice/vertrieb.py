@@ -13,10 +13,11 @@ from frappe import _
 from frappe.utils import add_days, flt, getdate, nowdate
 
 from tc_backoffice.einrichtung.grunddaten import PAKET_ARTIKEL, PREISLISTE
+from tc_backoffice.einrichtung.vertrieb import DEAL_STUFEN, LEAD_STUFEN
 
 QUALI = ["tc_teilnehmer_ca", "tc_azav_pilot", "tc_entscheider", "tc_zeitrahmen"]
 LEAD_PFLICHT = {
-	"Neu": ["organization", "first_name", "tc_ansprechpartner_funktion", "source", "tc_standorte"],
+	"Neu": ["organization", "first_name", "tc_ansprechpartner_funktion", "source", "tc_einwilligung_email", "tc_standorte"],
 	"Nicht erreicht": ["organization", "first_name"],
 }
 LEAD_PFLICHT["Qualifiziert"] = LEAD_PFLICHT["Neu"] + QUALI
@@ -40,17 +41,27 @@ VERTRAG = [
 DEAL_PFLICHT = {
 	"Termin": TERMIN,
 	"Demo": TERMIN + DEMO,
-	"Angebot": TERMIN + DEMO + ["tc_paket", "tc_laufzeit"],
 	"Vertrag": TERMIN + DEMO + VERTRAG,
 	"Gewonnen": TERMIN + DEMO + VERTRAG,
 	"Verloren": ["lost_reason", "tc_wiedervorlage"],
 }
-ABGESCHLOSSEN = ("Gewonnen", "Verloren", "Won", "Lost")
+ABGESCHLOSSEN = ("Gewonnen", "Verloren")
 SPANNE = Decimal("0.25")  # Vorschlag: niedrig und hoch ±25 % um den erwarteten Monatswert
 
 
 def _fehlende(doc, felder):
 	return [doc.meta.get_label(f) for f in felder if doc.meta.has_field(f) and not doc.get(f)]
+
+
+def _stufe(doc, stufen):
+	"""Es gibt nur die eigenen Stufen. Eine fremde Stufe hätte keine Pflichtfelder und löste nichts aus."""
+	namen = [s[0] for s in stufen]
+	if doc.get("status") in namen or not (doc.is_new() or doc.has_value_changed("status")):
+		return
+	frappe.throw(
+		_("Die Stufe „{0}“ gibt es im Vertrieb nicht. Möglich sind: {1}").format(doc.get("status"), ", ".join(namen)),
+		title=_("Stufe"),
+	)
 
 
 def _pflicht(doc, regeln):
@@ -66,6 +77,7 @@ def _pflicht(doc, regeln):
 
 
 def lead_vor_anlage(doc, method=None):
+	_einwilligung(doc)
 	if frappe.session.user == "Guest" and not doc.source and frappe.db.exists("CRM Lead Source", "Webformular"):
 		doc.source = "Webformular"
 	doubletten = moegliche_dubletten(doc.get("email"), doc.get("organization"))
@@ -83,7 +95,17 @@ def lead_vor_anlage(doc, method=None):
 	frappe.msgprint(_("Möglicherweise schon vorhanden: {0}").format(", ".join(d["name"] for d in doubletten)), alert=True)
 
 
+def _einwilligung(doc):
+	"""Das Webformular liefert einen Haken, das Feld kennt „Ja“ und „Nein“ (leer: noch nicht gefragt)."""
+	wert = doc.get("tc_einwilligung_email")
+	if wert in (1, "1", True):
+		doc.tc_einwilligung_email = "Ja"
+	elif wert in (0, "0", False):
+		doc.tc_einwilligung_email = ""
+
+
 def lead_pruefen(doc, method=None):
+	_stufe(doc, LEAD_STUFEN)
 	_pflicht(doc, LEAD_PFLICHT)
 
 
@@ -139,6 +161,7 @@ def naechste_sdr() -> str | None:
 
 def deal_pruefen(doc, method=None):
 	_vorbelegen(doc)
+	_stufe(doc, DEAL_STUFEN)
 	_pflicht(doc, DEAL_PFLICHT)
 	if doc.get("status") == "Vertrag" or doc.get("status") == "Gewonnen":
 		if doc.has_value_changed("status") and not doc.get("tc_vertretung_geprueft"):

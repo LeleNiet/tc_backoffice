@@ -5,7 +5,14 @@ frappe.ui.form.on("TC KI Einstellungen", {
 			if (r.message && !frm.is_dirty()) frm.reload_doc();
 		});
 	},
+	anbieter(frm) {
+		// Wie in der Plattform: Warnung, solange von Bedrock (EU-Region) auf die Claude-API umgestellt, aber nicht gespeichert ist
+		const wechsel = frm.tc_anbieter_gespeichert === "AWS Bedrock" && frm.doc.anbieter === "Claude-API";
+		frm.set_df_property("anbieter", "description", wechsel ? __("Mit der Claude-API verarbeitet der Anbieter die Anfragen nicht mehr fest in einer Region der EU. Bitte prüfen Sie vorher Auftragsverarbeitung und Datenschutzhinweise der Träger.") : "");
+	},
 	refresh(frm) {
+		if (!frm.is_dirty()) frm.tc_anbieter_gespeichert = frm.doc.anbieter;
+		frm.trigger("anbieter");
 		const modelle = JSON.parse(frm.doc.modelle || "[]").map((m) => ({ value: m.modell, label: m.name || m.modell }));
 		frm.set_df_property("modell", "options", modelle);
 		const farbe = { "Im Produkt": "green", "Wird übergeben": "orange", Fehler: "red" }[frm.doc.uebergabe];

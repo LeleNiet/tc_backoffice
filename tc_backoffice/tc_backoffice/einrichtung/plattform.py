@@ -52,6 +52,15 @@ def titel_uebersetzen(titel: dict | None = None):
 	frappe.clear_cache()
 
 
+def _fachquellen():
+	"""Vorbelegung der freigegebenen Fachquellen wie im Produkt (STANDARD_FACHQUELLEN), solange die KI-Einstellungen
+	weder gepflegt noch aus dem Produkt gelesen sind. Ohne Auftrag: Die Wahrheit bleibt im Produkt."""
+	if frappe.db.get_single_value("TC KI Einstellungen", "uebergabe") or frappe.db.get_single_value("TC KI Einstellungen", "fachquellen"):
+		return
+	vorgabe = frappe.get_meta("TC KI Einstellungen").get_field("fachquellen").default
+	frappe.db.set_single_value("TC KI Einstellungen", "fachquellen", vorgabe)
+
+
 def einrichten():
 	create_custom_fields({"Customer": KUNDE}, update=True)
 	for rolle in KI_PFLEGE_ROLLEN:
@@ -59,4 +68,5 @@ def einrichten():
 	for rolle in ("TC Geschäftsführung", "TC Onboarding Support"):
 		recht("Customer", rolle, 1, {"read": 1})
 	pakete_anlegen()
+	_fachquellen()
 	titel_uebersetzen()
