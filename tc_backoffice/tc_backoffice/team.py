@@ -118,29 +118,29 @@ def vorlagen_fuer(profile: list[str]) -> list[str]:
 	return list(dict.fromkeys(alle + je_rolle))
 
 
-def fuellen(doc):
-	"""Kopf und Punkte einer neuen Checkliste.
+@frappe.whitelist()
+def vorlagen_vorschlag(mitarbeiter: str) -> list[str]:
+	"""Vorlagen aus den Rollen des Mitarbeiters, für die Vorbelegung in der Maske."""
+	frappe.has_permission(CHECKLISTE, "create", throw=True)
+	return vorlagen_fuer(rollenprofile_fuer(frappe.get_doc("Employee", mitarbeiter)))
 
-	Eintritt: die Punkte „beim Eintritt“ aller Vorlagen der Person (für alle und je Rolle).
-	Austritt: jeder Punkt der persönlichen Eintritts-Checkliste mit seiner Aufgabe beim Austritt
-	(eigene Punkte ohne solche Aufgabe als „Rückgängig machen: …“), dazu die Punkte der Vorlagen,
-	die es nur beim Austritt gibt. Ohne Eintritts-Checkliste alle Austrittspunkte der Vorlagen.
-	"""
+
+def fuellen(doc):
+	"""Kopf und Punkte einer neuen Checkliste. Ohne gewählte Vorlagen gelten die der Rollen."""
 	employee = frappe.get_doc("Employee", doc.mitarbeiter)
 	profile = rollenprofile_fuer(employee)
-	vorlagen = vorlagen_fuer(profile)
 	eintritt = doc.art == "Eintritt"
 	stichtag = employee.date_of_joining if eintritt else employee.relieving_date
-	stichtag = getdate(stichtag) if stichtag else None
 	doc.update(
 		{
-			"stichtag": stichtag,
+			"stichtag": getdate(stichtag) if stichtag else None,
 			"konto": employee.user_id,
 			"rollenprofile": ", ".join(profile),
-			"vorlagen": ", ".join(vorlagen),
 			"betreiber_stufe": betreiber_stufe(profile),
 		}
 	)
+	if not doc.get("vorlagenwahl"):
+		doc.set("vorlagenwahl", [{"vorlage": v} for v in vorlagen_fuer(profile)])
 	doc.append(
 		"punkte",
 		{
@@ -148,19 +148,32 @@ def fuellen(doc):
 			"aufgabe": KONTO_ANLEGEN if eintritt else KONTO_SPERREN,
 			"verantwortlich": IT,
 			"automatisch": 1,
-			"faellig": stichtag,
+			"faellig": doc.stichtag,
 		},
 	)
-	gesehen = set()
+	punkte_ergaenzen(doc)
+
+
+def punkte_ergaenzen(doc) -> int:
+	"""Fehlende Punkte aus den gewählten Vorlagen anhängen; vorhandene bleiben, wie sie sind.
+
+	Eintritt: die Punkte „beim Eintritt“ der Vorlagen.
+	Austritt: jeder Punkt der persönlichen Eintritts-Checkliste mit seiner Aufgabe beim Austritt
+	(eigene Punkte ohne solche Aufgabe als „Rückgängig machen: …“), dazu die Punkte der Vorlagen,
+	die es nur beim Austritt gibt. Ohne Eintritts-Checkliste alle Austrittspunkte der Vorlagen.
+	"""
+	eintritt = doc.art == "Eintritt"
+	stichtag = getdate(doc.stichtag) if doc.stichtag else None
+	gesehen = {p.aufgabe for p in doc.punkte}
+	vorher = len(doc.punkte)
 
 	def anhaengen(punkt: dict, frist: int = 0):
 		if punkt["aufgabe"] in gesehen:
 			return
 		gesehen.add(punkt["aufgabe"])
-		faellig = add_days(stichtag, frist) if stichtag else None
-		doc.append("punkte", {**punkt, "faellig": faellig})
+		doc.append("punkte", {**punkt, "faellig": add_days(stichtag, frist) if stichtag else None})
 
-	quelle = None if eintritt else checkliste(employee.name, "Eintritt")
+	quelle = None if eintritt else checkliste(doc.mitarbeiter, "Eintritt")
 	if quelle:
 		doc.eintritt = quelle.name
 		for p in quelle.punkte:
@@ -179,7 +192,8 @@ def fuellen(doc):
 				},
 				p.frist_austritt_tage or 0,
 			)
-	for name in vorlagen:
+	for zeile in doc.get("vorlagenwahl") or []:
+		name = zeile.vorlage
 		for p in frappe.get_doc("TC Checklistenvorlage", name).punkte:
 			if eintritt and p.aufgabe_eintritt:
 				anhaengen(
@@ -197,6 +211,35 @@ def fuellen(doc):
 					{"bereich": p.bereich, "aufgabe": p.aufgabe_austritt, "verantwortlich": p.verantwortlich, "vorlage": name},
 					p.frist_austritt_tage or 0,
 				)
+	return len(doc.punkte) - vorher
+
+
+@frappe.whitelist()
+def erhalten(mitarbeiter: str) -> list[dict]:
+	"""Was die Person beim Eintritt bekommen hat (erledigte Punkte mit Aufgabe beim Austritt) und ob es entzogen ist."""
+	frappe.has_permission(CHECKLISTE, "read", throw=True)
+	quelle = checkliste(mitarbeiter, "Eintritt")
+	if not quelle:
+		return []
+	austritt = checkliste(mitarbeiter, "Austritt")
+	erledigt_beim_austritt = {p.aufgabe for p in austritt.punkte if p.erledigt} if austritt else set()
+	zeilen = []
+	for p in quelle.punkte:
+		if not p.erledigt or p.automatisch:
+			continue
+		rueckgabe = p.aufgabe_austritt or (None if p.vorlage else _("Rückgängig machen: {0}").format(p.aufgabe))
+		if not rueckgabe:
+			continue
+		zeilen.append(
+			{
+				"bereich": p.bereich,
+				"aufgabe": p.aufgabe,
+				"erhalten_am": p.erledigt_am,
+				"rueckgabe": rueckgabe,
+				"entzogen": rueckgabe in erledigt_beim_austritt,
+			}
+		)
+	return zeilen
 
 
 def _automatisch(doc, erledigt: bool = False, bemerkung: str | None = None, konto: str | None = None):
