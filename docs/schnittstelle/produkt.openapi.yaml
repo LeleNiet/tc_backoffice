@@ -9,7 +9,7 @@ info:
     Regeln:
     - Anmeldung nur über den Schlüssel des Dienstkontos (`Authorization: Bearer …`) und nur von der Adresse
       des Backoffice-Servers. Testumgebung und Produktion haben getrennte Schlüssel.
-    - Sechs Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken,
+    - Sieben Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken, rechnung.ablegen,
       mandant.lesen (Zustand, Standorte, Nutzung, Änderungen), neuigkeiten.pflegen, wartung.pflegen.
       Löschen gibt es nicht.
     - Schlüssel eines Mandanten ist die Kundennummer aus ERPNext.
@@ -131,6 +131,40 @@ paths:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
         '409': {$ref: '#/components/responses/Fehler'}
         '429': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/rechnungen:
+    parameters: [{$ref: '#/components/parameters/Kundennummer'}]
+    get:
+      operationId: rechnungenLesen
+      summary: Abgelegte Rechnungen eines Mandanten ohne PDF, neueste zuerst (Recht mandant.lesen)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/RechnungKopf'}}
+        '404': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/rechnungen/{nummer}:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+      - {name: nummer, in: path, required: true, schema: {type: string, maxLength: 140}}
+    put:
+      operationId: rechnungAblegen
+      summary: Gebuchte Rechnung oder Gutschrift als PDF ablegen, die GF des Trägers ruft sie im Produkt ab (Recht rechnung.ablegen)
+      description: |
+        Wiederholbar: Dieselbe Nummer mit demselben PDF (sha256) liefert 200 und legt nichts doppelt ab.
+        Eine gebuchte Rechnung ändert sich nie: dieselbe Nummer mit anderem Inhalt ergibt 409.
+        Das PDF ist höchstens 5 MB groß und beginnt mit „%PDF“, sonst 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RechnungAblegen'}
+      responses:
+        '201': {description: abgelegt, content: {application/json: {schema: {$ref: '#/components/schemas/RechnungKopf'}}}}
+        '200': {description: lag schon so vor, content: {application/json: {schema: {$ref: '#/components/schemas/RechnungKopf'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
   /aenderungen:
     get:
       operationId: aenderungen
@@ -226,6 +260,30 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Fehler'}
   schemas:
+    RechnungKopf:
+      type: object
+      required: [nummer, art, datum, betrag, sha256, abgelegt_am]
+      properties:
+        nummer: {type: string}
+        art: {type: string, enum: [rechnung, gutschrift]}
+        datum: {type: string, format: date}
+        faellig_am: {type: [string, 'null'], format: date}
+        leistungsmonat: {type: [string, 'null'], pattern: '^\d{4}-\d{2}$'}
+        betrag: {type: string, pattern: '^-?\d+\.\d{2}$', description: Brutto in Euro, Gutschrift negativ}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        abgelegt_am: {type: string, format: date-time}
+    RechnungAblegen:
+      type: object
+      required: [nummer, art, datum, betrag, sha256, pdf]
+      properties:
+        nummer: {type: string}
+        art: {type: string, enum: [rechnung, gutschrift]}
+        datum: {type: string, format: date}
+        faellig_am: {type: [string, 'null'], format: date}
+        leistungsmonat: {type: [string, 'null'], pattern: '^\d{4}-\d{2}$'}
+        betrag: {type: string, pattern: '^-?\d+\.\d{2}$'}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$', description: Prüfsumme des PDF}
+        pdf: {type: string, contentEncoding: base64}
     Paket: {type: string, enum: [basic, premium, ultra]}
     Grund: {type: string, enum: [zahlungsverzug, vertragsende]}
     Fehler:

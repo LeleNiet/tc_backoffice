@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import getdate, nowdate
 
 from tc_backoffice import produkt
-from tc_backoffice.produkt import NACH_ERFOLG, ProduktFehler, kundennummer
+from tc_backoffice.produkt import ProduktFehler, kundennummer
 
 PAKETE = ("Basic", "Premium", "Ultra")
 HAUPT, NEBEN = "Haupt-Abo", "Neben-Abo"
@@ -85,7 +85,7 @@ def wunsch_weitergeben(kunde: str, paket: str, eingang=None, abo: str | None = N
 	)
 
 
-def _wechsel_bestaetigt(auftrag, antwort: dict):
+def wechsel_bestaetigt(auftrag, antwort: dict):
 	import json
 
 	abo = json.loads(auftrag.nutzlast or "{}").get("abo")
@@ -96,8 +96,6 @@ def _wechsel_bestaetigt(auftrag, antwort: dict):
 		frappe.get_doc("Subscription", abo).add_comment("Info", text)
 	_auffrischen(auftrag.kundennummer)
 
-
-NACH_ERFOLG["paketwechsel"] = _wechsel_bestaetigt
 
 
 def _auffrischen(nummer: str):
@@ -287,15 +285,14 @@ def einschraenkung_aufheben(kunde: str, grund: str, anlass: str = "") -> str | N
 	return aufheben(kunde, grund, anlass)
 
 
-def _einschraenkung_bestaetigt(auftrag, antwort: dict):
+def mandant_bestaetigt(auftrag, antwort: dict):
+	"""Nach Einschränkung und Laufzeitende: die Antwort ist der Mandant."""
 	if antwort.get("kundennummer"):
 		from tc_backoffice.abgleich import uebernehmen
 
 		uebernehmen(antwort)
 
 
-NACH_ERFOLG["einschraenkung"] = _einschraenkung_bestaetigt
-NACH_ERFOLG["laufzeit"] = _einschraenkung_bestaetigt  # Antwort ist ebenfalls der Mandant
 
 
 def zahlung_gebucht(doc, method=None):
@@ -322,11 +319,11 @@ def ueberfaellig(kunde: str) -> bool:
 	)
 
 
-def vertragsende_pruefen():
+def vertragsende_pruefen(heute=None):
 	"""Planer, täglich: Nach dem Vertragsende (Tag nach „Kündigung zum“) wird der Zugang nur lesend."""
 	if not _abo_felder_da():
 		return
-	heute = getdate(nowdate())
+	heute = getdate(heute or nowdate())
 	for abo in frappe.get_all(
 		"Subscription",
 		filters={"party_type": "Customer", "tc_abo_art": HAUPT, "tc_kuendigung_zum": ["<", heute]},

@@ -110,6 +110,8 @@ AUFRUFE = {
 	if n["aktion"] == "speichern"
 	else ("POST", f"/neuigkeiten/{n['schluessel']}/{n['aktion']}", {}),
 	"wartung": lambda n: ("PUT", "/wartung", n["daten"]) if n["aktion"] == "eintragen" else ("DELETE", "/wartung", None),
+	# BO-24: gebuchte Rechnung als PDF (das PDF entsteht erst beim Ausführen)
+	"rechnung_ablegen": lambda n: frappe.get_attr("tc_backoffice.rechnungsablage.aufruf")(n),
 }
 NACH_ERFOLG = {}  # art -> Funktion(auftrag, antwort); Pakete hängen sich an
 # Arten, deren Aufträge je Kundennummer (bzw. Schlüssel) streng nacheinander laufen: Ein Auftrag
@@ -257,6 +259,11 @@ def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung
 def _mandant_angelegt(auftrag, antwort: dict):
 	if auftrag.kunde and antwort.get("mandant_id"):
 		frappe.db.set_value("Customer", auftrag.kunde, "tc_mandant_id", antwort["mandant_id"], update_modified=False)
+	if antwort.get("kundennummer"):
+		# BO-13: Der neue Mandant steht sofort im Mandantenstatus (Laufzeitende, Paketstände am Abo)
+		from tc_backoffice.abgleich import uebernehmen
+
+		uebernehmen(antwort)
 
 
 NACH_ERFOLG["mandant_anlegen"] = _mandant_angelegt
@@ -331,3 +338,17 @@ def _festschreiben():
 # BO-20: bestätigten Stand am Eintrag vermerken (spät geladen, neuigkeiten importiert dieses Modul)
 NACH_ERFOLG["neuigkeit"] = lambda auftrag, antwort: frappe.get_attr("tc_backoffice.neuigkeiten.nach_erfolg_neuigkeit")(auftrag, antwort)
 NACH_ERFOLG["wartung"] = lambda auftrag, antwort: frappe.get_attr("tc_backoffice.neuigkeiten.nach_erfolg_wartung")(auftrag, antwort)
+
+
+def _spaet(pfad: str):
+	"""Nachbehandlung aus einem anderen Modul, erst beim Aufruf geladen: Ein Worker, der nur dieses
+	Modul importiert hat, kennt sie trotzdem."""
+	return lambda auftrag, antwort: frappe.get_attr(pfad)(auftrag, antwort)
+
+
+# BO-10: Stand des Mandanten nach Paketwunsch, Laufzeitende und Einschränkung
+NACH_ERFOLG["paketwechsel"] = _spaet("tc_backoffice.wechsel.wechsel_bestaetigt")
+NACH_ERFOLG["einschraenkung"] = _spaet("tc_backoffice.wechsel.mandant_bestaetigt")
+NACH_ERFOLG["laufzeit"] = _spaet("tc_backoffice.wechsel.mandant_bestaetigt")
+# BO-24: Ablage im Produkt an der Rechnung vermerken
+NACH_ERFOLG["rechnung_ablegen"] = _spaet("tc_backoffice.rechnungsablage.abgelegt")
