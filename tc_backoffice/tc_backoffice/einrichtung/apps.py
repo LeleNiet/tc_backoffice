@@ -80,6 +80,9 @@ LMS_BEISPIELKONTEN = ("ash@ipp.com", "john.doe@example.com", "jane.smith@example
 
 # --- Insights: Datenquelle, erste Kennzahlen, Dashboard „Nutzung“ ---
 INSIGHTS_QUELLE = "Backoffice"
+# Nur diese Tabellen darf das Konto der Auswertungen lesen (nie __Auth, tabUser o. Ä.). Eine neue Kennzahl
+# auf einer weiteren Tabelle braucht hier einen Eintrag und einen Lauf von insights_konto.
+INSIGHTS_TABELLEN = ("tabCustomer", "tabSales Invoice", "tabTC Tagesstand")
 ABFRAGEN = {
 	"TC Kunden": "SELECT COUNT(*) AS `Kunden` FROM `tabCustomer` WHERE disabled = 0",
 	"TC Offene Posten": (
@@ -393,16 +396,20 @@ def _lms_beispiele_entfernen():
 
 
 def _insights():
-	"""Datenquelle, erste Kennzahlen (Kunden, offene Posten) und Dashboard „Nutzung“.
+	"""Erste Kennzahlen (Kunden, offene Posten) und Dashboard „Nutzung“ auf der Datenquelle „Backoffice“.
 
-	Die eingebaute Quelle „Site DB“ verlangt ein geprüftes TLS-Zertifikat der Datenbank, das MariaDB im internen
-	Netz nicht hat (selbst signiert). Deshalb eine eigene Quelle auf dieselbe Datenbank ohne TLS; die Zugangsdaten
-	stammen aus der Site-Konfiguration und liegen verschlüsselt im Passwortfeld."""
+	Die Quelle liest über ein eigenes Datenbankkonto nur die Tabellen aus INSIGHTS_TABELLEN; anlegen kann es
+	nur, wer das Root-Passwort von MariaDB hat (insights_konto, aus make site bzw. BETRIEB.md). Fehlt die
+	Quelle, bleibt Insights ohne Kennzahlen; das Hauptkonto der Site wird nie verwendet."""
 	if not _da("Insights Query") or not _da("Insights Data Source"):
 		return
 	if not frappe.db.get_single_value("Insights Settings", "setup_complete"):
 		frappe.db.set_single_value("Insights Settings", "setup_complete", 1)
-	quelle = _insights_quelle()
+	quelle = frappe.db.get_value("Insights Data Source", {"title": INSIGHTS_QUELLE})
+	if not quelle:
+		return
+	if frappe.db.get_value("Insights Data Source", quelle, "use_ssl") != insights_tls():
+		frappe.db.set_value("Insights Data Source", quelle, "use_ssl", insights_tls())
 	abfragen = {}
 	for titel, sql in ABFRAGEN.items():
 		name = frappe.db.get_value("Insights Query", {"title": titel})
@@ -428,20 +435,55 @@ def _insights():
 		frappe.get_doc({"doctype": "Insights Dashboard", "title": titel, "items": items}).insert(ignore_permissions=True)
 
 
-def _insights_quelle() -> str:
+def insights_tls() -> int:
+	"""TLS zur Datenbank für die Auswertungen: an, wenn die Site-Konfiguration es verlangt (Server mit getrennter
+	Datenbank und vertrauenswürdigem Zertifikat: tc_datenbank_tls = 1), lokal aus."""
+	return 1 if frappe.conf.get("tc_datenbank_tls") else 0
+
+
+def insights_konto_name() -> str:
+	return f"{frappe.conf.db_name}_insights"[:80]
+
+
+def insights_konto(root_passwort: str, root_benutzer: str = "root"):
+	"""Legt das Nur-Lese-Konto der Auswertungen an (oder gleicht es ab) und die Datenquelle „Backoffice“ dazu.
+
+	Aufruf: bench --site <site> execute tc_backoffice.einrichtung.apps.insights_konto --kwargs '{"root_passwort": "…"}'
+	Das Konto darf nur SELECT auf INSIGHTS_TABELLEN; sein Passwort liegt verschlüsselt in der Datenquelle.
+	Nach einer Wiederherstellung aus der Sicherung erneut aufrufen (Konten sind nicht Teil der Sicherung)."""
+	import pymysql
+
 	name = frappe.db.get_value("Insights Data Source", {"title": INSIGHTS_QUELLE})
-	werte = {
-		"database_type": "MariaDB",
-		"host": frappe.conf.db_host or "127.0.0.1",
-		"port": str(frappe.conf.db_port or 3306),
-		"database_name": frappe.conf.db_name,
-		"username": frappe.conf.db_user or frappe.conf.db_name,
-		"use_ssl": 0,
-	}
 	doc = frappe.get_doc("Insights Data Source", name) if name else frappe.new_doc("Insights Data Source")
-	aktuell = all(str(doc.get(k) or "") == str(v) for k, v in werte.items()) and doc.status == "Active"
-	if not doc.is_new() and aktuell and doc.get_password(raise_exception=False) == frappe.conf.db_password:
-		return doc.name
-	doc.update({"title": INSIGHTS_QUELLE, **werte, "password": frappe.conf.db_password, "status": "Active"})
+	konto, db = insights_konto_name(), frappe.conf.db_name
+	eigenes = not doc.is_new() and doc.username == konto
+	passwort = (eigenes and doc.get_password(raise_exception=False)) or frappe.generate_hash(length=32)
+	verbindung = pymysql.connect(
+		host=frappe.conf.db_host or "127.0.0.1", port=int(frappe.conf.db_port or 3306), user=root_benutzer, password=root_passwort
+	)
+	try:
+		with verbindung.cursor() as c:
+			c.execute("CREATE USER IF NOT EXISTS %s@'%%' IDENTIFIED BY %s", (konto, passwort))
+			c.execute("ALTER USER %s@'%%' IDENTIFIED BY %s", (konto, passwort))
+			c.execute("REVOKE ALL PRIVILEGES, GRANT OPTION FROM %s@'%%'", (konto,))
+			for tabelle in INSIGHTS_TABELLEN:
+				c.execute(f"GRANT SELECT ON `{db}`.`{tabelle}` TO %s@'%%'", (konto,))
+		verbindung.commit()
+	finally:
+		verbindung.close()
+	doc.update(
+		{
+			"title": INSIGHTS_QUELLE,
+			"database_type": "MariaDB",
+			"host": frappe.conf.db_host or "127.0.0.1",
+			"port": str(frappe.conf.db_port or 3306),
+			"database_name": db,
+			"username": konto,
+			"password": passwort,
+			"use_ssl": insights_tls(),
+			"status": "Active",
+		}
+	)
 	doc.save(ignore_permissions=True)
+	frappe.db.commit()
 	return doc.name

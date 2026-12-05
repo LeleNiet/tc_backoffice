@@ -55,14 +55,12 @@ class TestApps(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_single_value("Passkey Settings", "passkey_allow_first_enrollment_on_external_login"), 0)
 
 	def test_zwei_faktor_ausser_im_entwicklermodus(self):
-		alt = frappe.conf.get("developer_mode")
-		try:
-			frappe.conf.developer_mode = 1
+		from unittest import mock
+
+		with mock.patch.dict(frappe.conf, {"developer_mode": 1}):
 			self.assertFalse(apps.zwei_faktor_erzwingen())
-			frappe.conf.developer_mode = 0
+		with mock.patch.dict(frappe.conf, {"developer_mode": 0}):
 			self.assertTrue(apps.zwei_faktor_erzwingen())
-		finally:
-			frappe.conf.developer_mode = alt
 
 	def test_raven_kanal(self):
 		if frappe.db.exists("DocType", "Raven Channel"):
@@ -82,13 +80,43 @@ class TestApps(IntegrationTestCase):
 			for team in apps.HD_DEMO_TEAMS:
 				self.assertFalse(frappe.db.exists("HD Team", team))
 
-	def test_insights_kennzahlen(self):
+	def _insights_quelle(self):
 		if not frappe.db.exists("DocType", "Insights Query"):
 			self.skipTest("Insights nicht installiert")
-		self.assertEqual(frappe.db.get_value("Insights Data Source", {"title": apps.INSIGHTS_QUELLE}, "status"), "Active")
+		quelle = frappe.db.get_value("Insights Data Source", {"title": apps.INSIGHTS_QUELLE})
+		if not quelle:
+			self.skipTest("Konto der Auswertungen nicht angelegt (insights_konto braucht das Root-Passwort)")
+		return frappe.get_doc("Insights Data Source", quelle)
+
+	def test_insights_kennzahlen(self):
+		quelle = self._insights_quelle()
+		self.assertEqual(quelle.status, "Active")
 		for titel in apps.DASHBOARDS:
 			self.assertTrue(frappe.db.exists("Insights Dashboard", {"title": titel}))
 		abfrage = frappe.get_doc("Insights Query", {"title": "TC Kunden"})
 		ergebnis = abfrage.fetch_results()
 		self.assertEqual(ergebnis[0][0]["label"], "Kunden")
 		self.assertEqual(ergebnis[1][0], frappe.db.count("Customer", {"disabled": 0}))
+
+	def test_insights_liest_nur_freigegebene_tabellen(self):
+		import pymysql
+
+		quelle = self._insights_quelle()
+		self.assertEqual(quelle.username, apps.insights_konto_name())
+		self.assertNotEqual(quelle.username, frappe.conf.db_name)
+		self.assertEqual(quelle.use_ssl, apps.insights_tls())
+		verbindung = pymysql.connect(
+			host=quelle.host, port=int(quelle.port), user=quelle.username,
+			password=quelle.get_password(), database=quelle.database_name,
+		)
+		try:
+			with verbindung.cursor() as c:
+				for tabelle in apps.INSIGHTS_TABELLEN:
+					c.execute(f"SELECT COUNT(*) FROM `{tabelle}`")
+				for tabelle in ("__Auth", "tabUser", "tabTC Einstellungen", "tabSingles"):
+					with self.assertRaises(pymysql.err.OperationalError, msg=tabelle):
+						c.execute(f"SELECT 1 FROM `{tabelle}` LIMIT 1")
+				with self.assertRaises(pymysql.err.OperationalError):
+					c.execute("UPDATE `tabCustomer` SET customer_name = customer_name WHERE 1 = 0")
+		finally:
+			verbindung.close()

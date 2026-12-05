@@ -20,9 +20,9 @@
 | Raven | Arbeitsbereich „Träger Complete“, Kanal `backoffice-alarme` für die Alarme der eigenen App | `apps` |
 | Helpdesk | interne Wissensdatenbank, kein Kundenportal, Standardart „Frage“, Beispielteams entfernt, Beispielartikel archiviert | `apps` |
 | Learning | kein Gastzugang, keine Selbstregistrierung, keine Stellenbörse, Kategorie „Träger Complete“, Beispielkurs und Beispielkonten entfernt | `apps` |
-| Insights | Datenquelle der Site aktiv, Abfragen „TC Kunden“, „TC Offene Posten“, „TC Nutzung …“, Dashboards „Kennzahlen“ und „Nutzung“ | `apps` |
+| Insights | Datenquelle „Backoffice“ über ein eigenes Nur-Lese-Konto (`<db_name>_insights`, nur SELECT auf Kunden, Ausgangsrechnungen und Tagesstand), Abfragen „TC Kunden“, „TC Offene Posten“, „TC Nutzung …“, Dashboards „Kennzahlen“ und „Nutzung“ | `apps` |
 
-Insights erreicht die Datenbank nur ohne TLS im internen Netz; MariaDB läuft deshalb mit `--skip-ssl` (Compose-Dateien). Die Datenbank ist von außen nicht erreichbar.
+Das Konto der Auswertungen legt `tc_backoffice.einrichtung.apps.insights_konto` mit dem Root-Passwort von MariaDB an (`make site` tut das selbst, auf dem Server siehe `BETRIEB.md`). Die eingebaute Quelle „Site DB“ nutzt das Hauptkonto der Site und verlangt ein geprüftes TLS-Zertifikat; sie bleibt aus. TLS zur Datenbank schaltet `tc_datenbank_tls: 1` in der Site-Konfiguration ein (nur mit einem Zertifikat, dem der Container vertraut); lokal bleibt es aus.
 
 ## Was nur Menschen liefern
 
