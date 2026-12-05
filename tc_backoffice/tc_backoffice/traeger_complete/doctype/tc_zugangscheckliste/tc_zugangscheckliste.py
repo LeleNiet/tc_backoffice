@@ -5,11 +5,22 @@ from frappe.utils import now_datetime
 
 
 class TCZugangscheckliste(Document):
-	"""Checkliste beim Ein- oder Austritt. Entsteht aus dem Mitarbeiter (tc_backoffice.team)."""
+	"""Persönliche Checkliste beim Ein- oder Austritt (tc_backoffice.team).
+
+	Entsteht automatisch am Mitarbeiter oder von Hand: Eine neue Checkliste ohne Punkte wird beim
+	Speichern aus den Vorlagen gefüllt (Eintritt) bzw. aus der Eintritts-Checkliste (Austritt).
+	"""
+
+	def before_insert(self):
+		if not self.punkte:
+			from tc_backoffice import team
+
+			team.fuellen(self)
 
 	def validate(self):
 		self._doppelte_verhindern()
-		vorher = {p.name: p.erledigt for p in self.get_doc_before_save().punkte} if self.get_doc_before_save() else {}
+		alt = self.get_doc_before_save()
+		vorher = {p.name: p.erledigt for p in alt.punkte} if alt else {}
 		for punkt in self.punkte:
 			if punkt.erledigt and not vorher.get(punkt.name):
 				punkt.erledigt_von = punkt.erledigt_von or frappe.session.user

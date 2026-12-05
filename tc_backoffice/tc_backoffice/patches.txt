@@ -3,3 +3,4 @@
 [post_model_sync]
 tc_backoffice.patches.pakete_eine_maske
 tc_backoffice.patches.ki_werte_wie_produkt
+tc_backoffice.patches.checklistenvorlagen

@@ -25,7 +25,11 @@ app_include_css = ["/assets/tc_backoffice/css/kopfzeile.css", "/assets/tc_backof
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
 
 # Nicht benötigte Bereiche nach jeder Aktualisierung wieder aus der Leiste links ausblenden
-after_migrate = ["tc_backoffice.einrichtung.navigation.einrichten"]
+after_migrate = [
+	"tc_backoffice.einrichtung.navigation.einrichten",
+	# BO-19: Eintrag „Ein- und Austritt“ in der Leiste von Personalwesen
+	"tc_backoffice.einrichtung.team.personalwesen",
+]
 
 # Vertrieb liest Rechnungen, Zahlungen und Mahnungen nur eigener Kunden (eigene_kunden.py)
 permission_query_conditions = {
@@ -130,6 +134,8 @@ doc_events = {
 doctype_js = {
 	"Subscription": "public/js/abo.js",
 	"Bank Transaction": "public/js/bank_transaction.js",
+	# BO-19: Knöpfe zu den Checklisten Ein- und Austritt am Mitarbeiter
+	"Employee": "public/js/mitarbeiter.js",
 }
 
 scheduler_events = {
