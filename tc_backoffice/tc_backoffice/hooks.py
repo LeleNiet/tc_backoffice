@@ -19,10 +19,22 @@ add_to_apps_screen = [
 
 doc_events = {
 	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden
+	# BO-06: Rechnungsformat und Zahlungsweg (nach der Debitorennummer, sie ist die Käuferreferenz)
 	"Customer": {
-		"validate": "tc_backoffice.einrichtung.debitoren.vergeben",
+		"validate": [
+			"tc_backoffice.einrichtung.debitoren.vergeben",
+			"tc_backoffice.rechnung.formate.kunde_pruefen",
+			"tc_backoffice.rechnung.zahlung.kunde_zahlungsweg",
+		],
 		# BO-05: HD-Kunde zu jedem Kunden
 		"on_update": "tc_backoffice.support.kunde_abgleichen",
+		# BO-09: Stand des Mandanten beim Öffnen auffrischen
+		"onload": "tc_backoffice.abgleich.kunde_geoeffnet",
+	},
+	# BO-06: IBAN und Gläubiger-ID prüfen, Bankverbindung in das Bankkonto der Firma übernehmen
+	"TC Einstellungen": {
+		"validate": "tc_backoffice.rechnung.zahlung.einstellungen_pruefen",
+		"on_update": "tc_backoffice.rechnung.zahlung.einstellungen_uebernehmen",
 	},
 	# BO-05: Vertrieb in Frappe CRM, Kontakte im Helpdesk
 	"CRM Lead": {
@@ -36,11 +48,74 @@ doc_events = {
 		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
+	# BO-07: Abo-Modul fest eingestellt, Kündigung nur über die eigene App
+	"Subscription": {
+		"before_insert": "tc_backoffice.abo.vor_anlage",
+		"before_validate": "tc_backoffice.abo.vor_pruefung",
+		"validate": "tc_backoffice.abo.pruefen",
+		"on_update": [
+			"tc_backoffice.abo.nach_speichern",
+			# BO-10: Laufzeitende ans Produkt
+			"tc_backoffice.wechsel.abo_geaendert",
+		],
+	},
+	"Subscription Settings": {"validate": "tc_backoffice.abo.abo_einstellungen_pruefen"},
+	# BO-06: Lastschrift und Einzugstag vor der Prüfung der E-Rechnung festhalten; die E-Rechnung über
+	# den öffentlichen Hook der App eu_einvoice ergänzen
+	"Sales Invoice": {
+		"before_insert": "tc_backoffice.abo.rechnung_vor_anlage",
+		"before_validate": [
+			"tc_backoffice.abo.rechnung_vor_pruefung",
+			"tc_backoffice.rechnung.zahlung.rechnung_zahlungsweg",
+		],
+		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
+		"after_einvoice_generation": "tc_backoffice.rechnung.zahlung.einvoice_ergaenzen",
+	},
+	# BO-10: Zahlung hebt Zahlungsverzug auf
+	"Payment Entry": {"on_submit": "tc_backoffice.wechsel.zahlung_gebucht"},
+	# BO-17: Die Automatik bucht nie; Eingangsrechnungen aus Belegen nur nach Prüfung.
+	"*": {"before_submit": "tc_backoffice.bank_belege.freigabe.nie_automatisch_buchen"},
+	"Purchase Invoice": {
+		"before_submit": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_freigeben",
+		"on_submit": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_gebucht",
+		"on_cancel": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_storniert",
+	},
+	"Bank Transaction": {"on_submit": "tc_backoffice.bank_belege.zuordnung.nach_einreichen"},
+	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
+}
+
+# BO-07: Standard-Knöpfe „Kündigen“ und „Neu starten“ am Abo ausblenden, eigener Knopf „Kündigen“
+# BO-17: Bank Transaction
+doctype_js = {
+	"Subscription": "public/js/abo.js",
+	"Bank Transaction": "public/js/bank_transaction.js",
 }
 
 scheduler_events = {
 	"cron": {
 		# BO-08: fällige Aufträge an das Produkt
 		"* * * * *": ["tc_backoffice.produkt.auftraege_abarbeiten"],
+		# BO-09: Abgleich aller Mandanten
+		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
 	},
+	"daily": [
+		"tc_backoffice.abgleich.tagesstand",
+		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
+		"tc_backoffice.abo.jahresvertraege_verlaengern",
+		# BO-10: nach dem Vertragsende nur lesen
+		"tc_backoffice.wechsel.vertragsende_pruefen",
+	],
+	"hourly": [
+		# BO-17: Umsätze und Belege von Revolut
+		"tc_backoffice.bank_belege.revolut.abrufen",
+		# BO-10: Laufzeitende am Abo und im Produkt gleich halten
+		"tc_backoffice.wechsel.laufzeiten_abgleichen",
+	],
+}
+
+# BO-06: Zahlungsblock und GiroCode für die Druckvorlage „TC Rechnung“
+jinja = {
+	"methods": [
+		"tc_backoffice.rechnung.zahlung.zahlungsangaben",
+	],
 }

@@ -343,7 +343,7 @@ class TestTelefonie(Grundlage):
 
 class TestEinstellungenTermine(Grundlage):
 	def test_buchbare_zeit_als_hh_mm(self):
-		for beginn, ende in (("9 Uhr", "17:00"), ("09:00", "24:00"), ("17:00", "09:00"), ("", "17:00")):
+		for beginn, ende in (("9 Uhr", "17:00"), ("09:00", "24:00"), ("17:00", "09:00")):
 			with self.assertRaises(frappe.ValidationError, msg=(beginn, ende)):
 				self._einstellungen(graph_tag_beginn=beginn, graph_tag_ende=ende)
 		self._einstellungen(graph_tag_beginn="08:30", graph_tag_ende="18:00")

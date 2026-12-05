@@ -1,5 +1,6 @@
 """BO-08: Felder am Kunden für die Verbindung zum Produkt."""
 
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 KUNDE = [
@@ -15,3 +16,36 @@ KUNDE = [
 
 def einrichten():
 	create_custom_fields({"Customer": KUNDE}, update=True)
+	kunde_skript()
+
+
+KUNDE_SKRIPT = """// Stand des Mandanten im Produkt oben im Kundenformular (BO-09)
+frappe.ui.form.on("Customer", {
+	refresh(frm) {
+		if (frm.is_new()) return;
+		frappe.db.get_value("TC Mandantenstatus", { kunde: frm.doc.name },
+			["name", "zustand", "grund", "einrichtung_stand", "paket", "teilnehmende", "standorte_anzahl"]
+		).then(({ message: m }) => {
+			if (!m || !m.name) return;
+			const farbe = { aktiv: "green", nur_lesen: "orange", gesperrt: "red", test: "blue" }[m.zustand] || "gray";
+			frm.dashboard.add_indicator(__("Produkt: {0}", [__(m.zustand || "-")]) + (m.grund ? ` (${__(m.grund)})` : ""), farbe);
+			frm.dashboard.add_indicator(__("Einrichtung: {0}", [__(m.einrichtung_stand || "-")]), m.einrichtung_stand === "abgeschlossen" ? "green" : "orange");
+			frm.dashboard.add_indicator(__("Paket: {0}", [m.paket || "-"]), "blue");
+			frm.dashboard.add_indicator(__("{0} Teilnehmende, {1} Standorte", [m.teilnehmende || 0, m.standorte_anzahl || 0]), "gray");
+			frm.add_custom_button(__("Mandantenstatus"), () => frappe.set_route("Form", "TC Mandantenstatus", m.name), __("Träger Complete"));
+		});
+	},
+});
+"""
+
+
+def kunde_skript():
+	name = "TC Mandantenstatus am Kunden"
+	doc = frappe.get_doc("Client Script", name) if frappe.db.exists("Client Script", name) else frappe.new_doc("Client Script")
+	if doc.get("script") == KUNDE_SKRIPT and doc.enabled:
+		return
+	doc.update({"dt": "Customer", "view": "Form", "enabled": 1, "script": KUNDE_SKRIPT, "module": "Traeger Complete"})
+	if doc.is_new():
+		doc.insert(ignore_permissions=True, set_name=name)
+	else:
+		doc.save(ignore_permissions=True)
