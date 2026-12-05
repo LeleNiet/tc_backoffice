@@ -1,55 +1,20 @@
-/* App Control (Wunsch Nutzer 5.12.2026): Pakete als umrandete Karten in der Farbe ihres Pakets und
-   Felder gut lesbar. Karte neutral, Felder mit sichtbarem Rand (Kontrast WCAG AA). */
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
-	--paket: #1d4ed8;
-	margin: 0 8px 4px;
-	padding: 16px 16px 8px;
-	flex: 1 1 0;
-	max-width: none;
-	border: 1.5px solid color-mix(in srgb, var(--paket) 55%, var(--border-color));
-	border-radius: 12px;
-	background: var(--card-bg, var(--bg-color));
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname="premium_spalte"] {
-	--paket: #6d28d9;
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname="ultra_spalte"] {
-	--paket: #b45309;
-}
-[data-theme="dark"] [data-fieldname="pakete_section"] .form-column[data-fieldname="basic_spalte"] {
-	--paket: #60a5fa;
-}
-[data-theme="dark"] [data-fieldname="pakete_section"] .form-column[data-fieldname="premium_spalte"] {
-	--paket: #a78bfa;
-}
-[data-theme="dark"] [data-fieldname="pakete_section"] .form-column[data-fieldname="ultra_spalte"] {
-	--paket: #fbbf24;
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] > .column-label {
-	display: inline-block;
-	margin-bottom: 8px;
-	padding: 2px 10px;
-	border-radius: 999px;
-	color: var(--paket);
-	background: color-mix(in srgb, var(--paket) 12%, transparent);
-	font-size: var(--text-md, 14px);
-	font-weight: 600;
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] .form-control {
-	border: 1px solid var(--gray-400, #9ca3af);
-	background: var(--card-bg, var(--bg-color));
-	color: var(--text-color);
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] .control-value,
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] .form-control[disabled],
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] .form-control[readonly] {
-	background: var(--control-bg, var(--gray-100));
-	color: var(--text-color);
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] .form-control:focus {
-	border-color: var(--paket);
-	box-shadow: 0 0 0 2px color-mix(in srgb, var(--paket) 25%, transparent);
-}
+/* App Control (Wunsch Nutzer 5.12.2026): Basic, Premium und Ultra je in einem umrandeten Feld nebeneinander,
+   ruhig wie die Karten von ERPNext: neutrale Fläche, grauer Rand, Felder im Standard von Frappe. */
 [data-fieldname="pakete_section"] .section-body {
 	flex-wrap: nowrap;
+	gap: 16px;
+}
+[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
+	flex: 1 1 0;
+	max-width: none;
+	padding: 16px 16px 4px;
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md, 8px);
+	background: var(--card-bg, var(--bg-color));
+}
+[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] > .column-label {
+	margin-bottom: 12px;
+	color: var(--heading-color, var(--text-color));
+	font-size: var(--text-base, 14px);
+	font-weight: 600;
 }
