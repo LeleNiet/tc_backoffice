@@ -38,8 +38,24 @@ doc_events = {
 		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
-	# BO-10: Laufzeitende ans Produkt, Zahlung hebt Zahlungsverzug auf
-	"Subscription": {"on_update": "tc_backoffice.wechsel.abo_geaendert"},
+	# BO-07: Abo-Modul fest eingestellt, Kündigung nur über die eigene App
+	"Subscription": {
+		"before_insert": "tc_backoffice.abo.vor_anlage",
+		"before_validate": "tc_backoffice.abo.vor_pruefung",
+		"validate": "tc_backoffice.abo.pruefen",
+		"on_update": [
+			"tc_backoffice.abo.nach_speichern",
+			# BO-10: Laufzeitende ans Produkt
+			"tc_backoffice.wechsel.abo_geaendert",
+		],
+	},
+	"Subscription Settings": {"validate": "tc_backoffice.abo.abo_einstellungen_pruefen"},
+	"Sales Invoice": {
+		"before_insert": "tc_backoffice.abo.rechnung_vor_anlage",
+		"before_validate": "tc_backoffice.abo.rechnung_vor_pruefung",
+		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
+	},
+	# BO-10: Zahlung hebt Zahlungsverzug auf
 	"Payment Entry": {"on_submit": "tc_backoffice.wechsel.zahlung_gebucht"},
 	# BO-17: Die Automatik bucht nie; Eingangsrechnungen aus Belegen nur nach Prüfung.
 	"*": {"before_submit": "tc_backoffice.bank_belege.freigabe.nie_automatisch_buchen"},
@@ -52,8 +68,12 @@ doc_events = {
 	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
 }
 
-# BO-17
-doctype_js = {"Bank Transaction": "public/js/bank_transaction.js"}
+# BO-07: Standard-Knöpfe „Kündigen“ und „Neu starten“ am Abo ausblenden, eigener Knopf „Kündigen“
+# BO-17: Bank Transaction
+doctype_js = {
+	"Subscription": "public/js/abo.js",
+	"Bank Transaction": "public/js/bank_transaction.js",
+}
 
 scheduler_events = {
 	"cron": {
@@ -62,7 +82,13 @@ scheduler_events = {
 		# BO-09: Abgleich aller Mandanten
 		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
 	},
-	"daily": ["tc_backoffice.abgleich.tagesstand", "tc_backoffice.wechsel.vertragsende_pruefen"],
+	"daily": [
+		"tc_backoffice.abgleich.tagesstand",
+		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
+		"tc_backoffice.abo.jahresvertraege_verlaengern",
+		# BO-10: nach dem Vertragsende nur lesen
+		"tc_backoffice.wechsel.vertragsende_pruefen",
+	],
 	"hourly": [
 		# BO-17: Umsätze und Belege von Revolut
 		"tc_backoffice.bank_belege.revolut.abrufen",
