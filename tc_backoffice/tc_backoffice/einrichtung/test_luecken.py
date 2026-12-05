@@ -35,7 +35,8 @@ def rechnung(kunde_name: str) -> str:
 class TestWorkspace(IntegrationTestCase):
 	def test_kacheln_aus_dem_plan(self):
 		ziele = {s.link_to for s in frappe.get_doc("Workspace", "Traeger Complete").shortcuts}
-		for doctype in ("Customer", "Subscription", "TC Rechnungslauf", "TC Mandantenstatus", "TC Nutzungsmeldung", "TC Vertrag", "TC Einstellungen", "TC Lastschriftgebuehren"):
+		# App Control nur Steuerung des Produkts (Nutzer 5.12.); Kunden, Abos, Abrechnung im ERP, siehe test_leiste
+		for doctype in ("TC Pakete", "TC KI Einstellungen", "TC Mandantenstatus", "TC Neuigkeit", "TC Einstellungen"):
 			self.assertIn(doctype, ziele)
 
 

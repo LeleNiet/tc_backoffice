@@ -12,7 +12,7 @@ class TestLeiste(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		leiste = get_module_sidebars()["Traeger Complete"]
 		gruppen = [i["label"] for i in leiste["items"] if i["type"] == "Section Break"]
-		self.assertEqual(gruppen, ["Produkt", "Kunden und Verträge", "Abrechnung", "Bank und Belege", "Team", "Technik"])
+		self.assertEqual(gruppen, ["Produkt", "Technik"])  # App Control nur Steuerung des Produkts (Nutzer 5.12.)
 		self.assertFalse([i["label"] for i in leiste["items"] if i["label"].startswith("TC ")])
 
 	def test_startseite_zeigt_leiste_von_app_control(self):
@@ -22,6 +22,26 @@ class TestLeiste(IntegrationTestCase):
 
 		fuehren = [name for name, leiste in get_module_sidebars().items() if "Traeger Complete" in (leiste.get("workspaces") or [])]
 		self.assertEqual(fuehren, ["Traeger Complete"])
+
+	def test_uebrige_seiten_im_erp_und_personalwesen(self):
+		"""Was nicht zur Steuerung des Produkts gehört, steht im ERP oder im Personalwesen, nicht doppelt in App Control."""
+		from frappe.desk.doctype.dock.dock import resolve_app_dock
+
+		from tc_backoffice.einrichtung import navigation
+
+		navigation.einrichten()
+		leisten = get_module_sidebars()
+		app_control = {i.get("link_to") for i in leisten["Traeger Complete"]["items"]}
+		erp = {i.get("link_to") for n in ("Verträge und Abrechnung", "Bank und Belege") for i in leisten[n]["items"]}
+		for ziel in ("TC Vertrag", "Subscription", "TC Rechnungslauf", "Dunning", "TC Beleg", "TC Lastschrift", "TC Lastschriftgebuehren"):
+			self.assertIn(ziel, erp)
+			self.assertNotIn(ziel, app_control)
+		self.assertIn("TC Lohnbericht", {i.get("link_to") for i in leisten["Ein- und Austritt"]["items"]})
+		dock = {z["link_to"]: z.get("hidden") for z in resolve_app_dock("erpnext", upto="site", gated=False)}
+		self.assertEqual(dock.get("Verträge und Abrechnung"), 0)
+		self.assertEqual(dock.get("Bank und Belege"), 0)
+		for name in ("Verträge und Abrechnung", "Bank und Belege", "Ein- und Austritt"):
+			self.assertEqual(leisten[name].get("workspaces"), [], name)
 
 	def test_namen_ohne_tc(self):
 		oberflaeche.einrichten()
@@ -37,7 +57,7 @@ class TestStartseite(IntegrationTestCase):
 		self.assertFalse(ws.number_cards)  # keine Kennzahlen oben (Wunsch Nutzer)
 		block = frappe.get_doc("Custom HTML Block", oberflaeche.STARTSEITE)
 		self.assertFalse(block.private)
-		for gruppe in ("Produkt", "Kunden und Verträge", "Abrechnung", "Bank und Belege", "Team", "Technik"):
+		for gruppe in ("Produkt", "Technik"):
 			self.assertIn(f"<h2>{gruppe}</h2>", block.html)
 		self.assertIn('href="/app/tc-pakete"', block.html)
 		# Wiederholbar: zweiter Lauf ändert nichts
