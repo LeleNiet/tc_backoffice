@@ -78,15 +78,17 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
 # 3. Produktion: Laufzeit-Image plus eigene App tc_backoffice auf dem Commit des Repositorys (BO-21).
 #    Eingebunden wie in der Entwicklung über eine Pfad-Datei (entspricht pip install -e, ohne Netz).
 FROM laufzeit AS produktion
+#    apps.txt vor dem Bau: bench build verlinkt nur Apps aus apps.txt nach assets/ (sonst fehlen Logo und CSS).
 ARG TC_COMMIT=unbekannt
 COPY --chown=frappe:0 tc_backoffice /home/frappe/frappe-bench/apps/tc_backoffice
 RUN set -eu; \
     site_packages=$(env/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'); \
     echo /home/frappe/frappe-bench/apps/tc_backoffice > "$site_packages/tc_backoffice.pth"; \
+    ls -1 apps > sites/apps.txt; \
     ln -s ../assets sites/assets; \
     bench build --app tc_backoffice; \
     unlink sites/assets; \
-    ls -1 apps > sites/apps.txt; \
+    test -e assets/tc_backoffice/images/marke/logo-waagerecht-hell.svg; \
     env/bin/python -c 'import tc_backoffice.hooks'; \
     jq --arg c "$TC_COMMIT" '. + {tc_backoffice: $c}' app-revisions.json > /tmp/rev.json; \
     mv /tmp/rev.json app-revisions.json
