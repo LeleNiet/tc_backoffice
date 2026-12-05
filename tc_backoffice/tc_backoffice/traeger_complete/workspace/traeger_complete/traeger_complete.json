@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"tc-kopf\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Träger Complete</b></span>\", \"col\": 12}}, {\"id\": \"tc-k0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kunden\", \"col\": 3}}, {\"id\": \"tc-k1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Abos\", \"col\": 3}}, {\"id\": \"tc-k2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Ausgangsrechnungen\", \"col\": 3}}, {\"id\": \"tc-k3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Zahlungen\", \"col\": 3}}, {\"id\": \"tc-k4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Preisänderungen\", \"col\": 3}}, {\"id\": \"tc-k5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Einstellungen\", \"col\": 3}}, {\"id\": \"tc-b17-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Belege\", \"col\": 3}}, {\"id\": \"tc-b17-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoumsätze\", \"col\": 3}}, {\"id\": \"tc-b17-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoauszüge\", \"col\": 3}}, {\"id\": \"tc-bo20-neu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Was ist neu?\", \"col\": 3}}, {\"id\": \"tc-bo20-akt\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Geplante Aktualisierungen\", \"col\": 3}}]",
+ "content": "[{\"id\": \"tc-kopf\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Träger Complete</b></span>\", \"col\": 12}}, {\"id\": \"tc-k0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kunden\", \"col\": 3}}, {\"id\": \"tc-k1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Abos\", \"col\": 3}}, {\"id\": \"tc-k2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Ausgangsrechnungen\", \"col\": 3}}, {\"id\": \"tc-k3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Zahlungen\", \"col\": 3}}, {\"id\": \"tc-k4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Preisänderungen\", \"col\": 3}}, {\"id\": \"tc-k5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Einstellungen\", \"col\": 3}}, {\"id\": \"tc-b17-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Belege\", \"col\": 3}}, {\"id\": \"tc-b17-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoumsätze\", \"col\": 3}}, {\"id\": \"tc-b17-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoauszüge\", \"col\": 3}}, {\"id\": \"tc-bo20-neu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Was ist neu?\", \"col\": 3}}, {\"id\": \"tc-bo20-akt\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Geplante Aktualisierungen\", \"col\": 3}}, {\"id\": \"tc-bo15-mahn\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mahnungen\", \"col\": 3}}, {\"id\": \"tc-bo15-vor\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Vorschläge „nur lesen“\", \"col\": 3}}]",
  "creation": "2026-12-05 03:30:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -13,7 +13,7 @@
  "is_hidden": 0,
  "label": "Traeger Complete",
  "links": [],
- "modified": "2026-12-05 06:00:00",
+ "modified": "2026-12-05 08:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
@@ -98,6 +98,20 @@
   {
    "label": "Geplante Aktualisierungen",
    "link_to": "TC Aktualisierung",
+   "type": "DocType",
+   "doc_view": "List",
+   "color": "Grey"
+  },
+  {
+   "label": "Mahnungen",
+   "link_to": "Dunning",
+   "type": "DocType",
+   "doc_view": "List",
+   "color": "Grey"
+  },
+  {
+   "label": "Vorschläge „nur lesen“",
+   "link_to": "TC Einschraenkungsvorschlag",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"

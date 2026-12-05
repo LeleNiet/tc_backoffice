@@ -1,0 +1,212 @@
+{
+ "actions": [],
+ "autoname": "format:TC-EV-{#####}",
+ "creation": "2026-12-05 08:00:00",
+ "description": "Vorschlag „nur lesen“ nach der 2. Mahnung. Entscheidet ein Gründer, der den Kunden nicht betreut.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "kunde",
+  "kundenname",
+  "status",
+  "mahnung",
+  "offener_betrag",
+  "column_break_1",
+  "betreut_von",
+  "angelegt_am",
+  "anruf_section",
+  "anruf_am",
+  "anruf_von",
+  "column_break_2",
+  "anruf_notiz",
+  "entscheidung_section",
+  "entschieden_von",
+  "entschieden_am",
+  "auftrag",
+  "column_break_3",
+  "begruendung"
+ ],
+ "fields": [
+  {
+   "fieldname": "kunde",
+   "fieldtype": "Link",
+   "label": "Kunde",
+   "options": "Customer",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fetch_from": "kunde.customer_name",
+   "fieldname": "kundenname",
+   "fieldtype": "Data",
+   "label": "Kundenname",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "default": "Offen",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Offen\nFreigegeben\nAbgelehnt\nErledigt",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "mahnung",
+   "fieldtype": "Link",
+   "label": "2. Mahnung",
+   "options": "Dunning",
+   "read_only": 1
+  },
+  {
+   "fieldname": "offener_betrag",
+   "fieldtype": "Currency",
+   "label": "Überfällig bei Anlage",
+   "options": "EUR",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "betreut_von",
+   "fieldtype": "Link",
+   "label": "Betreut von",
+   "options": "User",
+   "read_only": 1,
+   "description": "Kundenbetreuer am Kunden. Wer den Kunden betreut, entscheidet nicht."
+  },
+  {
+   "fieldname": "angelegt_am",
+   "fieldtype": "Date",
+   "label": "Vorgeschlagen am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anruf_section",
+   "fieldtype": "Section Break",
+   "label": "Anruf und Ankündigung"
+  },
+  {
+   "fieldname": "anruf_am",
+   "fieldtype": "Datetime",
+   "label": "Angerufen am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anruf_von",
+   "fieldtype": "Link",
+   "label": "Angerufen von",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "anruf_notiz",
+   "fieldtype": "Small Text",
+   "label": "Notiz zum Anruf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "entscheidung_section",
+   "fieldtype": "Section Break",
+   "label": "Entscheidung"
+  },
+  {
+   "fieldname": "entschieden_von",
+   "fieldtype": "Link",
+   "label": "Entschieden von",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "entschieden_am",
+   "fieldtype": "Datetime",
+   "label": "Entschieden am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "auftrag",
+   "fieldtype": "Link",
+   "label": "Auftrag an das Produkt",
+   "options": "TC Produktauftrag",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "begruendung",
+   "fieldtype": "Small Text",
+   "label": "Begründung",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-05 08:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Einschraenkungsvorschlag",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Buchhaltung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "title": "Offen",
+   "color": "Orange"
+  },
+  {
+   "title": "Freigegeben",
+   "color": "Red"
+  },
+  {
+   "title": "Abgelehnt",
+   "color": "Gray"
+  },
+  {
+   "title": "Erledigt",
+   "color": "Green"
+  }
+ ],
+ "title_field": "kundenname",
+ "track_changes": 1
+}

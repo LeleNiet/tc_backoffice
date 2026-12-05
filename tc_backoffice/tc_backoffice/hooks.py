@@ -73,7 +73,8 @@ doc_events = {
 		"after_einvoice_generation": "tc_backoffice.rechnung.zahlung.einvoice_ergaenzen",
 	},
 	# BO-10: Zahlung hebt Zahlungsverzug auf
-	"Payment Entry": {"on_submit": "tc_backoffice.wechsel.zahlung_gebucht"},
+	# BO-15: danach offene Vorschläge „nur lesen“ erledigen
+	"Payment Entry": {"on_submit": ["tc_backoffice.wechsel.zahlung_gebucht", "tc_backoffice.mahnung.zahlung_gebucht"]},
 	# BO-17: Die Automatik bucht nie; Eingangsrechnungen aus Belegen nur nach Prüfung.
 	"*": {"before_submit": "tc_backoffice.bank_belege.freigabe.nie_automatisch_buchen"},
 	"Purchase Invoice": {
@@ -113,6 +114,8 @@ scheduler_events = {
 		"tc_backoffice.wechsel.vertragsende_pruefen",
 		# BO-11: ab dem 2. Werktag Verbrauchszeilen an die Entwürfe des Vormonats
 		"tc_backoffice.abrechnung.monatslauf",
+		# BO-15: Zahlungserinnerung, 1. und 2. Mahnung, danach Vorschlag „nur lesen“
+		"tc_backoffice.mahnung.mahnlauf",
 	],
 	"hourly": [
 		# BO-17: Umsätze und Belege von Revolut
