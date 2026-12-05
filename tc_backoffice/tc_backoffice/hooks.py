@@ -33,9 +33,15 @@ doc_events = {
 			"tc_backoffice.einrichtung.debitoren.vergeben",
 			"tc_backoffice.rechnung.formate.kunde_pruefen",
 			"tc_backoffice.rechnung.zahlung.kunde_zahlungsweg",
+			# Smart je Träger: Modell nur aus der Liste des Produkts
+			"tc_backoffice.plattform.kunde_pruefen",
 		],
-		# BO-05: HD-Kunde zu jedem Kunden
-		"on_update": "tc_backoffice.support.kunde_abgleichen",
+		"on_update": [
+			# BO-05: HD-Kunde zu jedem Kunden
+			"tc_backoffice.support.kunde_abgleichen",
+			# Smart je Träger ans Produkt
+			"tc_backoffice.plattform.kunde_gespeichert",
+		],
 		# BO-09: Stand des Mandanten beim Öffnen auffrischen
 		"onload": "tc_backoffice.abgleich.kunde_geoeffnet",
 	},
@@ -141,6 +147,8 @@ scheduler_events = {
 		"tc_backoffice.wechsel.laufzeiten_abgleichen",
 		# BO-16: Stand der Lastschriften bei Revolut nachlesen, fällige Einzüge auslösen
 		"tc_backoffice.lastschrift.stuendlich",
+		# Pakete und Smart: Stand aus dem Produkt (Änderungen über den Notweg der Plattform)
+		"tc_backoffice.plattform.stuendlich",
 	],
 }
 

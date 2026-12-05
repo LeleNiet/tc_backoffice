@@ -1,0 +1,161 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "nummer",
+  "zustand",
+  "geltend",
+  "column_break_1",
+  "basis_nummer",
+  "veroeffentlicht_am",
+  "notiz",
+  "text_section",
+  "text",
+  "pruefstand_section",
+  "pruefstand",
+  "ergebnis",
+  "letzter_fehler"
+ ],
+ "fields": [
+  {
+   "fieldname": "nummer",
+   "fieldtype": "Int",
+   "label": "Fassung im Produkt",
+   "in_list_view": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "zustand",
+   "fieldtype": "Select",
+   "label": "Zustand",
+   "options": "Entwurf\nWird veröffentlicht\nVeröffentlicht\nFehler",
+   "default": "Entwurf",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "geltend",
+   "fieldtype": "Check",
+   "label": "Gilt jetzt",
+   "in_list_view": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "basis_nummer",
+   "fieldtype": "Int",
+   "label": "Bearbeitet auf Grundlage von Fassung",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "veroeffentlicht_am",
+   "fieldtype": "Datetime",
+   "label": "Veröffentlicht am",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "notiz",
+   "fieldtype": "Data",
+   "label": "Notiz",
+   "length": 500,
+   "in_list_view": 1,
+   "description": "Was ist anders? Ohne Namen von Personen oder Kunden."
+  },
+  {
+   "fieldname": "text_section",
+   "fieldtype": "Section Break",
+   "label": "Anweisungen an Smart"
+  },
+  {
+   "fieldname": "text",
+   "fieldtype": "Code",
+   "label": "Text",
+   "reqd": 1,
+   "options": "Markdown",
+   "description": "Höchstens 60.000 Zeichen. Wirkt ab der nächsten Nachricht an Smart."
+  },
+  {
+   "fieldname": "pruefstand_section",
+   "fieldtype": "Section Break",
+   "label": "Prüfstand",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "pruefstand",
+   "fieldtype": "Code",
+   "label": "Bericht des Prüfstands (Zahlen, JSON)",
+   "options": "JSON",
+   "description": "Ergebnis eines Volllaufs mit diesem Text. Veröffentlicht wird nur mit grünem Ergebnis."
+  },
+  {
+   "fieldname": "ergebnis",
+   "fieldtype": "Small Text",
+   "label": "Bewertung im Produkt",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "letzter_fehler",
+   "fieldtype": "Small Text",
+   "label": "Letzter Fehler",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 12:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC KI Anweisung",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "format:KI-ANW-{####}",
+ "title_field": "notiz",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "description": "Fassung der Anweisungen an Smart. Entwurf hier, veröffentlicht im Produkt."
+}

@@ -9,9 +9,13 @@ info:
     Regeln:
     - Anmeldung nur über den Schlüssel des Dienstkontos (`Authorization: Bearer …`) und nur von der Adresse
       des Backoffice-Servers. Testumgebung und Produktion haben getrennte Schlüssel.
-    - Sieben Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken, rechnung.ablegen,
-      mandant.lesen (Zustand, Standorte, Nutzung, Änderungen), neuigkeiten.pflegen, wartung.pflegen.
-      Löschen gibt es nicht.
+    - Neun Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken, rechnung.ablegen,
+      mandant.lesen (Zustand, Standorte, Nutzung, Änderungen), neuigkeiten.pflegen, wartung.pflegen,
+      pakete.pflegen (Inhalt der drei Pakete), ki.pflegen (Einstellungen und Anweisungen von Smart, Smart je Träger).
+      Löschen gibt es nicht. Den Schlüssel des Sprachmodells setzt nur die Plattform; er läuft nie über diese Schnittstelle.
+    - Pakete und KI: Das Produkt hält den geltenden Stand und wendet ihn an; das Backoffice ist die Pflegeoberfläche.
+      Jeder schreibende Aufruf nennt den gelesenen `stand`. Ist er veraltet, gilt 409 `stand_veraltet`, außer der
+      gewünschte Inhalt ist schon der geltende: dann 200 ohne Änderung (Wiederholung nach verlorener Antwort).
     - Schlüssel eines Mandanten ist die Kundennummer aus ERPNext.
     - Schreibende Aufrufe sind wiederholbar: Derselbe Aufruf mit denselben Daten liefert dasselbe Ergebnis
       und legt nichts doppelt an. Abweichende Daten zu einer vorhandenen Kundennummer ergeben 409.
@@ -244,6 +248,137 @@ paths:
       summary: Geplante Aktualisierung absagen (Recht wartung.pflegen)
       responses:
         '204': {description: abgesagt}
+  /pakete:
+    get:
+      operationId: paketeLesen
+      summary: Die drei Pakete mit Namen, Beschreibung, Zusatzfunktionen und Zahl der Träger (Recht pakete.pflegen)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/PaketUebersicht'}}}}
+    put:
+      operationId: paketeSpeichern
+      summary: Inhalt der drei Pakete speichern (Recht pakete.pflegen)
+      description: |
+        Immer alle drei Pakete. Grundfunktionen gehören zu jedem Paket und werden nicht mitgesandt. Das kleinere Paket muss
+        im größeren enthalten sein (basic ⊆ premium ⊆ ultra), sonst 422 `paket_reihenfolge`; ein unbekannter Schlüssel
+        ergibt 422 `funktion_unbekannt`. Geänderte Zusatzfunktionen gelten `sofort` oder ab dem nächsten Monatsersten
+        (`monatserster`); Name und Beschreibung gelten sofort. Ein unverändertes Paket bleibt unberührt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ab, pakete]
+              properties:
+                ab: {type: string, enum: [sofort, monatserster]}
+                pakete:
+                  type: array
+                  minItems: 3
+                  maxItems: 3
+                  items:
+                    type: object
+                    required: [paket, name, beschreibung, stand, zusatzfunktionen]
+                    properties:
+                      paket: {$ref: '#/components/schemas/Paket'}
+                      name: {type: string, minLength: 1, maxLength: 80}
+                      beschreibung: {type: [string, 'null'], maxLength: 500}
+                      stand: {type: integer}
+                      zusatzfunktionen: {type: array, items: {type: string}}
+      responses:
+        '200': {description: gespeichert, content: {application/json: {schema: {$ref: '#/components/schemas/PaketUebersicht'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /ki:
+    get:
+      operationId: kiLesen
+      summary: Einstellungen von Smart für alle Träger, zulässige Modelle, ob ein Schlüssel hinterlegt ist (Recht ki.pflegen)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiStand'}}}}
+    put:
+      operationId: kiSpeichern
+      summary: Einstellungen von Smart speichern, einschließlich Schalter an/aus (Recht ki.pflegen)
+      description: |
+        Ein Aufruf, eine Transaktion. Einschalten verlangt bei `claude_api` einen in der Plattform hinterlegten Schlüssel
+        (409 `ki_schluessel_fehlt`), bei `bedrock` eine Region in der EU (422 `ki_bedrock_region`), ein zulässiges Modell
+        (422 `ki_bedrock_modell`) und den Zugang auf dem Server (409 `ki_bedrock_zugang_fehlt`). Eine ungültige Fachquelle
+        lehnt alles ab (422 `fachquelle_ungueltig`). Eine Änderung gilt ab der nächsten Nachricht an Smart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KiEinstellungen'}
+      responses:
+        '200': {description: gespeichert, content: {application/json: {schema: {$ref: '#/components/schemas/KiStand'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /ki/anweisungen:
+    get:
+      operationId: kiAnweisungenLesen
+      summary: Fassungen der Anweisungen an Smart, neueste zuerst; Fassung 1 ist die im Code (Recht ki.pflegen)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiAnweisungen'}}}}
+    post:
+      operationId: kiAnweisungVeroeffentlichen
+      summary: Neue Fassung veröffentlichen, nur mit grünem Prüfstand (Recht ki.pflegen)
+      description: |
+        `basis_nummer` ist die Fassung, die beim Bearbeiten galt; ist inzwischen eine neuere erschienen, gilt 409
+        `stand_veraltet`, außer die neueste Fassung hat schon denselben Text und dieselbe Notiz (dann 200 mit ihr).
+        Ein Prüfstand, der die Ziele verfehlt, ergibt 422 `pruefstand_nicht_gruen`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [basis_nummer, text, notiz, pruefstand]
+              properties:
+                basis_nummer: {type: integer, minimum: 1}
+                text: {type: string, minLength: 1, maxLength: 60000}
+                notiz: {type: [string, 'null'], maxLength: 500}
+                pruefstand: {type: object, description: Zahlen aus dem Bericht des Prüfstands (Volllauf), nie Inhalte}
+      responses:
+        '200': {description: veröffentlicht, content: {application/json: {schema: {$ref: '#/components/schemas/KiFassung'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /ki/anweisungen/rueckfall:
+    post:
+      operationId: kiAnweisungRueckfall
+      summary: Text einer früheren Fassung als neue Fassung veröffentlichen (Recht ki.pflegen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nummer, basis_nummer]
+              properties:
+                nummer: {type: integer, minimum: 1}
+                basis_nummer: {type: integer, minimum: 1}
+      responses:
+        '200': {description: veröffentlicht, content: {application/json: {schema: {$ref: '#/components/schemas/KiFassung'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+        '409': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/ki:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: kiTraegerLesen
+      summary: Smart für einen Träger an oder aus, eigenes Modell (Recht ki.pflegen)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiTraeger'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+    put:
+      operationId: kiTraegerSetzen
+      summary: Smart für einen Träger ein- oder ausschalten und Modell setzen (Recht ki.pflegen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KiTraeger'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiTraeger'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
 components:
   securitySchemes:
     dienstkonto: {type: http, scheme: bearer}
@@ -389,3 +524,80 @@ components:
         beginn: {type: string, format: date-time}
         ende: {type: string, format: date-time}
         hinweis: {type: string}
+    Funktion:
+      type: object
+      required: [schluessel, name]
+      properties:
+        schluessel: {type: string}
+        name: {type: string}
+        gruppe: {type: string, description: nur bei Zusatzfunktionen}
+    PaketUebersicht:
+      type: object
+      required: [grundfunktionen, zusatzfunktionen, pakete]
+      properties:
+        grundfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}}
+        zusatzfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}}
+        pakete:
+          type: array
+          items:
+            type: object
+            required: [paket, name, beschreibung, stand, zusatzfunktionen, geplant, traeger]
+            properties:
+              paket: {$ref: '#/components/schemas/Paket'}
+              name: {type: string}
+              beschreibung: {type: [string, 'null']}
+              stand: {type: integer, description: Gegenprüfung beim Speichern}
+              zusatzfunktionen: {type: array, items: {type: string}, description: heute geltend}
+              geplant:
+                type: [object, 'null']
+                description: gespeicherter, noch nicht geltender Inhalt
+                properties:
+                  ab: {type: string, format: date}
+                  zusatzfunktionen: {type: array, items: {type: string}}
+              traeger: {type: integer, description: Träger mit diesem Paket heute}
+    KiEinstellungen:
+      type: object
+      required: [stand, aktiv, anbieter, modell, region, fachquellen, websuchen_je_tag, kostenwarnung_cent, aufwand, berater]
+      properties:
+        stand: {type: [string, 'null'], description: Kennung des gelesenen Eintrags, null vor dem ersten Speichern}
+        aktiv: {type: boolean, description: Smart für alle Träger an}
+        anbieter: {type: string, enum: [claude_api, bedrock]}
+        modell: {type: string}
+        region: {type: [string, 'null'], description: nur bei bedrock, Region in der EU}
+        fachquellen: {type: array, items: {type: string}, maxItems: 100}
+        websuchen_je_tag: {type: integer, minimum: 0, description: je Träger und Tag}
+        kostenwarnung_cent: {type: [integer, 'null'], minimum: 0, description: US-Cent je Monat, null ohne Warnung}
+        aufwand: {type: string, enum: [niedrig, mittel, hoch]}
+        berater: {type: string, enum: [aus, claude-opus-5-5, claude-sonnet-5-5]}
+    KiStand:
+      type: object
+      required: [einstellungen, modelle, schluessel]
+      properties:
+        einstellungen: {$ref: '#/components/schemas/KiEinstellungen'}
+        modelle: {type: array, items: {type: object, properties: {modell: {type: string}, name: {type: string}}}}
+        schluessel:
+          type: object
+          properties:
+            gesetzt: {type: boolean}
+            hinweis: {type: [string, 'null'], description: letzte Zeichen, nie der Wert}
+    KiFassung:
+      type: object
+      required: [nummer, text, notiz, erstellt_am, ergebnis]
+      properties:
+        nummer: {type: integer}
+        text: {type: string}
+        notiz: {type: [string, 'null']}
+        erstellt_am: {type: [string, 'null'], format: date-time}
+        ergebnis: {type: [object, 'null'], description: 'Bewertung des Prüfstands ({gruen, pruefungen}) oder {rueckfall_auf}'}
+    KiAnweisungen:
+      type: object
+      required: [aktuell, fassungen]
+      properties:
+        aktuell: {type: integer, description: Nummer der geltenden Fassung}
+        fassungen: {type: array, items: {$ref: '#/components/schemas/KiFassung'}}
+    KiTraeger:
+      type: object
+      required: [aktiv, modell]
+      properties:
+        aktiv: {type: boolean, description: ohne Eintrag an (wie für alle Träger)}
+        modell: {type: [string, 'null'], description: null heißt wie für alle Träger}
