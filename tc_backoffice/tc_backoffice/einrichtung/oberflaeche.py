@@ -144,9 +144,24 @@ def kacheln(bootinfo):
 		if app.get("app_name") == "insights":
 			# nur für Nutzer, die Insights auch öffnen dürfen (Rollen wie in insights.api)
 			app["on_apps_screen"] = bool(INSIGHTS_ROLLEN & set(frappe.get_roles()))
-	leiste = (bootinfo.get("module_sidebars") or {}).get(MODUL)
+	leisten = bootinfo.get("module_sidebars") or {}
+	leiste = leisten.get(MODUL)
 	if leiste is not None:
 		leiste["label"] = APP_NAME
+	# Eigene Leisten, die in ERP oder Personalwesen eingehängt sind, gehören dorthin: sonst
+	# zählt der Desk sie unter „Module“ von App Control (Wunsch Nutzer 5.12.2026).
+	for name, app in eingehaengte_leisten().items():
+		if name in leisten and app in frappe.get_installed_apps():
+			leisten[name]["app"] = app
+
+
+def eingehaengte_leisten() -> dict[str, str]:
+	"""Leiste → App, in deren Leiste sie hängt."""
+	from tc_backoffice.einrichtung import navigation, team
+
+	zuordnung = {leiste: app for app, liste in navigation.EINGEHAENGT.items() for leiste, _symbol in liste}
+	zuordnung[team.SEITENLEISTE] = "hrms"
+	return zuordnung
 
 
 def _setzen(single: str, werte: dict):

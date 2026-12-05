@@ -43,6 +43,16 @@ class TestLeiste(IntegrationTestCase):
 		for name in ("Verträge und Abrechnung", "Bank und Belege", "Ein- und Austritt"):
 			self.assertEqual(leisten[name].get("workspaces"), [], name)
 
+	def test_module_von_app_control_nur_app_control(self):
+		"""Das Menü „Module“ im Kopf der Leiste listet je App deren Leisten; eingehängte gehören zu ERP und Personalwesen."""
+		boot = frappe._dict(module_sidebars=get_module_sidebars(), app_data=[])
+		oberflaeche.kacheln(boot)
+		eigene = sorted(n for n, l in boot.module_sidebars.items() if l.get("app") == "tc_backoffice")
+		self.assertEqual(eigene, ["Traeger Complete"])
+		self.assertEqual(boot.module_sidebars["Bank und Belege"]["app"], "erpnext")
+		self.assertEqual(boot.module_sidebars["Verträge und Abrechnung"]["app"], "erpnext")
+		self.assertEqual(boot.module_sidebars["Ein- und Austritt"]["app"], "hrms")
+
 	def test_namen_ohne_tc(self):
 		oberflaeche.einrichten()
 		frappe.local.lang = "de"
