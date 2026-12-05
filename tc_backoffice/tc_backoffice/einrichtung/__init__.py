@@ -14,6 +14,7 @@ from tc_backoffice.einrichtung import (
 	grunddaten,
 	lastschrift,
 	mahnung,
+	nummernkreise,
 	oberflaeche,
 	produkt,
 	rechnung,
@@ -45,4 +46,5 @@ def einrichten():
 	lastschrift.einrichten()
 	mahnung.einrichten()  # braucht die Firma aus grunddaten
 	bestand.einrichten()
+	nummernkreise.einrichten()  # nach grunddaten (Firma) und den Custom Fields
 	frappe.db.commit()

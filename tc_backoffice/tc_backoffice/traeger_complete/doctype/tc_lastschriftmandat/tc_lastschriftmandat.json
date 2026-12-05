@@ -168,7 +168,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 09:00:00",
+ "modified": "2026-12-05 12:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Lastschriftmandat",
@@ -211,7 +211,7 @@
  "states": [],
  "track_changes": 1,
  "description": "Mandatsverzeichnis der SEPA-Lastschrift (Revolut). Den Status setzt nur das System; Aufbewahrung bis mindestens 14 Monate nach dem letzten Einzug.",
- "autoname": "format:MAN-{#####}",
+ "autoname": "format:MAN-{######}",
  "title_field": "kunde",
  "show_title_field_in_link": 1
 }

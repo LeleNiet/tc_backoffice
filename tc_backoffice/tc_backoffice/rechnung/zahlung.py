@@ -93,7 +93,7 @@ def lastschrift(doc) -> bool:
 def rechnung_zahlungsweg(doc, method=None):
 	"""Hook an Sales Invoice.before_validate: Lastschrift und Einzugstag festhalten.
 
-	Nur Entwürfe werden angepasst; gebucht ist gebucht. Eine Gutschrift wird nie eingezogen.
+	Nur Entwürfe werden angepasst; gebucht ist gebucht. Eine Rechnungskorrektur wird nie eingezogen.
 	"""
 	if doc.docstatus != 0:
 		return
@@ -153,7 +153,7 @@ def zahlbetrag(doc) -> float:
 def girocode_text(doc) -> str | None:
 	"""Inhalt des GiroCodes nach EPC069-12 Version 002 (SEPA Credit Transfer).
 
-	Keiner bei Lastschrift, Gutschrift, anderer Währung als Euro oder ohne offenen Betrag.
+	Keiner bei Lastschrift, Rechnungskorrektur, anderer Währung als Euro oder ohne offenen Betrag.
 	"""
 	if lastschrift(doc) or doc.get("is_return") or doc.currency != "EUR":
 		return None

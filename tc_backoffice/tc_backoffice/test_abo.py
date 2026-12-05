@@ -94,9 +94,11 @@ class TestAbo(IntegrationTestCase):
 	def _kunde(self, name):
 		# eindeutig je Lauf: die Einrichtung schreibt fest, Testdaten bleiben sonst liegen
 		name = f"{name} {self._lauf}"
-		if not frappe.db.exists("Customer", name):
-			frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_type": "Company"}).insert()
-		return name
+		# Kunden heißen KD-<Debitorennummer>: über den Kundennamen suchen, die Nummer zurückgeben
+		vorhanden = frappe.db.get_value("Customer", {"customer_name": name})
+		if vorhanden:
+			return vorhanden
+		return frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_type": "Company"}).insert().name
 
 	def _abo(self, beginn="2027-03-01", kunde=None, **werte):
 		doc = frappe.get_doc(

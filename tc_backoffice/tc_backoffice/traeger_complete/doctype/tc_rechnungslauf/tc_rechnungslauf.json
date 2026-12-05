@@ -109,12 +109,12 @@
   {
    "fieldname": "gutschriften",
    "fieldtype": "Small Text",
-   "label": "Gutschriften",
+   "label": "Rechnungskorrekturen",
    "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-05 04:00:00",
+ "modified": "2026-12-05 12:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Rechnungslauf",
