@@ -1,35 +1,36 @@
-/* App Control, Seite Pakete (Wunsch Nutzer 5.12.2026). Aufbau wie auf üblichen Preisseiten: alle drei Stufen
-   liegen gemeinsam auf einer leicht getönten Fläche, die Karten selbst sind weiß. Die Stufen unterscheiden sich
-   durch eine Farbfamilie mit steigender Kraft (hell, kräftig, dunkel) statt durch drei fremde Farben. */
+/* App Control, Seite Pakete (Wünsche Nutzer 5.12.2026). Alle drei Stufen liegen gemeinsam auf einer leicht
+   getönten Fläche, die Karten selbst sind weiß. Die Stufe erkennt man am Kopf: Basic Blau, Premium Violett,
+   Ultra Gold (edel, nicht braun; dunkle Schrift für ausreichenden Kontrast). */
 [data-fieldname="pakete_section"] .section-body {
-	--paket-ton: #4f46e5;
 	flex-wrap: nowrap;
 	gap: 16px;
 	margin: 4px 0 8px;
 	padding: 20px;
 	border-radius: var(--border-radius-lg, 12px);
-	background: color-mix(in srgb, var(--paket-ton) 7%, var(--bg-color));
-	border: 1px solid color-mix(in srgb, var(--paket-ton) 14%, var(--border-color));
+	background: color-mix(in srgb, #64748b 8%, var(--bg-color));
+	border: 1px solid color-mix(in srgb, #64748b 16%, var(--border-color));
 }
 [data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
-	--kopf-grund: #e0e7ff;
-	--kopf-schrift: #3730a3;
+	--kopf-grund: linear-gradient(135deg, #1d4ed8, #0369a1);
+	--kopf-schrift: #fff;
+	--rand: #93c5fd;
 	flex: 1 1 0;
 	max-width: none;
 	padding: 0 16px 4px;
-	border: 1px solid color-mix(in srgb, var(--paket-ton) 16%, var(--border-color));
+	border: 1px solid color-mix(in srgb, var(--rand) 55%, var(--border-color));
 	border-radius: var(--border-radius-lg, 12px);
 	background: var(--card-bg, var(--fg-color));
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.05);
 	overflow: hidden;
 }
 [data-fieldname="pakete_section"] .form-column[data-fieldname="premium_spalte"] {
-	--kopf-grund: #4f46e5;
-	--kopf-schrift: #fff;
+	--kopf-grund: linear-gradient(135deg, #6d28d9, #a21caf);
+	--rand: #c4b5fd;
 }
 [data-fieldname="pakete_section"] .form-column[data-fieldname="ultra_spalte"] {
-	--kopf-grund: #1e1b4b;
-	--kopf-schrift: #fff;
+	--kopf-grund: linear-gradient(135deg, #f7e7a1 0%, #e2c063 40%, #c9a43c 70%, #f1dc8c 100%);
+	--kopf-schrift: #3d2e06;
+	--rand: #e2c063;
 }
 [data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] > .column-label {
 	display: block;
@@ -42,16 +43,8 @@
 	letter-spacing: 0.01em;
 }
 [data-theme="dark"] [data-fieldname="pakete_section"] .section-body {
-	background: color-mix(in srgb, var(--paket-ton) 12%, var(--bg-color));
+	background: color-mix(in srgb, #94a3b8 8%, var(--bg-color));
 }
 [data-theme="dark"] [data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
 	box-shadow: none;
-}
-[data-theme="dark"] [data-fieldname="pakete_section"] .form-column[data-fieldname="basic_spalte"] {
-	--kopf-grund: #312e81;
-	--kopf-schrift: #e0e7ff;
-}
-[data-theme="dark"] [data-fieldname="pakete_section"] .form-column[data-fieldname="ultra_spalte"] {
-	--kopf-grund: #a5b4fc;
-	--kopf-schrift: #1e1b4b;
 }

@@ -19,7 +19,21 @@ add_to_apps_screen = [
 ]
 
 # Kopfzeile: Suche mittig neben dem breiten Logo, heller Schriftzug im Dunkelmodus
-app_include_css = ["/assets/tc_backoffice/css/kopfzeile.css", "/assets/tc_backoffice/css/app_control.css"]
+def _mit_stand(datei: str) -> str:
+	"""Pfad mit Prüfsumme des Inhalts: Browser laden eine geänderte Datei sofort neu statt aus dem Zwischenspeicher."""
+	import hashlib
+	import os
+
+	pfad = os.path.join(os.path.dirname(__file__), "public", "css", datei)
+	try:
+		with open(pfad, "rb") as f:
+			stand = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()[:10]
+	except OSError:
+		return f"/assets/tc_backoffice/css/{datei}"
+	return f"/assets/tc_backoffice/css/{datei}?v={stand}"
+
+
+app_include_css = [_mit_stand("kopfzeile.css"), _mit_stand("app_control.css")]
 
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
