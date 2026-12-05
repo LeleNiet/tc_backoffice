@@ -227,6 +227,11 @@ def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung
 		"weg": weg,
 		"einrichtung": {"name": einrichtung_name, "email": einrichtung_email},
 	}
+	from tc_backoffice.wechsel import laufzeit_ende_des_kunden
+
+	ende = laufzeit_ende_des_kunden(kunde)  # BO-10: Jahresvertrag bringt sein Laufzeitende mit
+	if ende:
+		nutzlast["laufzeit_ende"] = ende
 	return auftrag_anlegen("mandant_anlegen", nummer, nutzlast, kunde=kunde)
 
 

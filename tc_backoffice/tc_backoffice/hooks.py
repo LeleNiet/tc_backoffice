@@ -43,7 +43,11 @@ doc_events = {
 		"before_insert": "tc_backoffice.abo.vor_anlage",
 		"before_validate": "tc_backoffice.abo.vor_pruefung",
 		"validate": "tc_backoffice.abo.pruefen",
-		"on_update": "tc_backoffice.abo.nach_speichern",
+		"on_update": [
+			"tc_backoffice.abo.nach_speichern",
+			# BO-10: Laufzeitende ans Produkt
+			"tc_backoffice.wechsel.abo_geaendert",
+		],
 	},
 	"Subscription Settings": {"validate": "tc_backoffice.abo.abo_einstellungen_pruefen"},
 	"Sales Invoice": {
@@ -51,6 +55,8 @@ doc_events = {
 		"before_validate": "tc_backoffice.abo.rechnung_vor_pruefung",
 		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
 	},
+	# BO-10: Zahlung hebt Zahlungsverzug auf
+	"Payment Entry": {"on_submit": "tc_backoffice.wechsel.zahlung_gebucht"},
 	# BO-17: Die Automatik bucht nie; Eingangsrechnungen aus Belegen nur nach Prüfung.
 	"*": {"before_submit": "tc_backoffice.bank_belege.freigabe.nie_automatisch_buchen"},
 	"Purchase Invoice": {
@@ -80,7 +86,13 @@ scheduler_events = {
 		"tc_backoffice.abgleich.tagesstand",
 		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
 		"tc_backoffice.abo.jahresvertraege_verlaengern",
+		# BO-10: nach dem Vertragsende nur lesen
+		"tc_backoffice.wechsel.vertragsende_pruefen",
 	],
-	# BO-17: Umsätze und Belege von Revolut
-	"hourly": ["tc_backoffice.bank_belege.revolut.abrufen"],
+	"hourly": [
+		# BO-17: Umsätze und Belege von Revolut
+		"tc_backoffice.bank_belege.revolut.abrufen",
+		# BO-10: Laufzeitende am Abo und im Produkt gleich halten
+		"tc_backoffice.wechsel.laufzeiten_abgleichen",
+	],
 }
