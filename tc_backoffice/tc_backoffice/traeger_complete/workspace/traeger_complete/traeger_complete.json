@@ -18,7 +18,7 @@
  "is_hidden": 0,
  "label": "Traeger Complete",
  "links": [],
- "modified": "2026-12-05 18:30:00",
+ "modified": "2026-12-05 19:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
@@ -66,150 +66,10 @@
    "color": "Grey"
   },
   {
-   "label": "Kunden",
-   "link_to": "Customer",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Verträge",
-   "link_to": "TC Vertrag",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Vertragsvorlagen",
-   "link_to": "TC Vertragsvorlage",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Abos",
-   "link_to": "Subscription",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Monatslauf",
-   "link_to": "TC Rechnungslauf",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Nutzungsmeldungen",
-   "link_to": "TC Nutzungsmeldung",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Ausgangsrechnungen",
-   "link_to": "Sales Invoice",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
    "label": "Preisänderungen",
    "link_to": "TC Preisaenderung",
    "type": "DocType",
    "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Mahnungen",
-   "link_to": "Dunning",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Vorschläge „nur lesen“",
-   "link_to": "TC Einschraenkungsvorschlag",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Einschränkungen",
-   "link_to": "TC Einschraenkung",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Belege",
-   "link_to": "TC Beleg",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Kontoumsätze",
-   "link_to": "Bank Transaction",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Kontoauszüge",
-   "link_to": "TC Kontoauszug",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Zahlungen",
-   "link_to": "Payment Entry",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Lastschriftmandate",
-   "link_to": "TC Lastschriftmandat",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Lastschriften",
-   "link_to": "TC Lastschrift",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Lastschriftgebühren",
-   "link_to": "TC Lastschriftgebuehren",
-   "type": "Report",
-   "doc_view": "",
-   "color": "Grey"
-  },
-  {
-   "label": "Checklisten-Vorlagen",
-   "link_to": "TC Checklistenvorlage",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Checklisten Ein- und Austritt",
-   "link_to": "TC Zugangscheckliste",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Lohnbericht",
-   "link_to": "TC Lohnbericht",
-   "type": "Report",
-   "doc_view": "",
    "color": "Grey"
   },
   {
@@ -236,20 +96,6 @@
   {
    "label": "Fassungen der Anweisungen",
    "link_to": "TC KI Anweisung",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Bankmeldungen",
-   "link_to": "TC Revolut Meldung",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "Startwerte der Nummern",
-   "link_to": "TC Startwert",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"
