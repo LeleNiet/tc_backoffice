@@ -16,13 +16,13 @@ CA_BUNDLE ?=
 comma := ,
 BUILD_PROXY := $(if $(CA_BUNDLE),--secret id=ca$(comma)src=$(CA_BUNDLE) --network host --build-arg HTTPS_PROXY --build-arg https_proxy)
 
-.PHONY: help up site down reset logs shell console status image apps-check test
+.PHONY: help up site down reset logs shell console status image apps-check test sim-test
 
 help: ## Diese Übersicht
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
 
 up: ## Umgebung starten
-	$(COMPOSE) up -d --wait backend websocket queue scheduler frontend
+	$(COMPOSE) up -d --wait backend websocket queue scheduler frontend produkt-sim
 
 site: up ## Site mit ERPNext anlegen (überspringt, wenn sie besteht)
 	@if $(EXEC) test -d sites/$(SITE); then \
@@ -60,6 +60,9 @@ console: ## Python-Konsole der Site
 test: ## Tests der eigenen App (MODULE=… für ein Modul)
 	$(EXEC) bench --site $(SITE) set-config allow_tests 1
 	$(EXEC) bench --site $(SITE) run-tests --app tc_backoffice $(if $(MODULE),--module $(MODULE),)
+
+sim-test: ## Tests des Produkt-Simulators (ohne Docker)
+	python3 -m unittest discover -s simulatoren/produkt -t simulatoren/produkt
 
 status: ## Dienste und installierte Apps
 	$(COMPOSE) ps

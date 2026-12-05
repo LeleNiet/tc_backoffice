@@ -1,0 +1,333 @@
+openapi: 3.1.0
+info:
+  title: Träger Complete – Schnittstelle für das Backoffice (Dienstkonto)
+  version: 1.0.0-entwurf
+  description: |
+    Vertrag SV-1 zwischen Backoffice (ERPNext, eigene App tc_backoffice) und Produkt (Betreiber-Plattform).
+    Richtung immer Backoffice → Produkt; das Produkt ruft nie zurück.
+
+    Regeln:
+    - Anmeldung nur über den Schlüssel des Dienstkontos (`Authorization: Bearer …`) und nur von der Adresse
+      des Backoffice-Servers. Testumgebung und Produktion haben getrennte Schlüssel.
+    - Sechs Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken,
+      mandant.lesen (Zustand, Standorte, Nutzung, Änderungen), neuigkeiten.pflegen, wartung.pflegen.
+      Löschen gibt es nicht.
+    - Schlüssel eines Mandanten ist die Kundennummer aus ERPNext.
+    - Schreibende Aufrufe sind wiederholbar: Derselbe Aufruf mit denselben Daten liefert dasselbe Ergebnis
+      und legt nichts doppelt an. Abweichende Daten zu einer vorhandenen Kundennummer ergeben 409.
+    - Unterrichtseinheiten (UE) als Zeichenkette mit genau zwei Nachkommastellen, z. B. "12.25".
+    - Zeiten in ISO 8601 mit Zeitzone; Tage als YYYY-MM-DD in Ortszeit Europe/Berlin.
+    - Jeder Aufruf steht im Protokoll des Produkts. „nur_lesen“ lässt sich je Stunde nur für wenige
+      Mandanten setzen (Ratenbegrenzung, 429 mit Retry-After).
+servers:
+  - url: https://app.traeger-complete.de/api/betreiber/v1
+    description: Produktion
+  - url: https://test.traeger-complete.de/api/betreiber/v1
+    description: Testinstanz (nur von test-office)
+  - url: http://produkt-sim:8099/api/betreiber/v1
+    description: Simulator in der lokalen Umgebung
+security:
+  - dienstkonto: []
+paths:
+  /mandanten:
+    post:
+      operationId: mandantAnlegen
+      summary: Mandant anlegen (Recht mandant.anlegen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MandantAnlegen'}
+      responses:
+        '201': {description: angelegt, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
+        '200': {description: bestand schon mit denselben Daten, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}:
+    parameters: [{$ref: '#/components/parameters/Kundennummer'}]
+    get:
+      operationId: mandantLesen
+      summary: Zustand, Einrichtungsstand, Paket, Zahlen und Standorte (Recht mandant.lesen)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/einladung:
+    parameters: [{$ref: '#/components/parameters/Kundennummer'}]
+    post:
+      operationId: einladungNeu
+      summary: Einladung an korrigierte Adresse neu senden, solange sie nicht angenommen ist (Recht mandant.anlegen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email]
+              properties:
+                name: {type: string, maxLength: 140}
+                email: {type: string, format: email}
+      responses:
+        '200': {description: neu gesendet, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/paketwechsel:
+    parameters: [{$ref: '#/components/parameters/Kundennummer'}]
+    post:
+      operationId: paketwechsel
+      summary: Paketwechsel anfragen; das Produkt prüft die Wechselregel (Recht paket.wechsel)
+      description: |
+        Upgrade gilt ab dem Tag des Eingangs. Downgrade frühestens einen Monat nach Eingang, wirksam zur
+        Monatsmitte oder zum Monatsende: Das kleinere Paket gilt ab dem 16. oder ab dem 1.
+        (Eingang 10.3. oder 15.3. → ab 16.4.; Eingang 20.3. → ab 1.5.).
+        Mit Laufzeitende (Jahresvertrag) gilt ein Downgrade frühestens am Tag nach dem Laufzeitende;
+        der Wunsch wird dann vorgemerkt (vorgemerkt=true).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paket, eingang]
+              properties:
+                paket: {$ref: '#/components/schemas/Paket'}
+                eingang: {type: string, format: date, description: Tag, an dem der Wunsch einging}
+      responses:
+        '200': {description: angenommen, content: {application/json: {schema: {$ref: '#/components/schemas/Paketwechsel'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/laufzeit:
+    parameters: [{$ref: '#/components/parameters/Kundennummer'}]
+    put:
+      operationId: laufzeitSetzen
+      summary: Laufzeitende des Jahresvertrags übergeben, null bei Monatsvertrag (Recht paket.wechsel)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [laufzeit_ende]
+              properties:
+                laufzeit_ende: {type: [string, 'null'], format: date}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
+  /mandanten/{kundennummer}/einschraenkung:
+    parameters: [{$ref: '#/components/parameters/Kundennummer'}]
+    put:
+      operationId: einschraenkungSetzen
+      summary: „Nur lesen“ setzen oder aufheben (Recht mandant.einschraenken)
+      description: |
+        Aufheben mit grund=zahlungsverzug hebt nur eine Einschränkung wegen Zahlungsverzug auf.
+        Steht der Mandant wegen Vertragsende auf „nur lesen“, antwortet das Produkt mit 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zustand, grund]
+              properties:
+                zustand: {type: string, enum: [nur_lesen, aktiv]}
+                grund: {$ref: '#/components/schemas/Grund'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Mandant'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '429': {$ref: '#/components/responses/Fehler'}
+  /aenderungen:
+    get:
+      operationId: aenderungen
+      summary: Alle Mandanten, die sich seit einem Zeitpunkt geändert haben, in einem Aufruf (Recht mandant.lesen)
+      parameters:
+        - {name: seit, in: query, required: false, schema: {type: string, format: date-time}, description: ohne Angabe alle}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bis, mandanten]
+                properties:
+                  bis: {type: string, format: date-time, description: beim nächsten Aufruf als seit übergeben}
+                  mandanten: {type: array, items: {$ref: '#/components/schemas/Mandant'}}
+  /mandanten/{kundennummer}/nutzung/{monat}:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+      - {name: monat, in: path, required: true, schema: {type: string, pattern: '^\d{4}-\d{2}$'}}
+    get:
+      operationId: nutzung
+      summary: Durchgeführte UE eines Monats je Standort und Paket, dazu Nachträge und Stornos früherer Monate (Recht mandant.lesen)
+      description: |
+        Zählung nach Erfassungszeitpunkt im UE-Journal, Buchungen minus Stornos, ohne übernommene UE
+        (Quelle Migration) und ohne Testträger. Das Paket ist das am Tag der UE gültige.
+        Die Antwort eines abgelaufenen Monats ändert sich nicht mehr (Journal nur fortgeschrieben).
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Nutzung'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+        '425': {description: Monat noch nicht abgelaufen, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+  /funktionen:
+    get:
+      operationId: funktionen
+      summary: Liste der Funktionsschlüssel für „Was ist neu?“ (Recht neuigkeiten.pflegen)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {schluessel: {type: string}, name: {type: string}}}}
+  /neuigkeiten:
+    post:
+      operationId: neuigkeitAnlegen
+      summary: Eintrag „Was ist neu?“ anlegen oder ändern, Entwurf (Recht neuigkeiten.pflegen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Neuigkeit'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Neuigkeit'}}}}
+  /neuigkeiten/{schluessel}/{aktion}:
+    parameters:
+      - {name: schluessel, in: path, required: true, schema: {type: string}}
+      - {name: aktion, in: path, required: true, schema: {type: string, enum: [veroeffentlichen, zurueckziehen]}}
+    post:
+      operationId: neuigkeitAktion
+      summary: Eintrag veröffentlichen oder zurückziehen (Recht neuigkeiten.pflegen)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Neuigkeit'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+  /wartung:
+    put:
+      operationId: wartungSetzen
+      summary: Geplante Aktualisierung eintragen oder ändern (Recht wartung.pflegen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Wartung'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Wartung'}}}}
+    delete:
+      operationId: wartungAbsagen
+      summary: Geplante Aktualisierung absagen (Recht wartung.pflegen)
+      responses:
+        '204': {description: abgesagt}
+components:
+  securitySchemes:
+    dienstkonto: {type: http, scheme: bearer}
+  parameters:
+    Kundennummer:
+      name: kundennummer
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,40}$'}
+  responses:
+    Fehler:
+      description: Fehler
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Fehler'}
+  schemas:
+    Paket: {type: string, enum: [basic, premium, ultra]}
+    Grund: {type: string, enum: [zahlungsverzug, vertragsende]}
+    Fehler:
+      type: object
+      required: [fehler, meldung]
+      properties:
+        fehler: {type: string, description: 'Kennung, z. B. nicht_gefunden, daten_abweichend, einladung_angenommen, grund_vertragsende, zu_viele'}
+        meldung: {type: string}
+    MandantAnlegen:
+      type: object
+      required: [kundennummer, kurzname, name, paket, weg, einrichtung]
+      properties:
+        kundennummer: {type: string}
+        kurzname: {type: string, pattern: '^[a-z0-9-]{3,40}$'}
+        name: {type: string, maxLength: 140, description: Name des Trägers}
+        paket: {$ref: '#/components/schemas/Paket'}
+        weg: {type: string, enum: [manuell, azav_pilot]}
+        einrichtung:
+          type: object
+          required: [name, email]
+          properties:
+            name: {type: string, maxLength: 140}
+            email: {type: string, format: email}
+        laufzeit_ende: {type: [string, 'null'], format: date}
+    Mandant:
+      type: object
+      required: [kundennummer, mandant_id, zustand, einrichtung, paket, zahlen, standorte, geaendert_am]
+      properties:
+        kundennummer: {type: string}
+        mandant_id: {type: string, format: uuid}
+        kurzname: {type: string}
+        name: {type: string}
+        zustand: {type: string, enum: [aktiv, nur_lesen, gesperrt, test]}
+        grund: {oneOf: [{$ref: '#/components/schemas/Grund'}, {type: 'null'}]}
+        einrichtung:
+          type: object
+          properties:
+            stand: {type: string, enum: [eingeladen, laeuft, abgeschlossen]}
+            schritt: {type: [string, 'null']}
+            einladung: {type: string, enum: [offen, angenommen]}
+            erste_ue_am: {type: [string, 'null'], format: date}
+        paket:
+          type: object
+          properties:
+            aktuell: {$ref: '#/components/schemas/Paket'}
+            seit: {type: string, format: date}
+            naechstes: {type: [object, 'null'], properties: {paket: {$ref: '#/components/schemas/Paket'}, ab: {type: string, format: date}}}
+        laufzeit_ende: {type: [string, 'null'], format: date}
+        zahlen:
+          type: object
+          properties:
+            mitarbeitende: {type: integer}
+            teilnehmende: {type: integer}
+            standorte: {type: integer}
+        standorte:
+          type: array
+          items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}, aktiv: {type: boolean}}}
+        geaendert_am: {type: string, format: date-time}
+    Paketwechsel:
+      type: object
+      properties:
+        art: {type: string, enum: [upgrade, downgrade, gleich]}
+        paket: {$ref: '#/components/schemas/Paket'}
+        ab: {type: string, format: date, description: erster Tag mit dem neuen Paket}
+        vorgemerkt: {type: boolean, description: Downgrade im Jahresvertrag, wirkt erst nach dem Laufzeitende}
+    Nutzung:
+      type: object
+      required: [kundennummer, monat, zeilen, nachtraege]
+      properties:
+        kundennummer: {type: string}
+        monat: {type: string}
+        zeilen:
+          type: array
+          items: {$ref: '#/components/schemas/NutzungZeile'}
+        nachtraege:
+          type: array
+          description: Buchungen (positiv) und Stornos (negativ) zu früheren Monaten, erfasst in diesem Monat
+          items:
+            allOf:
+              - {$ref: '#/components/schemas/NutzungZeile'}
+              - {type: object, required: [leistungsmonat], properties: {leistungsmonat: {type: string}}}
+    NutzungZeile:
+      type: object
+      required: [standort_id, standort_name, paket, ue]
+      properties:
+        standort_id: {type: string}
+        standort_name: {type: string}
+        paket: {$ref: '#/components/schemas/Paket'}
+        ue: {type: string, pattern: '^-?\d+\.\d{2}$'}
+    Neuigkeit:
+      type: object
+      required: [schluessel, titel, text]
+      properties:
+        schluessel: {type: string}
+        titel: {type: string, maxLength: 140}
+        text: {type: string}
+        funktion: {type: [string, 'null']}
+        zustand: {type: string, enum: [entwurf, veroeffentlicht, zurueckgezogen], readOnly: true}
+    Wartung:
+      type: object
+      required: [beginn, ende]
+      properties:
+        beginn: {type: string, format: date-time}
+        ende: {type: string, format: date-time}
+        hinweis: {type: string}

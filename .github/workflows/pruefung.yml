@@ -22,6 +22,7 @@ jobs:
       - name: Skript-Tests
         run: |
           python3 scripts/test_pin_apps.py
+          make sim-test
           make apps-check
       - name: Image bauen
         run: make image

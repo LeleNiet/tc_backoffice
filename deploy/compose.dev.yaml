@@ -81,6 +81,18 @@ services:
       - "127.0.0.1:${TC_PORT:-8080}:8080"
     depends_on: [backend, websocket]
 
+  # Simulator des Produkts nach docs/schnittstelle/produkt.openapi.yaml (SV-1), nur lokal.
+  produkt-sim:
+    image: ${TC_IMAGE:-tc-backoffice:dev}
+    networks: [tc]
+    entrypoint: [python, /sim/produkt_sim.py]
+    environment:
+      SIM_MANDANTEN: ${SIM_MANDANTEN:-3}
+      SIM_LEISE: "1"
+    volumes:
+      - ../simulatoren/produkt:/sim:ro
+    restart: on-failure
+
   db:
     image: mariadb:11.8
     networks: [tc]
