@@ -73,10 +73,15 @@ TITEL = {
 }
 
 
+# App-Umschalter in CRM, Helpdesk und Lernen (frappe.apps.get_apps übersetzt die Titel aus
+# add_to_apps_screen): dieselben Namen wie die Kacheln, ohne fremde Funktionen zu ersetzen.
+UMSCHALTER = {"ERPNext": "ERP", "Frappe HR": "Personalwesen", "Working Time": "Arbeitszeit", "Sipgate": "sipgate"}
+
+
 def einrichten():
 	from tc_backoffice.einrichtung.plattform import titel_uebersetzen
 
-	titel_uebersetzen(TITEL)
+	titel_uebersetzen(TITEL | UMSCHALTER)
 	startseite()
 	name = f"TEST {NAME}" if ist_test() else NAME
 	_setzen("Website Settings", {"app_name": name, "app_logo": LOGO, "favicon": SYMBOL})
@@ -142,27 +147,6 @@ def kacheln(bootinfo):
 	leiste = (bootinfo.get("module_sidebars") or {}).get(MODUL)
 	if leiste is not None:
 		leiste["label"] = APP_NAME
-
-
-@frappe.whitelist()
-def apps_liste():
-	"""App-Umschalter in CRM, Helpdesk und Lernen: dieselben Namen, Symbole und dieselbe
-	Reihenfolge wie die Kacheln. Ersetzt frappe.apps.get_apps über den Hook
-	override_whitelisted_methods und ruft das Original auf; „Desk“ fügen die Apps selbst hinzu."""
-	from frappe.apps import get_apps
-
-	apps = [dict(a) for a in get_apps()]
-	if INSIGHTS_ROLLEN & set(frappe.get_roles()) and not any(a["name"] == "insights" for a in apps):
-		apps.append({"name": "insights", "title": "", "logo": None, "route": None})
-	for app in apps:
-		kachel = KACHELN.get(app["name"], {})
-		app["title"] = kachel.get("app_title") or app.get("title")
-		app["logo"] = kachel.get("app_logo_url") or app.get("logo")
-		app["route"] = kachel.get("app_route") or app.get("route")
-	if any(a["name"] == "tc_backoffice" for a in apps):
-		next(a for a in apps if a["name"] == "tc_backoffice")["title"] = APP_NAME
-	rang = {name: i for i, name in enumerate(REIHENFOLGE)}
-	return sorted(apps, key=lambda a: rang.get(a["name"], len(rang)))
 
 
 def _setzen(single: str, werte: dict):

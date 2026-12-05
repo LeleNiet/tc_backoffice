@@ -21,9 +21,6 @@ add_to_apps_screen = [
 # Kopfzeile: Suche mittig neben dem breiten Logo, heller Schriftzug im Dunkelmodus
 app_include_css = "/assets/tc_backoffice/css/kopfzeile.css"
 
-# App-Umschalter in CRM, Helpdesk und Lernen: Namen, Symbole, Reihenfolge wie die Kacheln
-override_whitelisted_methods = {"frappe.apps.get_apps": "tc_backoffice.einrichtung.oberflaeche.apps_liste"}
-
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
 
