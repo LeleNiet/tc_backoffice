@@ -54,7 +54,19 @@ doc_events = {
 		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
+	# BO-17: Die Automatik bucht nie; Eingangsrechnungen aus Belegen nur nach Prüfung.
+	"*": {"before_submit": "tc_backoffice.bank_belege.freigabe.nie_automatisch_buchen"},
+	"Purchase Invoice": {
+		"before_submit": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_freigeben",
+		"on_submit": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_gebucht",
+		"on_cancel": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_storniert",
+	},
+	"Bank Transaction": {"on_submit": "tc_backoffice.bank_belege.zuordnung.nach_einreichen"},
+	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
 }
+
+# BO-17
+doctype_js = {"Bank Transaction": "public/js/bank_transaction.js"}
 
 scheduler_events = {
 	"cron": {
@@ -64,6 +76,8 @@ scheduler_events = {
 		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
 	},
 	"daily": ["tc_backoffice.abgleich.tagesstand"],
+	# BO-17: Umsätze und Belege von Revolut
+	"hourly": ["tc_backoffice.bank_belege.revolut.abrufen"],
 }
 
 # BO-06: Zahlungsblock und GiroCode für die Druckvorlage „TC Rechnung“
