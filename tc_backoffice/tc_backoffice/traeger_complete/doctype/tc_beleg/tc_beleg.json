@@ -1,0 +1,361 @@
+{
+ "actions": [],
+ "autoname": "format:BELEG-{YYYY}-{#####}",
+ "creation": "2026-12-05 03:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "eingang_section",
+  "datei",
+  "quelle",
+  "revolut_ausgabe",
+  "revolut_transaktion",
+  "column_break_eingang",
+  "status",
+  "company",
+  "hinweise",
+  "unsichere_felder",
+  "vorschau_section",
+  "vorschau",
+  "daten_section",
+  "lieferant_name",
+  "ust_id",
+  "iban",
+  "supplier",
+  "column_break_daten",
+  "rechnungsnummer",
+  "datum",
+  "faellig",
+  "waehrung",
+  "positionen_section",
+  "positionen",
+  "summen_section",
+  "netto",
+  "steuer",
+  "brutto",
+  "column_break_summen",
+  "aufwandskonto",
+  "summen_ok",
+  "dublette",
+  "dublette_beleg",
+  "buchung_section",
+  "purchase_invoice",
+  "column_break_buchung",
+  "bank_transaction",
+  "ki_section",
+  "ki_rohdaten",
+  "ki_zeitpunkt"
+ ],
+ "fields": [
+  {
+   "fieldname": "eingang_section",
+   "fieldtype": "Section Break",
+   "label": "Eingang"
+  },
+  {
+   "fieldname": "datei",
+   "fieldtype": "Attach",
+   "label": "Original",
+   "reqd": 1,
+   "description": "PDF oder Foto der Rechnung bzw. des Belegs."
+  },
+  {
+   "fieldname": "quelle",
+   "fieldtype": "Select",
+   "label": "Quelle",
+   "options": "Upload\nE-Mail\nRevolut",
+   "default": "Upload",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "revolut_ausgabe",
+   "fieldtype": "Data",
+   "label": "Revolut-Ausgabe",
+   "read_only": 1,
+   "depends_on": "eval:doc.quelle=='Revolut'"
+  },
+  {
+   "fieldname": "revolut_transaktion",
+   "fieldtype": "Data",
+   "label": "Revolut-Umsatz",
+   "read_only": 1,
+   "depends_on": "eval:doc.quelle=='Revolut'",
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_eingang",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Neu\nAusgelesen\nGeprüft\nPrüfung offen\nE-Rechnung\nEntwurf angelegt\nGebucht\nFehler",
+   "default": "Neu",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Firma",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "hinweise",
+   "fieldtype": "Small Text",
+   "label": "Prüfhinweise",
+   "read_only": 1,
+   "description": "Was die Prüfung gefunden hat. Vor dem Buchen ansehen."
+  },
+  {
+   "fieldname": "unsichere_felder",
+   "fieldtype": "Small Text",
+   "label": "Unsichere Felder",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vorschau_section",
+   "fieldtype": "Section Break",
+   "label": "Original ansehen",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "vorschau",
+   "fieldtype": "HTML",
+   "label": "Vorschau"
+  },
+  {
+   "fieldname": "daten_section",
+   "fieldtype": "Section Break",
+   "label": "Ausgelesene Daten"
+  },
+  {
+   "fieldname": "lieferant_name",
+   "fieldtype": "Data",
+   "label": "Lieferant laut Beleg",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ust_id",
+   "fieldtype": "Data",
+   "label": "USt-ID"
+  },
+  {
+   "fieldname": "iban",
+   "fieldtype": "Data",
+   "label": "IBAN"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Lieferant",
+   "options": "Supplier",
+   "in_standard_filter": 1,
+   "description": "Über USt-ID oder IBAN zugeordnet; bei Bedarf von Hand wählen."
+  },
+  {
+   "fieldname": "column_break_daten",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rechnungsnummer",
+   "fieldtype": "Data",
+   "label": "Rechnungsnummer",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "datum",
+   "fieldtype": "Date",
+   "label": "Rechnungsdatum"
+  },
+  {
+   "fieldname": "faellig",
+   "fieldtype": "Date",
+   "label": "Fällig am"
+  },
+  {
+   "fieldname": "waehrung",
+   "fieldtype": "Link",
+   "label": "Währung",
+   "options": "Currency",
+   "default": "EUR"
+  },
+  {
+   "fieldname": "positionen_section",
+   "fieldtype": "Section Break",
+   "label": "Positionen"
+  },
+  {
+   "fieldname": "positionen",
+   "fieldtype": "Table",
+   "label": "Positionen",
+   "options": "TC Beleg Position"
+  },
+  {
+   "fieldname": "summen_section",
+   "fieldtype": "Section Break",
+   "label": "Summen"
+  },
+  {
+   "fieldname": "netto",
+   "fieldtype": "Currency",
+   "label": "Netto",
+   "options": "waehrung"
+  },
+  {
+   "fieldname": "steuer",
+   "fieldtype": "Currency",
+   "label": "Steuer",
+   "options": "waehrung"
+  },
+  {
+   "fieldname": "brutto",
+   "fieldtype": "Currency",
+   "label": "Brutto",
+   "options": "waehrung",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_summen",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "aufwandskonto",
+   "fieldtype": "Link",
+   "label": "Aufwandskonto",
+   "options": "Account",
+   "description": "Vorschlag aus der letzten Buchung des Lieferanten."
+  },
+  {
+   "fieldname": "summen_ok",
+   "fieldtype": "Check",
+   "label": "Summen gehen auf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dublette",
+   "fieldtype": "Link",
+   "label": "Mögliche Dublette",
+   "options": "Purchase Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dublette_beleg",
+   "fieldtype": "Link",
+   "label": "Doppelter Beleg",
+   "options": "TC Beleg",
+   "read_only": 1
+  },
+  {
+   "fieldname": "buchung_section",
+   "fieldtype": "Section Break",
+   "label": "Buchung"
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Entwurf Eingangsrechnung",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "description": "Entsteht immer als Entwurf. Gebucht wird nur von Hand in der Eingangsrechnung."
+  },
+  {
+   "fieldname": "column_break_buchung",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bank_transaction",
+   "fieldtype": "Link",
+   "label": "Kontoumsatz",
+   "options": "Bank Transaction",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ki_section",
+   "fieldtype": "Section Break",
+   "label": "Auslesen",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "ki_rohdaten",
+   "fieldtype": "Code",
+   "label": "Antwort der KI",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ki_zeitpunkt",
+   "fieldtype": "Datetime",
+   "label": "Ausgelesen am",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 03:30:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Beleg",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 0,
+   "share": 0
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 0,
+   "print": 1,
+   "email": 0,
+   "share": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "title": "Neu",
+   "color": "Gray"
+  },
+  {
+   "title": "Prüfung offen",
+   "color": "Orange"
+  },
+  {
+   "title": "Fehler",
+   "color": "Red"
+  },
+  {
+   "title": "Geprüft",
+   "color": "Blue"
+  },
+  {
+   "title": "Entwurf angelegt",
+   "color": "Yellow"
+  },
+  {
+   "title": "Gebucht",
+   "color": "Green"
+  }
+ ],
+ "title_field": "lieferant_name",
+ "show_title_field_in_link": 0,
+ "track_changes": 1
+}

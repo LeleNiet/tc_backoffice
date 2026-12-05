@@ -44,6 +44,11 @@ class SimTest(unittest.TestCase):
 			"einrichtung": {"name": "Erika Beispiel", "email": "gf@example.invalid"}} | extra
 		return self.ruf("POST", "/mandanten", daten)
 
+	def test_zuruecksetzen_mit_anzahl(self):
+		self.ruf("POST", "/sim/zuruecksetzen", {"anzahl": 25})
+		_, zustand = self.ruf("POST", "/sim/zustand", {})
+		self.assertEqual(zustand["mandanten"], 25)
+
 	def test_ohne_schluessel_verweigert(self):
 		self.assertEqual(self.ruf("GET", "/aenderungen", schluessel="falsch")[0], 401)
 
@@ -86,6 +91,13 @@ class SimTest(unittest.TestCase):
 		for z in n["zeilen"]:
 			self.assertRegex(z["ue"], r"^\d+\.\d{2}$")
 		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/nutzung/" + dt.date.today().strftime("%Y-%m"))[0], 425)
+
+	def test_vorgegebene_nutzung_auch_fuer_kuenftigen_monat(self):
+		zeilen = [{"standort_id": "a", "standort_name": "A", "paket": "basic", "ue": "1.25"}]
+		self.ruf("POST", "/sim/nutzung", {"kundennummer": "SIM-00001", "monat": "2099-01", "zeilen": zeilen})
+		code, n = self.ruf("GET", "/mandanten/SIM-00001/nutzung/2099-01")
+		self.assertEqual((code, n["zeilen"], n["nachtraege"]), (200, zeilen, []))
+		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/nutzung/2099-02")[0], 425)
 
 	def test_stoerung(self):
 		self.ruf("POST", "/sim/stoerung", {"anzahl": 1})

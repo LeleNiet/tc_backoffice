@@ -12,13 +12,17 @@
   "abrechnung_tab",
   "jahresvertrag_nachlass",
   "jahresvertrag_monate",
+  "jahresvertrag_verlaengerung",
   "rechnung_obergrenze",
   "abweichung_vormonat",
   "column_break_abr",
   "versand_aktiv",
+  "rechnung_absender",
+  "rechnung_kontakt",
   "bundesland_sitz",
   "dienste_tab",
   "produkt_aktiv",
+  "produkt_url",
   "documenso_aktiv",
   "revolut_aktiv",
   "revolut_lastschrift_aktiv",
@@ -26,9 +30,61 @@
   "graph_aktiv",
   "sipgate_aktiv",
   "ki_aktiv",
+  "termine_abschnitt",
+  "graph_tenant",
+  "graph_client_id",
+  "graph_postfach",
+  "column_break_termine",
+  "graph_termin_dauer",
+  "graph_tag_beginn",
+  "graph_tag_ende",
+  "sipgate_absender",
+  "bank_belege_tab",
+  "revolut_section",
+  "revolut_basis_url",
+  "revolut_client_id",
+  "revolut_aussteller",
+  "revolut_bankkonto",
+  "revolut_konto_id",
+  "column_break_revolut",
+  "revolut_privater_schluessel",
+  "revolut_refresh_token",
+  "revolut_abruf_ab",
+  "revolut_letzter_abruf",
+  "ki_section",
+  "ki_anbieter",
+  "ki_region",
+  "ki_modell",
+  "ki_projekt",
+  "column_break_ki",
+  "ki_zugang_id",
+  "ki_zugang_schluessel",
+  "beleg_toleranz",
+  "beleg_aufwandskonto",
+  "vertrag_tab",
+  "documenso_url",
+  "vertrag_erinnerung_tage",
+  "column_break_vertrag",
+  "gewonnen_nur_mit_unterschrift",
+  "vertrag_betreff",
+  "vertrag_nachricht",
   "meldungen_tab",
   "raven_kanal",
-  "uptime_kuma_url"
+  "uptime_kuma_url",
+  "zahlung_tab",
+  "zahlung_empfaenger",
+  "zahlung_iban",
+  "zahlung_bic",
+  "zahlung_bank",
+  "column_break_zahlung",
+  "zahlungsziel_tage",
+  "glaeubiger_id",
+  "lastschrift_vorlauf_tage",
+  "team_tab",
+  "eintritt_vorlauf_werktage",
+  "eintritt_willkommensmail",
+  "column_break_team",
+  "austritt_sperre_tage"
  ],
  "fields": [
   {
@@ -80,6 +136,14 @@
    "reqd": 1
   },
   {
+   "fieldname": "jahresvertrag_verlaengerung",
+   "fieldtype": "Int",
+   "label": "Verlängerung Jahresvertrag ohne Kündigung (Monate)",
+   "default": "12",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung durch den Anwalt offen. 0: keine Verlängerung, ab Laufzeitende Monatsvertrag."
+  },
+  {
    "fieldname": "rechnung_obergrenze",
    "fieldtype": "Currency",
    "label": "Obergrenze je Rechnung (netto)",
@@ -106,6 +170,22 @@
    "description": "Im ersten Abrechnungsmonat aus lassen: jede Rechnung wird einmal angesehen."
   },
   {
+   "fieldname": "rechnung_absender",
+   "fieldtype": "Data",
+   "label": "Absender der Rechnungen",
+   "options": "Email",
+   "default": "rechnungen@traeger-complete.de",
+   "reqd": 1,
+   "description": "Postfach, von dem der Monatslauf Rechnungen verschickt (E-Mail-Konto in Frappe einrichten)."
+  },
+  {
+   "fieldname": "rechnung_kontakt",
+   "fieldtype": "Link",
+   "options": "Contact",
+   "label": "Ansprechpartner auf Rechnungen",
+   "description": "Kontakt der Firma mit Telefon und E-Mail. Die XRechnung verlangt ihn; er wird in jede Rechnung ohne Ansprechpartner eingetragen."
+  },
+  {
    "fieldname": "bundesland_sitz",
    "fieldtype": "Select",
    "label": "Bundesland des Sitzes",
@@ -122,6 +202,13 @@
    "fieldtype": "Check",
    "label": "Schnittstelle zum Produkt",
    "default": "0"
+  },
+  {
+   "fieldname": "produkt_url",
+   "fieldtype": "Data",
+   "label": "Adresse der Schnittstelle des Produkts",
+   "description": "z. B. https://app.traeger-complete.de/api/betreiber/v1. Der Schlüssel kommt aus dem Container, nie aus der Datenbank.",
+   "depends_on": "produkt_aktiv"
   },
   {
    "fieldname": "documenso_aktiv",
@@ -164,6 +251,239 @@
    "default": "0"
   },
   {
+   "fieldname": "termine_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Termine (Microsoft Graph) und Telefonie (sipgate)"
+  },
+  {
+   "fieldname": "graph_tenant",
+   "fieldtype": "Data",
+   "label": "Microsoft-Mandant (Tenant-ID)",
+   "description": "Das Geheimnis der App steht nur im Container (TC_GRAPH_GEHEIMNIS)."
+  },
+  {
+   "fieldname": "graph_client_id",
+   "fieldtype": "Data",
+   "label": "App-Kennung (Client-ID)"
+  },
+  {
+   "fieldname": "graph_postfach",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "Kalender des AE (Vorgabe)",
+   "description": "Gilt, wenn am Deal kein AE gewählt ist."
+  },
+  {
+   "fieldname": "column_break_termine",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "graph_termin_dauer",
+   "fieldtype": "Int",
+   "label": "Dauer eines Termins (Minuten)",
+   "default": "60",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "graph_tag_beginn",
+   "fieldtype": "Data",
+   "label": "Buchbar ab (HH:MM)",
+   "default": "09:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "graph_tag_ende",
+   "fieldtype": "Data",
+   "label": "Buchbar bis (HH:MM)",
+   "default": "17:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sipgate_absender",
+   "fieldtype": "Small Text",
+   "label": "Erlaubte Absender von sipgate (IP-Adressen)",
+   "description": "Leer: jede Adresse, geprüft wird dann nur das Geheimnis (TC_SIPGATE_GEHEIMNIS)."
+  },
+  {
+   "fieldname": "bank_belege_tab",
+   "fieldtype": "Tab Break",
+   "label": "Bank und Belege"
+  },
+  {
+   "fieldname": "revolut_section",
+   "fieldtype": "Section Break",
+   "label": "Revolut"
+  },
+  {
+   "fieldname": "revolut_basis_url",
+   "fieldtype": "Data",
+   "label": "Adresse der Revolut-API",
+   "default": "https://b2b.revolut.com/api/1.0",
+   "reqd": 1,
+   "description": "Testzugang: https://sandbox-b2b.revolut.com/api/1.0"
+  },
+  {
+   "fieldname": "revolut_client_id",
+   "fieldtype": "Data",
+   "label": "Revolut Client-ID"
+  },
+  {
+   "fieldname": "revolut_aussteller",
+   "fieldtype": "Data",
+   "label": "Aussteller (Domain der Weiterleitung)",
+   "description": "Wert iss im signierten Anmeldenachweis, z. B. backoffice.traeger-complete.de"
+  },
+  {
+   "fieldname": "revolut_bankkonto",
+   "fieldtype": "Link",
+   "label": "Bankkonto in ERPNext",
+   "options": "Bank Account",
+   "description": "Hierhin werden die Umsätze von Revolut geschrieben."
+  },
+  {
+   "fieldname": "revolut_konto_id",
+   "fieldtype": "Data",
+   "label": "ID des Revolut-Kontos",
+   "description": "Nur Umsätze dieses Kontos werden übernommen. Leer: alle Konten."
+  },
+  {
+   "fieldname": "column_break_revolut",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revolut_privater_schluessel",
+   "fieldtype": "Password",
+   "label": "Privater Schlüssel (PEM)",
+   "length": 8000
+  },
+  {
+   "fieldname": "revolut_refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh-Token",
+   "length": 2000
+  },
+  {
+   "fieldname": "revolut_abruf_ab",
+   "fieldtype": "Date",
+   "label": "Umsätze abholen ab"
+  },
+  {
+   "fieldname": "revolut_letzter_abruf",
+   "fieldtype": "Datetime",
+   "label": "Letzter Abruf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ki_section",
+   "fieldtype": "Section Break",
+   "label": "KI-Auslesen (nur EU-Verarbeitung)"
+  },
+  {
+   "fieldname": "ki_anbieter",
+   "fieldtype": "Select",
+   "label": "Anbieter",
+   "options": "Amazon Bedrock\nGoogle Vertex AI",
+   "default": "Amazon Bedrock",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ki_region",
+   "fieldtype": "Data",
+   "label": "Region",
+   "default": "eu-central-1",
+   "reqd": 1,
+   "description": "Nur EU-Regionen: Bedrock z. B. eu-central-1, Vertex z. B. eu oder europe-west3."
+  },
+  {
+   "fieldname": "ki_modell",
+   "fieldtype": "Data",
+   "label": "Modell",
+   "default": "anthropic.claude-haiku-5-5",
+   "reqd": 1,
+   "description": "Claude Haiku 5.5. Bedrock: anthropic.claude-haiku-5-5, Vertex: claude-haiku-5-5."
+  },
+  {
+   "fieldname": "ki_projekt",
+   "fieldtype": "Data",
+   "label": "Projekt (nur Vertex)"
+  },
+  {
+   "fieldname": "column_break_ki",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ki_zugang_id",
+   "fieldtype": "Data",
+   "label": "Zugangsschlüssel-ID (nur Bedrock)"
+  },
+  {
+   "fieldname": "ki_zugang_schluessel",
+   "fieldtype": "Password",
+   "label": "Geheimer Schlüssel bzw. Dienstkonto (JSON)",
+   "length": 8000
+  },
+  {
+   "fieldname": "beleg_toleranz",
+   "fieldtype": "Currency",
+   "label": "Rundungstoleranz der Summenprüfung",
+   "default": "0",
+   "description": "Vorschlag, Bestätigung offen: 0,00 €, also centgenau."
+  },
+  {
+   "fieldname": "beleg_aufwandskonto",
+   "fieldtype": "Link",
+   "label": "Aufwandskonto ohne Vorgeschichte",
+   "options": "Account",
+   "description": "Für Lieferanten ohne frühere Buchung. Vorschlag, Bestätigung offen: SKR04 6300 Sonstige betriebliche Aufwendungen."
+  },
+  {
+   "fieldname": "vertrag_tab",
+   "fieldtype": "Tab Break",
+   "label": "Vertrag"
+  },
+  {
+   "fieldname": "documenso_url",
+   "fieldtype": "Data",
+   "label": "Adresse von Documenso",
+   "description": "z. B. https://sign.traeger-complete.de. API-Schlüssel und Geheimnis der Meldungen kommen aus dem Container, nie aus der Datenbank.",
+   "depends_on": "documenso_aktiv"
+  },
+  {
+   "fieldname": "vertrag_erinnerung_tage",
+   "fieldtype": "Data",
+   "label": "Erinnerung nach Tagen",
+   "default": "3,7",
+   "reqd": 1,
+   "description": "Tage nach dem Versand, durch Komma getrennt. Vorschlag des Plans: 3,7."
+  },
+  {
+   "fieldname": "column_break_vertrag",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gewonnen_nur_mit_unterschrift",
+   "fieldtype": "Check",
+   "label": "„Gewonnen“ nur mit Unterschrift",
+   "default": "1",
+   "description": "Bei eingeschalteter Anbindung an Documenso setzt nur die geprüfte Meldung „unterschrieben“ einen Deal auf „Gewonnen“."
+  },
+  {
+   "fieldname": "vertrag_betreff",
+   "fieldtype": "Data",
+   "label": "Betreff der Mail zur Unterschrift",
+   "default": "Ihr Vertrag mit Träger Complete",
+   "reqd": 1
+  },
+  {
+   "fieldname": "vertrag_nachricht",
+   "fieldtype": "Small Text",
+   "label": "Text der Mail zur Unterschrift",
+   "default": "Guten Tag {name},\n\nanbei erhalten Sie den Vertrag zur elektronischen Unterschrift.\n\nMit freundlichen Grüßen\nTräger Complete",
+   "reqd": 1,
+   "description": "{name} wird durch den Namen des Unterzeichners ersetzt. Vorschlag, Wortlaut bestätigt der Kunde."
+  },
+  {
    "fieldname": "meldungen_tab",
    "fieldtype": "Tab Break",
    "label": "Meldungen"
@@ -179,11 +499,103 @@
    "fieldtype": "Password",
    "label": "Uptime Kuma Push-Adresse",
    "description": "Herzschlag nach jedem Abgleich. Leer: kein Herzschlag."
+  },
+  {
+   "fieldname": "zahlung_tab",
+   "fieldtype": "Tab Break",
+   "label": "Zahlung und Rechnung"
+  },
+  {
+   "fieldname": "zahlung_empfaenger",
+   "fieldtype": "Data",
+   "label": "Zahlungsempfänger",
+   "description": "Name im GiroCode. Leer: Name der Firma."
+  },
+  {
+   "fieldname": "zahlung_iban",
+   "fieldtype": "Data",
+   "label": "IBAN",
+   "default": "DE89370400440532013000",
+   "reqd": 1,
+   "description": "Platzhalter bis zur Firmengründung. Steht im GiroCode, auf der Rechnung und in der E-Rechnung."
+  },
+  {
+   "fieldname": "zahlung_bic",
+   "fieldtype": "Data",
+   "label": "BIC",
+   "default": "COBADEFFXXX",
+   "description": "Platzhalter bis zur Firmengründung."
+  },
+  {
+   "fieldname": "zahlung_bank",
+   "fieldtype": "Data",
+   "label": "Name der Bank",
+   "default": "Hausbank",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_zahlung",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zahlungsziel_tage",
+   "fieldtype": "Int",
+   "label": "Zahlungsziel bei Überweisung (Tage)",
+   "default": "14",
+   "reqd": 1,
+   "description": "Gilt für die Zahlungsbedingung, die bei der Einrichtung angelegt wird."
+  },
+  {
+   "fieldname": "glaeubiger_id",
+   "fieldtype": "Data",
+   "label": "Gläubiger-ID",
+   "default": "DE98ZZZ09999999999",
+   "reqd": 1,
+   "description": "Platzhalter, bis die Deutsche Bundesbank die Gläubiger-ID vergibt."
+  },
+  {
+   "fieldname": "lastschrift_vorlauf_tage",
+   "fieldtype": "Int",
+   "label": "Einzug nach Rechnungsdatum (Tage)",
+   "default": "5",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung offen. Mindestens 2 Kalendertage, weil die Rechnung als Ankündigung gilt."
+  },
+  {
+   "fieldname": "team_tab",
+   "fieldtype": "Tab Break",
+   "label": "Team"
+  },
+  {
+   "fieldname": "eintritt_vorlauf_werktage",
+   "fieldtype": "Int",
+   "label": "Frappe-Konto anlegen (Werktage vor dem Start)",
+   "default": "5",
+   "reqd": 1,
+   "description": "Plan: 5 Werktage vor dem Start. Montag bis Freitag, ohne Feiertage."
+  },
+  {
+   "fieldname": "eintritt_willkommensmail",
+   "fieldtype": "Check",
+   "label": "Willkommensmail beim Anlegen senden",
+   "default": "0",
+   "description": "Vorschlag: aus. Die Technik gibt das Konto bei der Übergabe frei."
+  },
+  {
+   "fieldname": "column_break_team",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "austritt_sperre_tage",
+   "fieldtype": "Int",
+   "label": "Frappe-Konto sperren (Tage nach dem Austrittsdatum)",
+   "default": "0",
+   "description": "Plan: am Stichtag (0). Der Lauf um 0:05 Uhr sperrt ab diesem Tag."
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 03:00:00",
+ "modified": "2026-12-05 07:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

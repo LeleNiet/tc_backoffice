@@ -1,0 +1,85 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 05:14:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "vorlage",
+  "fassung",
+  "documenso_id",
+  "empfaenger_id",
+  "status",
+  "unterschrieben_am",
+  "pdf",
+  "protokoll"
+ ],
+ "fields": [
+  {
+   "fieldname": "vorlage",
+   "fieldtype": "Link",
+   "label": "Vorlage",
+   "options": "TC Vertragsvorlage",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fassung",
+   "fieldtype": "Data",
+   "label": "Fassung",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "documenso_id",
+   "fieldtype": "Int",
+   "label": "Dokument-ID in Documenso",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "empfaenger_id",
+   "fieldtype": "Int",
+   "label": "Empfänger-ID in Documenso",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Erstellt\nVersendet\nUnterschrieben\nAbgelehnt",
+   "default": "Erstellt",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "unterschrieben_am",
+   "fieldtype": "Datetime",
+   "label": "Unterschrieben am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pdf",
+   "fieldtype": "Attach",
+   "label": "Unterschriebenes PDF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "protokoll",
+   "fieldtype": "Small Text",
+   "label": "Protokoll",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 05:14:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Vertragsdokument",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1
+}

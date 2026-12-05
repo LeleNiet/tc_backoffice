@@ -6,9 +6,37 @@ was Menschen im Desk geändert haben dürfen (z. B. Preise).
 
 import frappe
 
-from tc_backoffice.einrichtung import grunddaten
+from tc_backoffice.einrichtung import (
+	abo,
+	abrechnung,
+	bank_belege,
+	grunddaten,
+	oberflaeche,
+	produkt,
+	rechnung,
+	rechte,
+	team,
+	termine_telefonie,
+	vertrag,
+	vertrieb,
+	wechsel,
+)
+from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import vorgaben_eintragen
 
 
 def einrichten():
+	vorgaben_eintragen()
 	grunddaten.einrichten()
+	rechte.einrichten()
+	oberflaeche.einrichten()
+	vertrieb.einrichten()
+	produkt.einrichten()
+	bank_belege.einrichten()
+	abo.einrichten()
+	wechsel.einrichten()  # braucht die Abo-Felder aus abo
+	abrechnung.einrichten()
+	rechnung.einrichten()
+	team.einrichten()
+	termine_telefonie.einrichten()
+	vertrag.einrichten()
 	frappe.db.commit()

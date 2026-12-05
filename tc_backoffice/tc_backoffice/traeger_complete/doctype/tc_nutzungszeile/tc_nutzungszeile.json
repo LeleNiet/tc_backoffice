@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "art",
+  "leistungsmonat",
+  "standort_id",
+  "standort_name",
+  "paket",
+  "ue",
+  "ursprungsrechnung"
+ ],
+ "fields": [
+  {
+   "fieldname": "art",
+   "fieldtype": "Select",
+   "label": "Art",
+   "options": "Monat\nNachtrag\nStorno",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "leistungsmonat",
+   "fieldtype": "Data",
+   "label": "Leistungsmonat",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "standort_id",
+   "fieldtype": "Data",
+   "label": "Standort-ID",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "standort_name",
+   "fieldtype": "Data",
+   "label": "Standort",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "paket",
+   "fieldtype": "Select",
+   "label": "Paket",
+   "options": "basic\npremium\nultra",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ue",
+   "fieldtype": "Float",
+   "label": "UE",
+   "precision": "2",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ursprungsrechnung",
+   "fieldtype": "Link",
+   "label": "Ursprüngliche Rechnung",
+   "options": "Sales Invoice",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Nutzungszeile",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1
+}
