@@ -7,7 +7,7 @@ Umgebung:
   SIM_MANDANTEN    Zahl vorab angelegter Beispielträger (Standard: 3)
   SIM_PORT         Port (Standard: 8099)
 Steuerung für Tests (ohne Schlüssel nicht erreichbar):
-  POST /sim/zuruecksetzen            Zustand leeren, Beispielträger neu anlegen
+  POST /sim/zuruecksetzen {"anzahl": n}  Zustand leeren, n Beispielträger neu anlegen (Standard SIM_MANDANTEN)
   POST /sim/stoerung {"anzahl": n}   die nächsten n Aufrufe mit 503 beantworten
   POST /sim/nutzung                  Nutzung eines Monats fest vorgeben
   POST /sim/einrichtung              Einrichtungsstand eines Mandanten setzen
@@ -88,10 +88,10 @@ def neuer_mandant(daten: dict, test: bool = False) -> dict:
 	return m
 
 
-def zuruecksetzen() -> None:
+def zuruecksetzen(anzahl: int | None = None) -> None:
 	zustand.clear()
 	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": []})
-	for i in range(int(os.environ.get("SIM_MANDANTEN", "3"))):
+	for i in range(anzahl if anzahl is not None else int(os.environ.get("SIM_MANDANTEN", "3"))):
 		kn = f"SIM-{i + 1:05d}"
 		m = neuer_mandant(
 			{
@@ -195,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
 
 	def steuerung(self, pfad: str, daten: dict):
 		if pfad == "/sim/zuruecksetzen":
-			zuruecksetzen()
+			zuruecksetzen(int(daten["anzahl"]) if "anzahl" in daten else None)
 		elif pfad == "/sim/stoerung":
 			zustand["stoerung"] = int(daten.get("anzahl", 1))
 		elif pfad == "/sim/nutzung":

@@ -1,0 +1,115 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:30:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "kunde",
+  "kundennummer",
+  "datum",
+  "zustand",
+  "paket",
+  "mitarbeitende",
+  "teilnehmende",
+  "standorte_anzahl"
+ ],
+ "fields": [
+  {
+   "fieldname": "kunde",
+   "fieldtype": "Link",
+   "label": "Kunde",
+   "options": "Customer",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "kundennummer",
+   "fieldtype": "Data",
+   "label": "Kundennummer",
+   "reqd": 1
+  },
+  {
+   "fieldname": "datum",
+   "fieldtype": "Date",
+   "label": "Datum",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "zustand",
+   "fieldtype": "Data",
+   "label": "Zustand"
+  },
+  {
+   "fieldname": "paket",
+   "fieldtype": "Data",
+   "label": "Paket",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "mitarbeitende",
+   "fieldtype": "Int",
+   "label": "Mitarbeitende"
+  },
+  {
+   "fieldname": "teilnehmende",
+   "fieldtype": "Int",
+   "label": "Teilnehmende",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "standorte_anzahl",
+   "fieldtype": "Int",
+   "label": "Standorte"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:30:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Tagesstand",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Vertrieb",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Buchhaltung",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "format:{kundennummer}-{datum}",
+ "description": "Ein Stand je Kunde und Tag für das Dashboard „Nutzung“ in Insights. Nur anhängen."
+}
