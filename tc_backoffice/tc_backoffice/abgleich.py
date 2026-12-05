@@ -56,6 +56,7 @@ def werte(m: dict) -> dict:
 	naechstes = paket.get("naechstes") or {}
 	zahlen = m.get("zahlen") or {}
 	return {
+		"traeger_name": m.get("name"),
 		"kurzname": m.get("kurzname"),
 		"mandant_id": m.get("mandant_id"),
 		"zustand": m.get("zustand"),

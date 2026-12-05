@@ -28,6 +28,11 @@ import uuid
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import betreiber_sim  # noqa: E402  Betreiberbereich (Trägerakte, KI-Übersicht, Meldungen, Löschprobelauf, Betreiberkonten)
+
 PREFIX = "/api/betreiber/v1"
 PAKETE = ["basic", "premium", "ultra"]
 GRUENDE = {"zahlungsverzug", "vertragsende"}
@@ -61,7 +66,8 @@ FUNKTIONSNAMEN = {**GRUNDFUNKTIONEN, **{f["schluessel"]: f["name"] for f in KATA
 HEIMAT = {f: ZUSATZFUNKTIONEN.get(f) for f in FUNKTIONSNAMEN}
 MODELLE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5"}
 EU_REGIONEN = {"eu-central-1", "eu-central-2", "eu-west-1", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2"}
-ANWEISUNG_1 = "Du bist Smart, der Assistent von Träger Complete. (Fassung im Code, Beispieltext des Simulators)"
+# Grundfassung der Anweisungen wörtlich wie im Produkt (src/lib/smart/schleife/anweisungen-v1.ts, ANWEISUNGEN_V1)
+ANWEISUNG_1 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "anweisung_v1.txt"), encoding="utf-8").read()
 
 lock = threading.Lock()
 zustand: dict = {}
@@ -185,6 +191,7 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 		)
 		m["einrichtung"] = {"stand": "abgeschlossen", "schritt": None, "einladung": "angenommen", "erste_ue_am": "2026-11-02"}
 		zustand["mandanten"][kn] = m
+	betreiber_sim.vorbelegen(zustand, jetzt())
 
 
 def oeffentlich(m: dict) -> dict:
@@ -374,6 +381,9 @@ class Handler(BaseHTTPRequestHandler):
 		return m
 
 	def route(self, methode: str, t: list, d: dict, abfrage: str):
+		ergebnis = betreiber_sim.route(self, zustand, methode, t, d, abfrage, jetzt())
+		if ergebnis is not NotImplemented:
+			return ergebnis
 		if t == ["mandanten"] and methode == "POST":
 			return self.anlegen(d)
 		if t == ["aenderungen"] and methode == "GET":
@@ -411,7 +421,9 @@ class Handler(BaseHTTPRequestHandler):
 			eintrag = zustand["neuigkeiten"].get(t[1])
 			if not eintrag:
 				return self.fehler(404, "nicht_gefunden", "Eintrag unbekannt")
-			eintrag["zustand"] = {"veroeffentlichen": "veroeffentlicht", "zurueckziehen": "zurueckgezogen"}[t[2]]
+			if t[2] == "entwurf" and eintrag["zustand"] != "zurueckgezogen":
+				return self.fehler(409, "nicht_zurueckgezogen", "Nur ein zurückgezogener Eintrag wird wieder Entwurf")
+			eintrag["zustand"] = {"veroeffentlichen": "veroeffentlicht", "zurueckziehen": "zurueckgezogen", "entwurf": "entwurf"}[t[2]]
 			return self.antwort(200, eintrag)
 		if t == ["wartung"] and methode == "PUT":
 			beginn, ende = dt.datetime.fromisoformat(d["beginn"]), dt.datetime.fromisoformat(d["ende"])
@@ -452,9 +464,11 @@ class Handler(BaseHTTPRequestHandler):
 			if rest == ["einladung"] and methode == "POST":
 				if m["einrichtung"]["einladung"] == "angenommen":
 					return self.fehler(409, "einladung_angenommen", "Die Einladung wurde schon angenommen")
-				if not EMAIL.match(d["email"]):
-					return self.fehler(422, "ungueltig", "E-Mail-Adresse ungültig")
-				m["_anlage"]["email"] = d["email"]
+				# Ohne Adresse: erneut an die bekannte Adresse (Knopf in der Trägerakte)
+				if "email" in d:
+					if not EMAIL.match(d["email"]):
+						return self.fehler(422, "ungueltig", "E-Mail-Adresse ungültig")
+					m["_anlage"]["email"] = d["email"]
 				geaendert(m)
 				return self.antwort(200, oeffentlich(m))
 			if rest == ["paketwechsel"] and methode == "POST":
