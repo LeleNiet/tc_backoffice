@@ -27,6 +27,15 @@
   "graph_aktiv",
   "sipgate_aktiv",
   "ki_aktiv",
+  "termine_abschnitt",
+  "graph_tenant",
+  "graph_client_id",
+  "graph_postfach",
+  "column_break_termine",
+  "graph_termin_dauer",
+  "graph_tag_beginn",
+  "graph_tag_ende",
+  "sipgate_absender",
   "meldungen_tab",
   "raven_kanal",
   "uptime_kuma_url"
@@ -172,6 +181,61 @@
    "default": "0"
   },
   {
+   "fieldname": "termine_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Termine (Microsoft Graph) und Telefonie (sipgate)"
+  },
+  {
+   "fieldname": "graph_tenant",
+   "fieldtype": "Data",
+   "label": "Microsoft-Mandant (Tenant-ID)",
+   "description": "Das Geheimnis der App steht nur im Container (TC_GRAPH_GEHEIMNIS)."
+  },
+  {
+   "fieldname": "graph_client_id",
+   "fieldtype": "Data",
+   "label": "App-Kennung (Client-ID)"
+  },
+  {
+   "fieldname": "graph_postfach",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "Kalender des AE (Vorgabe)",
+   "description": "Gilt, wenn am Deal kein AE gewählt ist."
+  },
+  {
+   "fieldname": "column_break_termine",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "graph_termin_dauer",
+   "fieldtype": "Int",
+   "label": "Dauer eines Termins (Minuten)",
+   "default": "60",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "graph_tag_beginn",
+   "fieldtype": "Data",
+   "label": "Buchbar ab (HH:MM)",
+   "default": "09:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "graph_tag_ende",
+   "fieldtype": "Data",
+   "label": "Buchbar bis (HH:MM)",
+   "default": "17:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sipgate_absender",
+   "fieldtype": "Small Text",
+   "label": "Erlaubte Absender von sipgate (IP-Adressen)",
+   "description": "Leer: jede Adresse, geprüft wird dann nur das Geheimnis (TC_SIPGATE_GEHEIMNIS)."
+  },
+  {
    "fieldname": "meldungen_tab",
    "fieldtype": "Tab Break",
    "label": "Meldungen"
@@ -191,7 +255,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 04:00:00",
+ "modified": "2026-12-05 04:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

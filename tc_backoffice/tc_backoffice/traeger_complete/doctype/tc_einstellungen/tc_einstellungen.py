@@ -21,7 +21,21 @@ class TCEinstellungen(Document):
 			frappe.throw(_("Die erste Debitorennummer muss im DATEV-Bereich 10000 bis 69999 liegen."))
 		if self.revolut_lastschrift_aktiv and not self.revolut_aktiv:
 			frappe.throw(_("Die Lastschrift setzt die Anbindung an Revolut voraus."))
+		self._buchbare_zeit()
 
+	def _buchbare_zeit(self):
+		"""BO-18: buchbare Zeit für Termine als HH:MM, Beginn vor Ende."""
+		werte = []
+		for feld in ("graph_tag_beginn", "graph_tag_ende"):
+			text = (self.get(feld) or "").strip()
+			teile = text.split(":")
+			gueltig = len(teile) == 2 and all(t.isdigit() for t in teile)
+			stunde, minute = (int(teile[0]), int(teile[1])) if gueltig else (-1, -1)
+			if not (0 <= stunde < 24 and 0 <= minute < 60):
+				frappe.throw(_("{0}: bitte als HH:MM angeben.").format(self.meta.get_label(feld)))
+			werte.append(stunde * 60 + minute)
+		if werte[0] >= werte[1]:
+			frappe.throw(_("Die buchbare Zeit für Termine muss vor ihrem Ende beginnen."))
 
 	def _vorgaben_fuer_neue_felder(self):
 		"""Felder, die nach dem ersten Speichern hinzukamen, haben in der Datenbank noch keinen Wert."""
