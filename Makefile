@@ -9,7 +9,14 @@ SITE := $(TC_SITE)
 ADMIN_PASSWORD ?= admin
 EXEC := $(COMPOSE) exec -T backend
 
-.PHONY: help up site down reset logs shell console status
+IMAGE ?= tc-backoffice:dev
+APP_ORDER := $(shell python3 -c 'import json; print(" ".join(a["name"] for a in json.load(open("deploy/apps.json"))[1:]))')
+# Nur hinter einem TLS-Proxy nötig: Pfad zu einem CA-Bündel, das beim Bauen zusätzlich gilt.
+CA_BUNDLE ?=
+comma := ,
+BUILD_PROXY := $(if $(CA_BUNDLE),--secret id=ca$(comma)src=$(CA_BUNDLE) --network host --build-arg HTTPS_PROXY --build-arg https_proxy)
+
+.PHONY: help up site down reset logs shell console status image apps-check
 
 help: ## Diese Übersicht
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -23,8 +30,13 @@ site: up ## Site mit ERPNext anlegen (überspringt, wenn sie besteht)
 	else \
 		$(EXEC) bench new-site $(SITE) --mariadb-user-host-login-scope='%' \
 			--db-root-username=root --db-root-password='$(TC_DB_ROOT_PASSWORD)' \
-			--admin-password='$(ADMIN_PASSWORD)' --install-app erpnext --set-default; \
+			--admin-password='$(ADMIN_PASSWORD)' --set-default; \
 	fi
+	@# Apps in der Reihenfolge von deploy/apps.json, nur die im Image vorhandenen.
+	$(EXEC) bash -c 'for app in $(APP_ORDER) ; do \
+		if [ -d apps/$$app ] && ! bench --site $(SITE) list-apps | grep -q "^$$app "; then \
+			bench --site $(SITE) install-app $$app || exit 1; fi; done'
+	$(EXEC) bench --site $(SITE) migrate
 	$(EXEC) bench --site $(SITE) set-config developer_mode 1
 	$(EXEC) bench --site $(SITE) clear-cache
 	@echo "Bereit: http://localhost:$${TC_PORT:-8080} (Administrator / $(ADMIN_PASSWORD))"
@@ -47,3 +59,9 @@ console: ## Python-Konsole der Site
 status: ## Dienste und installierte Apps
 	$(COMPOSE) ps
 	$(EXEC) bench --site $(SITE) list-apps
+
+image: apps-check ## Image mit allen Apps aus deploy/apps.json bauen (danach TC_IMAGE=tc-backoffice:dev)
+	docker build -f deploy/Containerfile $(BUILD_PROXY) -t $(IMAGE) .
+
+apps-check: ## Prüfen, dass jede App einen festen Commit hat
+	python3 scripts/pin_apps.py --check

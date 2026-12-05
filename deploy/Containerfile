@@ -1,0 +1,60 @@
+# syntax=docker/dockerfile:1
+# Image des Backoffice: offizielles ERPNext-Image (Frappe und ERPNext gebaut) plus alle weiteren Apps
+# aus deploy/apps.json, jede auf ihrem festen Commit. Aufbau angelehnt an frappe/frappe_docker (MIT-Lizenz).
+# Bau aus dem Wurzelordner des Repositorys:  make image
+
+ARG BASIS_IMAGE=frappe/erpnext:v16.62.0
+ARG BAU_IMAGE=frappe/build:version-16
+
+# 1. Quellen auf ihrem Commit holen und Wheels bauen (das Bau-Image hat einen Compiler,
+#    z. B. für blurhash-python, das Raven braucht und nur als Quellpaket gibt).
+FROM ${BAU_IMAGE} AS quellen
+USER root
+COPY deploy/resources/mit-ca.sh /usr/local/bin/mit-ca
+COPY deploy/resources/quellen.sh /usr/local/bin/tc-quellen
+USER frappe
+COPY --chown=frappe:0 deploy/apps.json /tmp/apps.json
+RUN --mount=type=secret,id=ca,required=false,uid=1000 set -eu; \
+    jq '[.[] | select(.name != "frappe" and .name != "erpnext")]' /tmp/apps.json > /tmp/weitere.json; \
+    mit-ca sh /usr/local/bin/tc-quellen /tmp/weitere.json /home/frappe/src; \
+    mkdir -p /home/frappe/wheels; \
+    for app in $(jq -r '.[].name' /tmp/weitere.json); do \
+      mit-ca python3 -m pip wheel --quiet --wheel-dir /home/frappe/wheels "/home/frappe/src/$app"; \
+    done; \
+    cp /tmp/weitere.json /home/frappe/src/weitere.json
+
+# 2. Laufzeit-Image
+FROM ${BASIS_IMAGE}
+USER root
+COPY deploy/resources/mit-ca.sh /usr/local/bin/mit-ca
+USER frappe
+WORKDIR /home/frappe/frappe-bench
+COPY --chown=frappe:0 deploy/apps.json /home/frappe/frappe-bench/apps.json
+
+# Frappe und ERPNext des Basis-Images müssen genau den Commits in apps.json entsprechen.
+RUN set -eu; for app in frappe erpnext; do \
+      soll=$(jq -r --arg a "$app" '.[] | select(.name == $a) | .commit' apps.json); \
+      ist=$(jq -r --arg a "$app" '.[$a]' app-revisions.json); \
+      if [ "$soll" != "$ist" ]; then echo "apps.json nennt für $app $soll, das Basis-Image enthält $ist" >&2; exit 1; fi; \
+    done
+
+# Übrige Apps installieren (Wheels aus Stufe 1 haben Vorrang) und ihre Oberflächen bauen.
+# Helpdesk liest beim Bau socketio_port aus common_site_config.json; der Wert gilt nur während des Baus.
+RUN --mount=type=secret,id=ca,required=false,uid=1000 \
+    --mount=type=bind,from=quellen,source=/home/frappe/src,target=/home/frappe/src \
+    --mount=type=bind,from=quellen,source=/home/frappe/wheels,target=/home/frappe/wheels \
+    set -eu; \
+    export UV_FIND_LINKS=/home/frappe/wheels PIP_FIND_LINKS=/home/frappe/wheels; \
+    ln -s ../assets sites/assets; \
+    for app in $(jq -r '.[].name' /home/frappe/src/weitere.json); do \
+      mit-ca bench get-app --skip-assets --branch fest "file:///home/frappe/src/$app"; \
+    done; \
+    cp sites/common_site_config.json /tmp/csc.json; \
+    echo '{"socketio_port": 9000}' > sites/common_site_config.json; \
+    mit-ca bench build --apps "$(jq -r '[.[].name] | join(",")' /home/frappe/src/weitere.json)"; \
+    mv /tmp/csc.json sites/common_site_config.json; \
+    rm sites/assets; \
+    ls -1 apps > sites/apps.txt; \
+    find apps -mindepth 2 -maxdepth 2 -name .git -type d -exec rm -rf {} +; \
+    rm -rf /home/frappe/.cache; \
+    jq 'map({(.name): .commit}) | add' apps.json > app-revisions.json

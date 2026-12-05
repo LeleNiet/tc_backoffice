@@ -1,10 +1,11 @@
-# Lokale Entwicklungsumgebung für das Backoffice (BO-00).
+# Lokale Entwicklungsumgebung für das Backoffice (BO-00, BO-01: eigenes Image).
 # Grundlage: pwd.yml aus frappe/frappe_docker, ergänzt um Entwicklermodus und feste Namen.
 # Nur für Wegwerf-Umgebungen: Die Passwörter sind Platzhalter und gelten nie auf einem Server.
 name: tc-backoffice
 
 x-frappe: &frappe
-  image: ${TC_IMAGE:-frappe/erpnext:v16.62.0}
+  # Standard: das eigene Image mit allen Apps aus deploy/apps.json (make image).
+  image: ${TC_IMAGE:-tc-backoffice:dev}
   networks: [tc]
   volumes:
     - sites:/home/frappe/frappe-bench/sites
@@ -46,6 +47,7 @@ services:
 
   backend:
     <<: [*frappe, *after-config]
+    command: [start.sh]
 
   websocket:
     <<: [*frappe, *after-config]

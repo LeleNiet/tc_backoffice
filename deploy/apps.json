@@ -1,0 +1,109 @@
+[
+  {
+    "name": "frappe",
+    "url": "https://github.com/frappe/frappe",
+    "branch": "version-16",
+    "commit": "042b58972f7c9292cbf629e4fbac336d29391195",
+    "fest": true
+  },
+  {
+    "name": "erpnext",
+    "url": "https://github.com/frappe/erpnext",
+    "branch": "version-16",
+    "commit": "76df2a3f07707d8741862b28f2dfa18078763580",
+    "fest": true
+  },
+  {
+    "name": "payments",
+    "url": "https://github.com/frappe/payments",
+    "branch": "version-16",
+    "commit": "b51f7a9887e1182d114598f0b8ab3ff06150ca0e"
+  },
+  {
+    "name": "erpnext_germany",
+    "url": "https://github.com/alyf-de/erpnext_germany",
+    "branch": "version-16",
+    "commit": "4233b6f5cc7557a50bb7629e703febecbc6ed6e2"
+  },
+  {
+    "name": "eu_einvoice",
+    "url": "https://github.com/alyf-de/eu_einvoice",
+    "branch": "version-16",
+    "commit": "a001d94f1a6c6c84152d52208ca65bd1eefd5b34"
+  },
+  {
+    "name": "erpnext_datev",
+    "url": "https://github.com/alyf-de/erpnext_datev",
+    "branch": "version-16",
+    "commit": "55de91b928ae92e8b435c8e34d36a68a6f662299"
+  },
+  {
+    "name": "pdf_on_submit",
+    "url": "https://github.com/alyf-de/pdf_on_submit",
+    "branch": "version-16",
+    "commit": "8dbbf9e22bc608b6a4102c869e74e81173f161eb"
+  },
+  {
+    "name": "crm",
+    "url": "https://github.com/frappe/crm",
+    "branch": "version-16",
+    "commit": "8daa5cab2363f87a3de3be240b367eb75b3c61b0"
+  },
+  {
+    "name": "telephony",
+    "url": "https://github.com/frappe/telephony",
+    "branch": "develop",
+    "fest": true,
+    "commit": "99c0c3b2cbd70246ed33295ebe8548e2ddded17d"
+  },
+  {
+    "name": "helpdesk",
+    "url": "https://github.com/frappe/helpdesk",
+    "branch": "version-16",
+    "commit": "937f42f453c59e0ab4267360a50b687f6d5b3f45"
+  },
+  {
+    "name": "hrms",
+    "url": "https://github.com/frappe/hrms",
+    "branch": "version-16",
+    "commit": "81ab63c79fcbc8e0129dd24b9d25c75d9302bafd"
+  },
+  {
+    "name": "working_time",
+    "url": "https://github.com/alyf-de/working_time",
+    "branch": "version-16",
+    "commit": "395a096ebdb36eac5d976a607742743d0e745e2b"
+  },
+  {
+    "name": "lms",
+    "url": "https://github.com/frappe/lms",
+    "branch": "version-16",
+    "commit": "5c91ba5af38009382de18768daccd3b428094702"
+  },
+  {
+    "name": "insights",
+    "url": "https://github.com/frappe/insights",
+    "branch": "main",
+    "fest": true,
+    "commit": "bc2f2bab3fb7206e7424417c333af9aaad01ac4f"
+  },
+  {
+    "name": "sipgate",
+    "url": "https://github.com/alyf-de/frappe_sipgate",
+    "branch": "version-16",
+    "commit": "22c051445fd859ca83467e9007ec557f09365007"
+  },
+  {
+    "name": "passkeys",
+    "url": "https://github.com/andrometiq/frappe-passkeys",
+    "branch": "version-16",
+    "commit": "c4cbd5bc5ed1f908081be39021d0523d49ba831b"
+  },
+  {
+    "name": "raven",
+    "url": "https://github.com/The-Commit-Company/raven",
+    "branch": "main",
+    "fest": true,
+    "commit": "1771d07e04337d083973f518a938b1c60afa25c6"
+  }
+]

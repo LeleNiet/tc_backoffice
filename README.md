@@ -7,15 +7,20 @@ Frappe mit ERPNext, CRM, Helpdesk, HR und weiteren Apps der Version 16, erweiter
 Voraussetzung: Docker mit Compose v2 und mindestens 8 GB freier Speicher für Images.
 
 ```bash
-make site      # startet alles und legt die Site tc.localhost mit ERPNext an
+make image     # baut das Image mit allen Apps aus deploy/apps.json (einmalig, rund 15 Minuten)
+make site      # startet alles und legt die Site tc.localhost mit allen Apps an
 ```
+
+Hinter einem TLS-Proxy: `make image CA_BUNDLE=/pfad/zur/ca-kette.pem`. Stände der Apps und Prüfung: [`docs/APPS_PRUEFUNG.md`](docs/APPS_PRUEFUNG.md).
 
 Danach im Browser `http://localhost:8080` öffnen, Anmeldung als `Administrator` mit dem Passwort `admin`. Diese Zugangsdaten gelten nur in der Wegwerf-Umgebung.
 
 | Befehl | Wirkung |
 | --- | --- |
 | `make up` | Dienste starten |
-| `make site` | Site anlegen, falls sie fehlt; Entwicklermodus an |
+| `make image` | Image aus `deploy/apps.json` bauen |
+| `make apps-check` | prüfen, dass jede App einen festen Commit hat |
+| `make site` | Site anlegen, falls sie fehlt, fehlende Apps installieren, migrieren; Entwicklermodus an |
 | `make status` | Dienste und installierte Apps |
 | `make logs` | Protokolle verfolgen |
 | `make shell` | Kommandozeile im Backend (`bench …`) |
@@ -23,7 +28,7 @@ Danach im Browser `http://localhost:8080` öffnen, Anmeldung als `Administrator`
 | `make down` | anhalten, Daten bleiben |
 | `make reset` | alles verwerfen: Container, Datenbank, Sites |
 
-Einstellbar über Umgebungsvariablen: `TC_IMAGE` (Image, Standard `frappe/erpnext:v16.62.0`), `TC_PORT` (Standard 8080), `TC_SITE` (Standard `tc.localhost`), `TC_DB_ROOT_PASSWORD`, `ADMIN_PASSWORD`.
+Einstellbar über Umgebungsvariablen: `TC_IMAGE` (Image, Standard `tc-backoffice:dev`), `TC_PORT` (Standard 8080), `TC_SITE` (Standard `tc.localhost`), `TC_DB_ROOT_PASSWORD`, `ADMIN_PASSWORD`.
 
 Mehrere Arbeitskopien gleichzeitig: je Kopie einen eigenen Projektnamen und Port wählen, zum Beispiel `COMPOSE_PROJECT_NAME=tc-bo03 TC_PORT=8083 make site`.
 
