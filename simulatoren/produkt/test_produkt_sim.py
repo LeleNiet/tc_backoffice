@@ -44,6 +44,11 @@ class SimTest(unittest.TestCase):
 			"einrichtung": {"name": "Erika Beispiel", "email": "gf@example.invalid"}} | extra
 		return self.ruf("POST", "/mandanten", daten)
 
+	def test_zuruecksetzen_mit_anzahl(self):
+		self.ruf("POST", "/sim/zuruecksetzen", {"anzahl": 25})
+		_, zustand = self.ruf("POST", "/sim/zustand", {})
+		self.assertEqual(zustand["mandanten"], 25)
+
 	def test_ohne_schluessel_verweigert(self):
 		self.assertEqual(self.ruf("GET", "/aenderungen", schluessel="falsch")[0], 401)
 

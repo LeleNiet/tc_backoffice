@@ -39,6 +39,7 @@ site: up ## Site mit ERPNext anlegen (überspringt, wenn sie besteht)
 			bench --site $(SITE) install-app $$app || exit 1; fi; done'
 	$(EXEC) bench --site $(SITE) migrate
 	$(EXEC) bench --site $(SITE) execute tc_backoffice.einrichtung.einrichten
+	$(EXEC) bench --site $(SITE) execute frappe.db.set_single_value --args '["TC Einstellungen", "produkt_url", "http://produkt-sim:8099/api/betreiber/v1"]'
 	$(EXEC) bench --site $(SITE) set-config developer_mode 1
 	$(EXEC) bench --site $(SITE) clear-cache
 	@echo "Bereit: http://localhost:$${TC_PORT:-8080} (Administrator / $(ADMIN_PASSWORD))"
