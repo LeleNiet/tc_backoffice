@@ -14,6 +14,9 @@ from tc_backoffice.einrichtung import einrichten
 from tc_backoffice.einrichtung.test_produkt import SIM, ausfuehren, kunde, sim
 
 
+GEAENDERT = ("produkt_aktiv", "produkt_url", "bundesland_sitz", "jahresvertrag_nachlass")
+
+
 def d(wert) -> Decimal:
 	return Decimal(str(wert))
 
@@ -42,7 +45,11 @@ class TestRechnen(IntegrationTestCase):
 
 
 class TestKalender(IntegrationTestCase):
+	def setUp(self):
+		self.vorher = frappe.db.get_single_value("TC Einstellungen", "bundesland_sitz")
+
 	def tearDown(self):
+		frappe.db.set_single_value("TC Einstellungen", "bundesland_sitz", self.vorher)
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 
 	def _land(self, land):
@@ -71,6 +78,8 @@ class TestVerbrauchszeilen(IntegrationTestCase):
 		einrichten()
 
 	def setUp(self):
+		# Spätere Testklassen committen (einrichten()); Einstellungen nach jedem Test zurücksetzen
+		self.vorher = {f: frappe.db.get_single_value("TC Einstellungen", f) for f in GEAENDERT}
 		self.umgebung = patch.dict(os.environ, {"TC_PRODUKT_SCHLUESSEL": "sim-schluessel"})
 		self.umgebung.start()
 		doc = frappe.get_single("TC Einstellungen")
@@ -84,6 +93,8 @@ class TestVerbrauchszeilen(IntegrationTestCase):
 
 	def tearDown(self):
 		self.umgebung.stop()
+		for feld, wert in self.vorher.items():
+			frappe.db.set_single_value("TC Einstellungen", feld, wert)
 		sim("/sim/zuruecksetzen")
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 

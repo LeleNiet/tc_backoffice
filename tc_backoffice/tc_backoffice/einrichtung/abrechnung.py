@@ -44,8 +44,32 @@ FELDER = {
 RUNDUNG = "Commercial Rounding"
 
 
+LAUF_SKRIPT = """// Freigabe einer Ausnahme im Monatslauf (BO-12): nur Geschäftsführung
+frappe.ui.form.on("TC Rechnungslauf", {
+	refresh(frm) {
+		if (!["Ausnahme", "Wartet auf Freigabe"].includes(frm.doc.schritt) || !frappe.user.has_role("TC Geschäftsführung")) return;
+		frm.add_custom_button(__("Freigeben, buchen und verschicken"), () =>
+			frappe.confirm(__("Rechnung {0} buchen und verschicken?", [frm.doc.rechnung]), () =>
+				frappe.call("tc_backoffice.rechnungslauf.freigeben", { lauf: frm.doc.name }).then(() => frm.reload_doc())));
+	},
+});
+"""
+
+
 def einrichten():
 	create_custom_fields(FELDER, update=True)
+	_skript("TC Freigabe Rechnungslauf", "TC Rechnungslauf", LAUF_SKRIPT)
 	if frappe.db.get_single_value("System Settings", "rounding_method") != RUNDUNG:
 		frappe.db.set_single_value("System Settings", "rounding_method", RUNDUNG)
 		frappe.clear_cache()
+
+
+def _skript(name: str, dt: str, skript: str):
+	doc = frappe.get_doc("Client Script", name) if frappe.db.exists("Client Script", name) else frappe.new_doc("Client Script")
+	if doc.get("script") == skript and doc.enabled:
+		return
+	doc.update({"dt": dt, "view": "Form", "enabled": 1, "script": skript, "module": "Traeger Complete"})
+	if doc.is_new():
+		doc.insert(ignore_permissions=True, set_name=name)
+	else:
+		doc.save(ignore_permissions=True)
