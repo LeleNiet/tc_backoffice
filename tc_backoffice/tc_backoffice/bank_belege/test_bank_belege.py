@@ -131,7 +131,14 @@ class TestBankBelege(IntegrationTestCase):
 		cls.company = firma()
 		if not frappe.db.exists("Bank", "TC Testbank"):
 			frappe.get_doc({"doctype": "Bank", "bank_name": "TC Testbank"}).insert()
-		cls.bankkonto = frappe.db.get_value("Bank Account", {"account_name": BANKKONTO_NAME}, "name")
+		# Ein Sachkonto trägt in ERPNext nur ein Bankkonto; die Einrichtung (BO-06) legt es auf 1800 an.
+		cls.bankkonto = frappe.db.get_value(
+			"Bank Account", {"account_name": BANKKONTO_NAME}, "name"
+		) or frappe.db.get_value(
+			"Bank Account",
+			{"company": cls.company, "is_company_account": 1, "account": konto("1800")},
+			"name",
+		)
 		if not cls.bankkonto:
 			cls.bankkonto = (
 				frappe.get_doc(
