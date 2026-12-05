@@ -90,7 +90,7 @@ class SimTest(unittest.TestCase):
 
 	def test_upgrade_sofort(self):
 		self.neu()
-		code, w = self.ruf("POST", "/mandanten/K-1/paketwechsel", {"paket": "ultra", "eingang": dt.date.today().isoformat()})
+		code, w = self.ruf("POST", "/mandanten/K-1/paketwechsel", {"paket": "ultra", "eingang": sim.heute().isoformat()})
 		self.assertEqual((code, w["art"]), (200, "upgrade"))
 		self.assertEqual(self.ruf("GET", "/mandanten/K-1")[1]["paket"]["aktuell"], "ultra")
 
@@ -107,7 +107,7 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(code, 200)
 		for z in n["zeilen"]:
 			self.assertRegex(z["ue"], r"^\d+\.\d{2}$")
-		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/nutzung/" + dt.date.today().strftime("%Y-%m"))[0], 425)
+		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/nutzung/" + sim.heute().strftime("%Y-%m"))[0], 425)
 
 	def test_vorgegebene_nutzung_auch_fuer_kuenftigen_monat(self):
 		zeilen = [{"standort_id": "a", "standort_name": "A", "paket": "basic", "ue": "1.25"}]

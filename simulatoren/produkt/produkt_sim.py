@@ -26,8 +26,8 @@ import re
 import threading
 import uuid
 from decimal import Decimal
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import sys
 
@@ -79,8 +79,7 @@ def jetzt() -> dt.datetime:
 
 
 def heute() -> dt.date:
-	# Kalendertag wie im Backoffice (Ortszeit Berlin), nicht der des Containers (UTC): sonst liegt zwischen
-	# Mitternacht und 1 Uhr der Stichtag eines Wechsels einen Tag zurück.
+	# Datum der Plattform in Ortszeit: die Site rechnet in Europe/Berlin, der Container in UTC.
 	return dt.datetime.now(ZoneInfo("Europe/Berlin")).date()
 
 
