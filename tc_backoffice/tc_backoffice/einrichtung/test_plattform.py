@@ -264,6 +264,40 @@ class TestPlattformPflege(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			k.save()
 
+	def test_smart_je_traeger_nur_technik(self):
+		name = kunde("Testträger Smart Rechte")
+		for person_ in (self.support, self.technik):  # Schreibrecht am Kunden selbst (Stufe 0)
+			frappe.share.add("Customer", name, person_, write=1, flags={"ignore_share_permission": True})
+		self.assertEqual(frappe.get_meta("Customer").get_field("tc_ki_aus").permlevel, 1)
+		self.assertEqual(frappe.get_meta("Customer").get_field("tc_ki_modell").permlevel, 1)
+		frappe.set_user(self.support)
+		k = frappe.get_doc("Customer", name)
+		self.assertNotIn(1, k.get_permlevel_access("write"))
+		self.assertIn(1, k.get_permlevel_access("read"))
+		# Normales Speichern setzt Felder ohne Recht zurück ...
+		k.tc_ki_aus = 1
+		k.save()
+		self.assertEqual(frappe.db.get_value("Customer", name, "tc_ki_aus"), 0)
+		self.assertFalse(frappe.db.exists("TC Produktauftrag", {"art": "ki_traeger", "kunde": name, "status": "Offen"}))
+		# ... und ohne Rechteprüfung (Code im Namen der Person) lehnt der Server ab
+		k = frappe.get_doc("Customer", name)
+		k.tc_ki_aus = 1
+		k.flags.ignore_permissions = True
+		with self.assertRaises(frappe.PermissionError):
+			k.save()
+		frappe.set_user(self.vertrieb)
+		self.assertNotIn(1, frappe.get_doc("Customer", name).get_permlevel_access("read"))
+		frappe.set_user(self.technik)
+		k = frappe.get_doc("Customer", name)
+		self.assertIn(1, k.get_permlevel_access("write"))
+		k.tc_ki_modell = "claude-opus-5-5"
+		with patch("tc_backoffice.plattform.kundennummer", return_value="SIM-00002"):
+			frappe.db.set_value("Customer", name, "tc_mandant_id", "m-2")
+			k.reload()
+			k.tc_ki_modell = "claude-opus-5-5"
+			k.save()
+		self.assertEqual(frappe.db.get_value("Customer", name, "tc_ki_modell"), "claude-opus-5-5")
+
 	# --- Rechte --------------------------------------------------------------------------
 
 	def test_rechte(self):

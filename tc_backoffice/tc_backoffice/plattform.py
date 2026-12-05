@@ -30,6 +30,8 @@ BERATER = {"Aus": "aus", "Claude Opus 5.5": "claude-opus-5-5", "Claude Sonnet 5.
 KI = "TC KI Einstellungen"
 # Schlüssel der Aufträge (Feld kundennummer der Warteschlange), je Art genau einer
 SCHLUESSEL_PAKETE, SCHLUESSEL_KI, SCHLUESSEL_ANWEISUNGEN = "pakete", "ki", "anweisungen"
+# Nur sie ändern Smart je Träger am Kunden (Rechtestufe 1 und Prüfung beim Speichern)
+KI_PFLEGE_ROLLEN = ("System Manager", "TC Technik")
 UEBERGEBEN, IM_PRODUKT, FEHLER = "Wird übergeben", "Im Produkt", "Fehler"
 
 rueckwaerts = lambda tabelle, wert: next((k for k, v in tabelle.items() if v == wert), None)
@@ -436,9 +438,14 @@ def kunde_gespeichert(doc, method=None):
 
 
 def kunde_pruefen(doc, method=None):
-	"""Customer.validate: eigenes Modell nur aus der Liste des Produkts."""
+	"""Customer.validate: Smart je Träger ändern nur die Pflegerollen; eigenes Modell nur aus der Liste des Produkts."""
 	modell = (doc.get("tc_ki_modell") or "").strip()
 	doc.tc_ki_modell = modell
+	vorher = doc.get_doc_before_save() if not doc.is_new() else None
+	alt = (vorher.get("tc_ki_aus") or 0, vorher.get("tc_ki_modell") or "") if vorher else (0, "")
+	if (doc.get("tc_ki_aus") or 0, modell) != alt and frappe.session.user != "Administrator":
+		if not set(frappe.get_roles()) & set(KI_PFLEGE_ROLLEN):
+			frappe.throw(_("Smart für einen Träger ändert nur die Technik."), frappe.PermissionError)
 	if not modell:
 		return
 	modelle = [m["modell"] for m in json.loads(frappe.db.get_single_value(KI, "modelle") or "[]")]
