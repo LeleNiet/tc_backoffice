@@ -1,19 +1,21 @@
 {
  "actions": [],
- "creation": "2026-12-05 12:00:00",
+ "creation": "2026-12-05 15:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "funktion",
-  "bezeichnung",
   "gruppe",
-  "enthalten"
+  "bezeichnung",
+  "funktion",
+  "basic",
+  "premium",
+  "ultra"
  ],
  "fields": [
   {
-   "fieldname": "funktion",
+   "fieldname": "gruppe",
    "fieldtype": "Data",
-   "label": "Schlüssel",
+   "label": "Bereich",
    "in_list_view": 1,
    "read_only": 1,
    "columns": 2
@@ -24,26 +26,38 @@
    "label": "Funktion",
    "in_list_view": 1,
    "read_only": 1,
-   "columns": 4
+   "columns": 3
   },
   {
-   "fieldname": "gruppe",
+   "fieldname": "funktion",
    "fieldtype": "Data",
-   "label": "Gruppe",
-   "in_list_view": 1,
-   "read_only": 1,
-   "columns": 2
+   "label": "Schlüssel",
+   "read_only": 1
   },
   {
-   "fieldname": "enthalten",
+   "fieldname": "basic",
    "fieldtype": "Check",
-   "label": "Im Paket",
+   "label": "Basic",
    "in_list_view": 1,
-   "columns": 2
+   "columns": 1
+  },
+  {
+   "fieldname": "premium",
+   "fieldtype": "Check",
+   "label": "Premium",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "ultra",
+   "fieldtype": "Check",
+   "label": "Ultra",
+   "in_list_view": 1,
+   "columns": 1
   }
  ],
  "links": [],
- "modified": "2026-12-05 12:00:00",
+ "modified": "2026-12-05 15:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Paket Funktion",
@@ -54,5 +68,5 @@
  "istable": 1,
  "editable_grid": 1,
  "permissions": [],
- "description": "Zusatzfunktion eines Pakets (Haken)."
+ "description": "Zeile der Tabelle „Funktion je Paket“."
 }

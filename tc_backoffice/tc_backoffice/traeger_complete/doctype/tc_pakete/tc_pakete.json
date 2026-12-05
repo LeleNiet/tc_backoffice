@@ -1,0 +1,285 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 15:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "pakete_section",
+  "basic_spalte",
+  "basic_name",
+  "basic_beschreibung",
+  "basic_traeger",
+  "basic_preis",
+  "basic_stand",
+  "premium_spalte",
+  "premium_name",
+  "premium_beschreibung",
+  "premium_traeger",
+  "premium_preis",
+  "premium_stand",
+  "ultra_spalte",
+  "ultra_name",
+  "ultra_beschreibung",
+  "ultra_traeger",
+  "ultra_preis",
+  "ultra_stand",
+  "funktionen_section",
+  "gilt_ab",
+  "funktionen_spalte",
+  "geplant",
+  "tabelle_section",
+  "funktionen",
+  "grund_section",
+  "grundfunktionen",
+  "abgleich_section",
+  "uebergabe",
+  "abgeglichen_am",
+  "abgleich_spalte",
+  "letzter_fehler"
+ ],
+ "fields": [
+  {
+   "fieldname": "pakete_section",
+   "fieldtype": "Section Break",
+   "label": "Pakete",
+   "description": "Name und Beschreibung gelten sofort. Preise ändern Sie über „Preisänderungen“."
+  },
+  {
+   "fieldname": "basic_spalte",
+   "fieldtype": "Column Break",
+   "label": "Basic"
+  },
+  {
+   "fieldname": "basic_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "length": 80
+  },
+  {
+   "fieldname": "basic_beschreibung",
+   "fieldtype": "Small Text",
+   "label": "Beschreibung"
+  },
+  {
+   "fieldname": "basic_traeger",
+   "fieldtype": "Int",
+   "label": "Träger mit diesem Paket",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "basic_preis",
+   "fieldtype": "Currency",
+   "label": "Preis je UE (netto)",
+   "is_virtual": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "basic_stand",
+   "fieldtype": "Int",
+   "label": "Stand im Produkt",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "premium_spalte",
+   "fieldtype": "Column Break",
+   "label": "Premium"
+  },
+  {
+   "fieldname": "premium_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "length": 80
+  },
+  {
+   "fieldname": "premium_beschreibung",
+   "fieldtype": "Small Text",
+   "label": "Beschreibung"
+  },
+  {
+   "fieldname": "premium_traeger",
+   "fieldtype": "Int",
+   "label": "Träger mit diesem Paket",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "premium_preis",
+   "fieldtype": "Currency",
+   "label": "Preis je UE (netto)",
+   "is_virtual": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "premium_stand",
+   "fieldtype": "Int",
+   "label": "Stand im Produkt",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "ultra_spalte",
+   "fieldtype": "Column Break",
+   "label": "Ultra"
+  },
+  {
+   "fieldname": "ultra_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "length": 80
+  },
+  {
+   "fieldname": "ultra_beschreibung",
+   "fieldtype": "Small Text",
+   "label": "Beschreibung"
+  },
+  {
+   "fieldname": "ultra_traeger",
+   "fieldtype": "Int",
+   "label": "Träger mit diesem Paket",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "ultra_preis",
+   "fieldtype": "Currency",
+   "label": "Preis je UE (netto)",
+   "is_virtual": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ultra_stand",
+   "fieldtype": "Int",
+   "label": "Stand im Produkt",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "funktionen_section",
+   "fieldtype": "Section Break",
+   "label": "Funktion je Paket",
+   "description": "Was im kleineren Paket ist, ist auch im größeren: Ein Haken bei Basic setzt ihn auch bei Premium und Ultra."
+  },
+  {
+   "fieldname": "gilt_ab",
+   "fieldtype": "Select",
+   "label": "Geänderte Haken gelten",
+   "options": "Ab dem nächsten Monatsersten\nSofort",
+   "default": "Ab dem nächsten Monatsersten",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "funktionen_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "geplant",
+   "fieldtype": "Small Text",
+   "label": "Schon gespeichert, gilt später",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "tabelle_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "funktionen",
+   "fieldtype": "Table",
+   "label": "Zusatzfunktionen",
+   "options": "TC Paket Funktion"
+  },
+  {
+   "fieldname": "grund_section",
+   "fieldtype": "Section Break",
+   "label": "Grundfunktionen (fest in jedem Paket)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "grundfunktionen",
+   "fieldtype": "Small Text",
+   "label": "Grundfunktionen",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgleich_section",
+   "fieldtype": "Section Break",
+   "label": "Abgleich mit dem Produkt",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "uebergabe",
+   "fieldtype": "Select",
+   "label": "Übergabe",
+   "options": "\nIm Produkt\nWird übergeben\nFehler",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgeglichen_am",
+   "fieldtype": "Datetime",
+   "label": "Zuletzt abgeglichen",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgleich_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "letzter_fehler",
+   "fieldtype": "Small Text",
+   "label": "Letzter Fehler",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 15:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Pakete",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "description": "Die drei Pakete des Produkts mit Funktion je Paket. Gepflegt hier, gilt im Produkt."
+}

@@ -4,6 +4,7 @@ Die Smart-Felder am Kunden liegen auf Rechtestufe 1: ändern nur Technik (und Sy
 lesen Geschäftsführung sowie Onboarding und Support. Der Server prüft beim Speichern zusätzlich.
 """
 
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from tc_backoffice.einrichtung.rechte import recht
@@ -31,6 +32,26 @@ KUNDE = [
 ]
 
 
+# Titel der Masken im Desk (statt der technischen Namen), wie die Bereiche der Plattform heißen
+TITEL = {
+	"TC Pakete": "Pakete",
+	"TC KI Einstellungen": "KI",
+	"TC KI Anweisung": "Fassung der Anweisungen",
+	"TC Paket Funktion": "Funktion je Paket",
+}
+
+
+def titel_uebersetzen():
+	sprache = frappe.db.get_single_value("System Settings", "language") or "de"
+	for quelle, ziel in TITEL.items():
+		name = frappe.db.get_value("Translation", {"language": sprache, "source_text": quelle})
+		if name:
+			frappe.db.set_value("Translation", name, "translated_text", ziel)
+		else:
+			frappe.get_doc({"doctype": "Translation", "language": sprache, "source_text": quelle, "translated_text": ziel}).insert(ignore_permissions=True)
+	frappe.clear_cache()
+
+
 def einrichten():
 	create_custom_fields({"Customer": KUNDE}, update=True)
 	for rolle in KI_PFLEGE_ROLLEN:
@@ -38,3 +59,4 @@ def einrichten():
 	for rolle in ("TC Geschäftsführung", "TC Onboarding Support"):
 		recht("Customer", rolle, 1, {"read": 1})
 	pakete_anlegen()
+	titel_uebersetzen()

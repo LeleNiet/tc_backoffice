@@ -12,7 +12,8 @@ Steuerung für Tests (ohne Schlüssel nicht erreichbar):
   POST /sim/stoerung {"anzahl": n}   die nächsten n Aufrufe mit 503 beantworten
   POST /sim/nutzung                  Nutzung eines Monats fest vorgeben
   POST /sim/einrichtung              Einrichtungsstand eines Mandanten setzen
-  POST /sim/ki_schluessel {"gesetzt": b}  Schlüssel des Sprachmodells in der Plattform hinterlegt oder nicht
+  POST /sim/ki_schluessel {"gesetzt": b}  Schlüssel für Smart in der Plattform hinterlegt oder nicht
+  GET  /sim/ki_schluessel            hinterlegte Schlüssel (nur für Tests der Übertragung)
 """
 
 import calendar
@@ -109,7 +110,7 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 				"ultra": {"name": "Ultra", "beschreibung": "Alle Funktionen", "stand": 1, "zusatzfunktionen": sorted(ZUSATZFUNKTIONEN), "geplant": None},
 			},
 			"ki": None,
-			"ki_schluessel": None,
+			"ki_schluessel": {"smart": None, "pruefstand": None},
 			"anweisungen": [],
 			"ki_traeger": {},
 		}
@@ -183,11 +184,11 @@ KI_VORBELEGUNG = {
 
 
 def ki_stand() -> dict:
-	schluessel = zustand["ki_schluessel"]
+	ansicht = lambda w: {"gesetzt": bool(w), "hinweis": w[-4:] if w else None}
 	return {
 		"einstellungen": dict(zustand["ki"] or KI_VORBELEGUNG),
 		"modelle": [{"modell": m, "name": n} for m, n in MODELLE.items()],
-		"schluessel": {"gesetzt": bool(schluessel), "hinweis": schluessel},
+		"schluessel": {art: ansicht(w) for art, w in zustand["ki_schluessel"].items()},
 	}
 
 
@@ -281,8 +282,10 @@ class Handler(BaseHTTPRequestHandler):
 			m = zustand["mandanten"][daten["kundennummer"]]
 			m["einrichtung"].update(daten["einrichtung"])
 			geaendert(m)
+		elif pfad == "/sim/ki_schluessel" and not daten:
+			return self.antwort(200, zustand["ki_schluessel"])
 		elif pfad == "/sim/ki_schluessel":
-			zustand["ki_schluessel"] = "…abcd" if daten.get("gesetzt", True) else None
+			zustand["ki_schluessel"]["smart"] = "sk-sim-" + "x" * 20 + "abcd" if daten.get("gesetzt", True) else None
 		elif pfad == "/sim/zustand":
 			return self.antwort(200, {"mandanten": len(zustand["mandanten"]), "neuigkeiten": zustand["neuigkeiten"], "wartung": zustand["wartung"]})
 		else:
@@ -454,15 +457,23 @@ class Handler(BaseHTTPRequestHandler):
 			return self.fehler(422, "fachquelle_ungueltig", "Eine Fachquelle ist keine gültige Adresse")
 		if neu["anbieter"] == "bedrock" and neu["region"] is not None and neu["region"] not in EU_REGIONEN:
 			return self.fehler(422, "ki_bedrock_region", "Für AWS Bedrock ist nur eine Region in der EU zulässig")
+		schluessel_neu = d.get("schluessel_neu") or {}
+		for art, wert in schluessel_neu.items():
+			if art not in ("smart", "pruefstand") or not re.match(r"^[A-Za-z0-9_+/=-]{20,500}$", wert):
+				return self.fehler(422, "ki_schluessel_ungueltig", "Schlüssel ungültig")
+		schluessel_gleich = all(zustand["ki_schluessel"][a] == w for a, w in schluessel_neu.items())
 		alt = zustand["ki"]
-		if alt and all(alt[k] == neu[k] for k in felder):
+		if alt and all(alt[k] == neu[k] for k in felder) and schluessel_gleich:
 			return self.antwort(200, ki_stand())
 		if d["stand"] != (alt or {}).get("stand"):
 			return self.fehler(409, "stand_veraltet", "Die Einstellungen wurden inzwischen geändert")
-		if neu["aktiv"] and neu["anbieter"] == "claude_api" and not zustand["ki_schluessel"]:
+		# Eine Transaktion: erst alles prüfen, dann Schlüssel und Einstellungen speichern
+		smart_danach = schluessel_neu.get("smart") or zustand["ki_schluessel"]["smart"]
+		if neu["aktiv"] and neu["anbieter"] == "claude_api" and not smart_danach:
 			return self.fehler(409, "ki_schluessel_fehlt", "Zum Einschalten fehlt der Schlüssel")
 		if neu["aktiv"] and neu["anbieter"] == "bedrock":
 			return self.fehler(409, "ki_bedrock_zugang_fehlt", "Zum Einschalten fehlt der Zugang zu AWS Bedrock")
+		zustand["ki_schluessel"].update(schluessel_neu)
 		zustand["ki"] = {**neu, "stand": str(uuid.uuid4())}
 		return self.antwort(200, ki_stand())
 

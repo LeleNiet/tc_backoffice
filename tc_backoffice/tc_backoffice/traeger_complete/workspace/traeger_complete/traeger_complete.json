@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"tc-kopf\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>App Control</b></span>\", \"col\": 12}}, {\"id\": \"tc-k0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kunden\", \"col\": 3}}, {\"id\": \"tc-k1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Abos\", \"col\": 3}}, {\"id\": \"tc-l0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Monatslauf\", \"col\": 3}}, {\"id\": \"tc-l1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Nutzungsmeldungen\", \"col\": 3}}, {\"id\": \"tc-l2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mandanten\", \"col\": 3}}, {\"id\": \"tc-l3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Verträge\", \"col\": 3}}, {\"id\": \"tc-l4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Aufträge ans Produkt\", \"col\": 3}}, {\"id\": \"tc-k2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Ausgangsrechnungen\", \"col\": 3}}, {\"id\": \"tc-k3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Zahlungen\", \"col\": 3}}, {\"id\": \"tc-k4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Preisänderungen\", \"col\": 3}}, {\"id\": \"tc-k5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Einstellungen\", \"col\": 3}}, {\"id\": \"tc-b17-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Belege\", \"col\": 3}}, {\"id\": \"tc-b17-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoumsätze\", \"col\": 3}}, {\"id\": \"tc-b17-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoauszüge\", \"col\": 3}}, {\"id\": \"tc-bo20-neu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Was ist neu?\", \"col\": 3}}, {\"id\": \"tc-bo20-akt\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Geplante Aktualisierungen\", \"col\": 3}}, {\"id\": \"tc-bo15-mahn\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mahnungen\", \"col\": 3}}, {\"id\": \"tc-bo15-vor\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Vorschläge „nur lesen“\", \"col\": 3}}, {\"id\": \"tc-bo16-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Lastschriftmandate\", \"col\": 3}}, {\"id\": \"tc-bo16-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Lastschriften\", \"col\": 3}}, {\"id\": \"tc-l-geb\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Lastschriftgebühren\", \"col\": 3}}, {\"id\": \"tc-pf-kopf\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Produkt: Pakete und KI</b></span>\", \"col\": 12}}, {\"id\": \"tc-pf-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Pakete\", \"col\": 3}}, {\"id\": \"tc-pf-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"KI-Einstellungen\", \"col\": 3}}, {\"id\": \"tc-pf-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"KI-Anweisungen\", \"col\": 3}}]",
+ "content": "[{\"id\": \"tc-kopf\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>App Control</b></span>\", \"col\": 12}}, {\"id\": \"tc-pf-k0\", \"type\": \"card\", \"data\": {\"card_name\": \"Pakete\", \"col\": 6}}, {\"id\": \"tc-pf-k1\", \"type\": \"card\", \"data\": {\"card_name\": \"KI\", \"col\": 6}}, {\"id\": \"tc-pf-weiter\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Kunden, Abrechnung und Bank</b></span>\", \"col\": 12}}, {\"id\": \"tc-k0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kunden\", \"col\": 3}}, {\"id\": \"tc-k1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Abos\", \"col\": 3}}, {\"id\": \"tc-l0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Monatslauf\", \"col\": 3}}, {\"id\": \"tc-l1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Nutzungsmeldungen\", \"col\": 3}}, {\"id\": \"tc-l2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mandanten\", \"col\": 3}}, {\"id\": \"tc-l3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Verträge\", \"col\": 3}}, {\"id\": \"tc-l4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Aufträge ans Produkt\", \"col\": 3}}, {\"id\": \"tc-k2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Ausgangsrechnungen\", \"col\": 3}}, {\"id\": \"tc-k3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Zahlungen\", \"col\": 3}}, {\"id\": \"tc-k4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Preisänderungen\", \"col\": 3}}, {\"id\": \"tc-k5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Einstellungen\", \"col\": 3}}, {\"id\": \"tc-b17-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Belege\", \"col\": 3}}, {\"id\": \"tc-b17-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoumsätze\", \"col\": 3}}, {\"id\": \"tc-b17-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kontoauszüge\", \"col\": 3}}, {\"id\": \"tc-bo20-neu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Was ist neu?\", \"col\": 3}}, {\"id\": \"tc-bo20-akt\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Geplante Aktualisierungen\", \"col\": 3}}, {\"id\": \"tc-bo15-mahn\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mahnungen\", \"col\": 3}}, {\"id\": \"tc-bo15-vor\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Vorschläge „nur lesen“\", \"col\": 3}}, {\"id\": \"tc-bo16-0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Lastschriftmandate\", \"col\": 3}}, {\"id\": \"tc-bo16-1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Lastschriften\", \"col\": 3}}, {\"id\": \"tc-l-geb\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Lastschriftgebühren\", \"col\": 3}}]",
  "creation": "2026-12-05 03:30:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -12,8 +12,86 @@
  "indicator_color": "blue",
  "is_hidden": 0,
  "label": "Traeger Complete",
- "links": [],
- "modified": "2026-12-05 14:30:00",
+ "links": [
+  {
+   "type": "Card Break",
+   "label": "Pakete",
+   "hidden": 0,
+   "link_count": 2,
+   "onboard": 0,
+   "is_query_report": 0,
+   "link_type": "",
+   "link_to": "",
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Pakete: Funktion je Paket, Namen",
+   "link_type": "DocType",
+   "link_to": "TC Pakete",
+   "onboard": 0,
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Preisänderungen",
+   "link_type": "DocType",
+   "link_to": "TC Preisaenderung",
+   "onboard": 0,
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "KI",
+   "hidden": 0,
+   "link_count": 3,
+   "onboard": 0,
+   "is_query_report": 0,
+   "link_type": "",
+   "link_to": "",
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "KI: Smart, Schlüssel, Anweisungen",
+   "link_type": "DocType",
+   "link_to": "TC KI Einstellungen",
+   "onboard": 0,
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Fassungen der Anweisungen",
+   "link_type": "DocType",
+   "link_to": "TC KI Anweisung",
+   "onboard": 0,
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Aufträge ans Produkt",
+   "link_type": "DocType",
+   "link_to": "TC Produktauftrag",
+   "onboard": 0,
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "dependencies": ""
+  }
+ ],
+ "modified": "2026-12-05 15:45:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
@@ -170,27 +248,6 @@
    "link_to": "TC Lastschriftgebuehren",
    "type": "Report",
    "doc_view": "",
-   "color": "Grey"
-  },
-  {
-   "label": "Pakete",
-   "link_to": "TC Paket",
-   "type": "DocType",
-   "doc_view": "List",
-   "color": "Grey"
-  },
-  {
-   "label": "KI-Einstellungen",
-   "link_to": "TC KI Einstellungen",
-   "type": "DocType",
-   "doc_view": "",
-   "color": "Grey"
-  },
-  {
-   "label": "KI-Anweisungen",
-   "link_to": "TC KI Anweisung",
-   "type": "DocType",
-   "doc_view": "List",
    "color": "Grey"
   }
  ],

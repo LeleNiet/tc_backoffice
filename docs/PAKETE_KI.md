@@ -1,17 +1,17 @@
 # Pakete und KI des Produkts im Backoffice pflegen
 
-Pakete und Smart (die KI im Produkt) werden im Backoffice gepflegt: Kachel „Träger Complete“, Abschnitt „Produkt: Pakete und KI“. Das Produkt bleibt die Wahrheit. Es speichert, prüft und wendet an (Funktionen je Paket bei jeder Anfrage, Smart ab der nächsten Nachricht). Das Backoffice zeigt den Stand des Produkts und schickt Änderungen über die Schnittstelle (Vertrag `docs/schnittstelle/produkt.openapi.yaml`, Rechte `pakete.pflegen` und `ki.pflegen`).
+Pakete und Smart (die KI im Produkt) werden im Backoffice gepflegt: Kachel „App Control“, oben die Karten „Pakete“ und „KI“, je Bereich eine Seite mit den Begriffen der Plattform. Das Produkt bleibt die Wahrheit. Es speichert, prüft und wendet an (Funktionen je Paket bei jeder Anfrage, Smart ab der nächsten Nachricht). Das Backoffice zeigt den Stand des Produkts und schickt Änderungen über die Schnittstelle (Vertrag `docs/schnittstelle/produkt.openapi.yaml`, Rechte `pakete.pflegen` und `ki.pflegen`).
 
 ## Masken
 
 | Maske | Inhalt | Wirkung im Produkt |
 |---|---|---|
-| Pakete (`TC Paket`, genau drei: basic, premium, ultra) | Name, Beschreibung, Haken je Zusatzfunktion, „Geänderte Funktionen gelten sofort / ab dem nächsten Monatsersten“; zur Ansicht Grundfunktionen, Zahl der Träger, Artikel und Preis je UE | neue Paketversion; Basic ⊆ Premium ⊆ Ultra wird schon beim Speichern geprüft |
-| KI-Einstellungen (`TC KI Einstellungen`) | Smart an/aus für alle, Anbieter (Claude API oder AWS Bedrock mit Region in der EU), Modell (nur aus der Liste des Produkts), Aufwand, Beratung durch ein stärkeres Modell, Websuchen je Träger und Tag, Kostenwarnung in US-Dollar, Fachquellen | ab der nächsten Nachricht |
+| Pakete (`TC Pakete`, eine Seite) | Oben Basic, Premium und Ultra nebeneinander: Name, Beschreibung, Zahl der Träger, Preis je UE (aus der Preisliste). Darunter „Funktion je Paket“: eine Zeile je Zusatzfunktion mit Bereich und je einem Haken für Basic, Premium und Ultra; ein Haken setzt die größeren Pakete mit, Abwählen nimmt die kleineren mit. „Gilt ab“: sofort oder ab dem nächsten Monatsersten (Vorgabe). Grundfunktionen und Abgleich eingeklappt | neue Paketversion; Basic ⊆ Premium ⊆ Ultra wird schon beim Speichern geprüft |
+| KI (`TC KI Einstellungen`, Reiter Smart, Schlüssel, Anweisungen, Abgleich) | Smart: „Smart für alle Träger“, „Modell und Grenzen“ (Standardmodell nur aus der Liste des Produkts, Anbieter, Region, Aufwand, Beratung, Websuchen je Tag und Träger, Kostenwarnung je Tag und Träger in US-Dollar), Freigegebene Fachquellen. Schlüssel: Stand je Schlüssel und Felder „Neuer Schlüssel für Smart“ und „für den Prüfstand“. Anweisungen: geltende Fassung mit Text, Knöpfe „Neue Fassung“ und „Alle Fassungen“ | ab der nächsten Nachricht |
 | KI-Anweisungen (`TC KI Anweisung`) | Fassungen der Anweisungen. „Neue Fassung“ übernimmt den geltenden Text; veröffentlicht wird nur mit dem Bericht eines grünen Prüfstand-Volllaufs. „Auf diese Fassung zurückfallen“ veröffentlicht einen früheren Text neu | ab der nächsten Nachricht |
 | Kunde, Abschnitt „Smart (KI im Produkt)“ | Smart für diesen Träger aus, eigenes Modell | ab der nächsten Nachricht; erst wenn der Mandant angelegt ist |
 
-Preise je UE bleiben in der Preisliste von ERPNext und ändern sich über „Preisänderungen“ (Knopf „Preis ändern“ an der Paket-Maske).
+Preise je UE bleiben in der Preisliste von ERPNext und ändern sich über „Preisänderungen“ (Knopf „Preisänderungen“ auf der Seite Pakete).
 
 ## Ablauf
 
@@ -20,15 +20,21 @@ Preise je UE bleiben in der Preisliste von ERPNext und ändern sich über „Pre
 - Gelesen wird beim Öffnen der Masken, mit „Aus dem Produkt laden“ und stündlich. Solange ein Auftrag offen ist, überschreibt das Lesen nichts.
 - `stand_veraltet` heißt: In der Plattform wurde inzwischen gespeichert (Notweg). „Aus dem Produkt laden“ und die Änderung erneut eintragen.
 
+## Schlüssel des Sprachmodells
+
+- Eingetragen wird er auf der Seite KI, Reiter „Schlüssel“. Das Feld ist ein Passwortfeld: Frappe speichert es verschlüsselt, angezeigt wird es nie wieder.
+- Beim Speichern geht der Schlüssel im selben Aufruf `PUT /ki` als `schluessel_neu` ans Produkt (nur hinein, nie heraus) und wird dort gespeichert. Danach löscht das Backoffice ihn, bei Erfolg wie bei Fehler. In der Nutzlast des Auftrags und im Schnittstellenprotokoll steht er nie.
+- Angezeigt wird nur „Hinterlegt, endet auf …“ oder „Noch nicht hinterlegt“, gelesen aus dem Produkt.
+- Ein Schlüssel muss 20 bis 500 Zeichen aus Buchstaben, Ziffern und `_+/=-` haben (wie im Produkt).
+
 ## Bewusst nicht im Backoffice
 
-- Der Schlüssel des Sprachmodells: Ihn setzt die Technik in der Plattform. Das Backoffice zeigt nur, ob einer hinterlegt ist (letzte Zeichen). So liegt er nie in der Datenbank oder Warteschlange von ERPNext.
 - Meldungen, Rückmeldungen und Kosten je Träger aus Smart: Sie bleiben in der Plattform, weil sie Inhalte aus der Arbeit der Träger berühren.
 - Das KI-Auslesen von Belegen (Tab „Bank und Belege“ in den TC Einstellungen) ist eine eigene Einstellung des Backoffice und hat mit Smart nichts zu tun.
 
 ## Rechte
 
-Pflegen: Rollenprofil „TC Technik und Betrieb“. Lesen: Geschäftsführung, Onboarding und Support. Alle anderen sehen die Masken nicht. Anlegen und Löschen von Paketen gibt es nicht; Fassungen der Anweisungen lassen sich nur als Entwurf löschen.
+Pflegen und Schlüssel eintragen: System Manager und Rolle TC Technik (Rollenprofil „TC Technik und Betrieb“). Smart je Träger am Kunden ebenso, zusätzlich auf dem Server geprüft. Lesen: Geschäftsführung, Onboarding und Support. Alle anderen sehen die Masken nicht. Anlegen und Löschen von Paketen gibt es nicht; Fassungen der Anweisungen lassen sich nur als Entwurf löschen.
 
 ## Gegenstück im Produkt
 

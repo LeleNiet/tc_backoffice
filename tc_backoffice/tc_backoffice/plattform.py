@@ -1,29 +1,31 @@
 """Pakete und Smart (KI im Produkt) im Backoffice pflegen, im Produkt anwenden.
 
 Das Produkt hält den geltenden Stand und wendet ihn an (Funktionen je Paket, Smart je Anfrage). Das
-Backoffice ist die Pflegeoberfläche: Masken „TC Paket“, „TC KI Einstellungen“, „TC KI Anweisung“ und
+Backoffice ist die Pflegeoberfläche: Masken „TC Pakete“, „TC KI Einstellungen“, „TC KI Anweisung“ und
 die Felder „Smart“ am Kunden. Jede Änderung läuft als Auftrag über die Warteschlange (BO-08), streng
 nacheinander je Art. Die Nutzlast entsteht erst beim Ausführen aus dem aktuellen Stand der Maske; so
 bauen zwei schnelle Änderungen nacheinander auf dem jeweils bestätigten Stand des Produkts auf.
 
 Gelesen wird beim Öffnen der Masken, auf Knopfdruck und stündlich. Solange ein Auftrag offen ist,
-überschreibt das Lesen nichts, damit keine Änderung verloren geht. Den Schlüssel des Sprachmodells
-setzt nur die Plattform; das Backoffice zeigt nur, ob einer hinterlegt ist.
+überschreibt das Lesen nichts, damit keine Änderung verloren geht. Ein neuer Schlüssel des
+Sprachmodells liegt nur bis zur Übertragung verschlüsselt im Backoffice (Passwortfeld); danach, auch
+nach einem Fehler, wird er gelöscht. Angezeigt wird nur, ob einer hinterlegt ist.
 """
 
 import json
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
+from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 
 from tc_backoffice.produkt import ProduktFehler, aufruf, auftrag_anlegen, kundennummer
 from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import dienst_aktiv
 
 PAKETE = ("basic", "premium", "ultra")
 VORGABE_NAMEN = {"basic": "Basic", "premium": "Premium", "ultra": "Ultra"}
-AB = {"Sofort": "sofort", "Ab dem nächsten Monatsersten": "monatserster"}
 ANBIETER = {"Claude API": "claude_api", "AWS Bedrock": "bedrock"}
 AUFWAND = {"Niedrig": "niedrig", "Mittel": "mittel", "Hoch": "hoch"}
 BERATER = {"Aus": "aus", "Claude Opus 5.5": "claude-opus-5-5", "Claude Sonnet 5.5": "claude-sonnet-5-5"}
@@ -32,6 +34,9 @@ KI = "TC KI Einstellungen"
 SCHLUESSEL_PAKETE, SCHLUESSEL_KI, SCHLUESSEL_ANWEISUNGEN = "pakete", "ki", "anweisungen"
 # Nur sie ändern Smart je Träger am Kunden (Rechtestufe 1 und Prüfung beim Speichern)
 KI_PFLEGE_ROLLEN = ("System Manager", "TC Technik")
+# Schlüssel des Sprachmodells: Feld je Art; Muster wie im Produkt
+SCHLUESSEL_FELDER = {"smart": "neuer_schluessel_smart", "pruefstand": "neuer_schluessel_pruefstand"}
+SCHLUESSEL_MUSTER = re.compile(r"^[A-Za-z0-9_+/=-]{20,500}$")
 UEBERGEBEN, IM_PRODUKT, FEHLER = "Wird übergeben", "Im Produkt", "Fehler"
 
 rueckwaerts = lambda tabelle, wert: next((k for k, v in tabelle.items() if v == wert), None)
@@ -57,87 +62,79 @@ def dollar(wert_cent: int) -> Decimal:
 
 # --- Pakete ----------------------------------------------------------------------------------
 
+PAKETE_DT = "TC Pakete"
+AB = {"Sofort": "sofort", "Ab dem nächsten Monatsersten": "monatserster"}
+GRUPPEN = {"personal": "Personal", "teilnehmende": "Teilnehmende", "vertrieb": "Vertrieb", "anbindung": "Anbindung", "ki": "KI"}
 
-def paket_gespeichert(doc):
-	"""TC Paket.on_update: alle drei Pakete ans Produkt (der Vertrag verlangt immer alle drei)."""
+
+def pakete_gespeichert(doc):
+	"""TC Pakete.on_update: alle drei Pakete ans Produkt (der Vertrag verlangt immer alle drei)."""
 	if doc.flags.tc_abgleich:
 		return
-	for name in PAKETE:
-		frappe.db.set_value("TC Paket", name, {"uebergabe": UEBERGEBEN, "letzter_fehler": ""}, update_modified=False)
-	return auftrag_anlegen("pakete", SCHLUESSEL_PAKETE, {"ab": AB.get(doc.ab, "sofort"), "stand": _stand()})
+	frappe.db.set_single_value(PAKETE_DT, {"uebergabe": UEBERGEBEN, "letzter_fehler": ""})
+	return auftrag_anlegen("pakete", SCHLUESSEL_PAKETE, {"ab": AB.get(doc.gilt_ab, "monatserster"), "stand": _stand()})
 
 
 def pakete_nutzlast(ab: str) -> dict:
-	pakete = []
-	for name in PAKETE:
-		p = frappe.get_doc("TC Paket", name)
-		pakete.append(
+	doc = frappe.get_single(PAKETE_DT)
+	return {
+		"ab": ab,
+		"pakete": [
 			{
-				"paket": name,
-				"name": p.bezeichnung,
-				"beschreibung": p.beschreibung or None,
-				"stand": p.stand or 0,
-				"zusatzfunktionen": sorted(z.funktion for z in p.funktionen if z.enthalten),
+				"paket": p,
+				"name": doc.get(f"{p}_name"),
+				"beschreibung": doc.get(f"{p}_beschreibung") or None,
+				"stand": doc.get(f"{p}_stand") or 0,
+				"zusatzfunktionen": sorted(z.funktion for z in doc.funktionen if z.get(p)),
 			}
-		)
-	return {"ab": ab, "pakete": pakete}
+			for p in PAKETE
+		],
+	}
 
 
 def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
-	"""Übersicht des Produkts in die drei Masken schreiben. Gibt zurück, ob sich etwas geändert hat."""
+	"""Übersicht des Produkts in die Maske schreiben. Gibt zurück, ob sich etwas geändert hat."""
 	if not erzwingen and _offen("pakete", SCHLUESSEL_PAKETE):
 		return False
-	namen = {f["schluessel"]: f.get("name") or f["schluessel"] for f in antwort.get("grundfunktionen") or []}
-	grund = "\n".join(namen.values())
-	katalog = antwort.get("zusatzfunktionen") or []
-	geaendert = False
-	for eintrag in antwort.get("pakete") or []:
-		if eintrag.get("paket") not in PAKETE:
-			continue
-		doc = _paket_doc(eintrag["paket"])
-		ziel = set((eintrag.get("geplant") or eintrag).get("zusatzfunktionen") or [])
-		geplant = eintrag.get("geplant")
-		werte = {
-			"bezeichnung": eintrag.get("name") or VORGABE_NAMEN[eintrag["paket"]],
-			"beschreibung": eintrag.get("beschreibung") or "",
-			"stand": eintrag.get("stand") or 0,
-			"traeger": eintrag.get("traeger") or 0,
-			"grundfunktionen": grund,
-			"geplant": _("Ab {0}: {1}").format(frappe.format(geplant["ab"], "Date"), ", ".join(geplant["zusatzfunktionen"]) or "-")
-			if geplant
-			else "",
-		}
-		zeilen = [
-			{"funktion": f["schluessel"], "bezeichnung": f.get("name") or f["schluessel"], "gruppe": f.get("gruppe") or "", "enthalten": int(f["schluessel"] in ziel)}
-			for f in katalog
-		]
-		alt_zeilen = [{k: z.get(k) for k in ("funktion", "bezeichnung", "gruppe", "enthalten")} for z in doc.funktionen]
-		if any((doc.get(k) or "") != (v or "") for k, v in werte.items()) or alt_zeilen != zeilen or doc.uebergabe != IM_PRODUKT:
-			doc.update(werte)
-			doc.set("funktionen", zeilen)
-			doc.uebergabe, doc.letzter_fehler = IM_PRODUKT, ""
-			geaendert = True
-		# Die Wahl „ab“ gilt nur für die eine Änderung; danach wieder „Sofort“
-		doc.ab = "Sofort"
-		doc.abgeglichen_am = now_datetime()
-		doc.flags.tc_abgleich = True
-		doc.save(ignore_permissions=True)
+	eintraege = {e["paket"]: e for e in antwort.get("pakete") or [] if e.get("paket") in PAKETE}
+	if not eintraege:
+		return False
+	ziel = {p: set((e.get("geplant") or e).get("zusatzfunktionen") or []) for p, e in eintraege.items()}
+	werte = {"grundfunktionen": "\n".join(f.get("name") or f["schluessel"] for f in antwort.get("grundfunktionen") or [])}
+	geplant = []
+	for p, e in eintraege.items():
+		werte.update(
+			{f"{p}_name": e.get("name") or VORGABE_NAMEN[p], f"{p}_beschreibung": e.get("beschreibung") or "", f"{p}_stand": e.get("stand") or 0, f"{p}_traeger": e.get("traeger") or 0}
+		)
+		if e.get("geplant"):
+			geplant.append(_("{0} ab {1}").format(e.get("name") or p, frappe.format(e["geplant"]["ab"], "Date")))
+	werte["geplant"] = ", ".join(geplant)
+	zeilen = [
+		{"gruppe": GRUPPEN.get(f.get("gruppe"), f.get("gruppe") or ""), "bezeichnung": f.get("name") or f["schluessel"], "funktion": f["schluessel"], **{p: int(f["schluessel"] in ziel.get(p, set())) for p in PAKETE}}
+		for f in antwort.get("zusatzfunktionen") or []
+	]
+	doc = frappe.get_single(PAKETE_DT)
+	alt_zeilen = [{k: z.get(k) for k in ("gruppe", "bezeichnung", "funktion", *PAKETE)} for z in doc.funktionen]
+	geaendert = any(_ungleich(doc.get(k), v) for k, v in werte.items()) or alt_zeilen != zeilen or doc.uebergabe != IM_PRODUKT
+	doc.update(werte)
+	doc.set("funktionen", zeilen)
+	# Die Wahl „gilt ab“ gilt nur für die eine Änderung; danach wieder die Vorgabe der Plattform
+	doc.gilt_ab = "Ab dem nächsten Monatsersten"
+	doc.uebergabe, doc.letzter_fehler, doc.abgeglichen_am = IM_PRODUKT, "", now_datetime()
+	doc.flags.tc_abgleich = True
+	doc.save(ignore_permissions=True)
 	return geaendert
 
 
-def _paket_doc(name: str):
-	if frappe.db.exists("TC Paket", name):
-		return frappe.get_doc("TC Paket", name)
-	return frappe.get_doc({"doctype": "TC Paket", "paket": name, "bezeichnung": VORGABE_NAMEN[name], "ab": "Sofort"})
-
-
 def pakete_anlegen():
-	"""Einrichtung: die drei Masken, bevor das Produkt je gelesen wurde (ohne Auftrag)."""
-	for name in PAKETE:
-		if not frappe.db.exists("TC Paket", name):
-			doc = _paket_doc(name)
-			doc.flags.tc_abgleich = True
-			doc.insert(ignore_permissions=True)
+	"""Einrichtung: Namen vorbelegen, bevor das Produkt je gelesen wurde (ohne Auftrag)."""
+	doc = frappe.get_single(PAKETE_DT)
+	if all(doc.get(f"{p}_name") for p in PAKETE):
+		return
+	for p in PAKETE:
+		doc.set(f"{p}_name", doc.get(f"{p}_name") or VORGABE_NAMEN[p])
+	doc.flags.tc_abgleich = True
+	doc.save(ignore_permissions=True)
 
 
 def pakete_bestaetigt(auftrag, antwort):
@@ -145,46 +142,29 @@ def pakete_bestaetigt(auftrag, antwort):
 
 
 def pakete_fehler(auftrag):
-	for name in PAKETE:
-		frappe.db.set_value("TC Paket", name, {"uebergabe": FEHLER, "letzter_fehler": auftrag.letzter_fehler}, update_modified=False)
+	frappe.db.set_single_value(PAKETE_DT, {"uebergabe": FEHLER, "letzter_fehler": auftrag.letzter_fehler})
 
 
 def pakete_pruefen(doc):
-	"""TC Paket.validate: Länge und Reihenfolge Basic ⊆ Premium ⊆ Ultra wie im Produkt."""
-	doc.bezeichnung = (doc.bezeichnung or "").strip()
-	if not doc.bezeichnung or len(doc.bezeichnung) > 80:
-		frappe.throw(_("Der Name ist Pflicht und hat höchstens 80 Zeichen."))
-	if len(doc.beschreibung or "") > 500:
-		frappe.throw(_("Die Beschreibung hat höchstens 500 Zeichen."))
+	"""TC Pakete.validate: Länge und Reihenfolge Basic ⊆ Premium ⊆ Ultra wie im Produkt."""
+	for p in PAKETE:
+		name = (doc.get(f"{p}_name") or "").strip()
+		doc.set(f"{p}_name", name)
+		if not name or len(name) > 80:
+			frappe.throw(_("Der Name jedes Pakets ist Pflicht und hat höchstens 80 Zeichen."))
+		if len(doc.get(f"{p}_beschreibung") or "") > 500:
+			frappe.throw(_("Die Beschreibung hat höchstens 500 Zeichen."))
 	if doc.flags.tc_abgleich:
 		return
 	schluessel = [z.funktion for z in doc.funktionen]
 	if len(schluessel) != len(set(schluessel)):
-		frappe.throw(_("Jede Funktion steht nur einmal in der Liste."))
-	mengen = {}
-	for name in PAKETE:
-		if name == doc.paket:
-			mengen[name] = {z.funktion for z in doc.funktionen if z.enthalten}
-		else:
-			mengen[name] = set(
-				frappe.get_all("TC Paket Funktion", filters={"parent": name, "parenttype": "TC Paket", "enthalten": 1}, pluck="funktion")
-			)
-	for klein, gross in zip(PAKETE, PAKETE[1:]):
-		fehlt = mengen[klein] - mengen[gross]
-		if fehlt:
-			frappe.throw(
-				_("{0} muss in {1} enthalten sein. Fehlt in {1}: {2}").format(
-					_name(klein, doc), _name(gross, doc), ", ".join(_bezeichnung(f, doc) for f in sorted(fehlt))
+		frappe.throw(_("Jede Funktion steht nur einmal in der Tabelle."))
+	for z in doc.funktionen:
+		for klein, gross in zip(PAKETE, PAKETE[1:]):
+			if z.get(klein) and not z.get(gross):
+				frappe.throw(
+					_("{0}: Was in {1} ist, muss auch in {2} sein.").format(z.bezeichnung, doc.get(f"{klein}_name"), doc.get(f"{gross}_name"))
 				)
-			)
-
-
-def _name(paket, doc) -> str:
-	return doc.bezeichnung if paket == doc.paket else frappe.db.get_value("TC Paket", paket, "bezeichnung") or paket
-
-
-def _bezeichnung(funktion, doc) -> str:
-	return next((z.bezeichnung for z in doc.funktionen if z.funktion == funktion), funktion)
 
 
 # --- Smart: Einstellungen ------------------------------------------------------------------
@@ -216,11 +196,32 @@ def ki_pruefen(doc):
 		doc.region = ""
 	if (doc.websuchen_je_tag or 0) < 0 or (doc.kostenwarnung or 0) < 0:
 		frappe.throw(_("Grenzen dürfen nicht negativ sein."))
+	for feld in SCHLUESSEL_FELDER.values():
+		wert = (doc.get(feld) or "").strip()
+		if wert and set(wert) != {"*"} and not SCHLUESSEL_MUSTER.match(wert):
+			frappe.throw(_("Der Schlüssel sieht nicht gültig aus: 20 bis 500 Zeichen aus Buchstaben, Ziffern und _ + / = -."))
+
+
+def _neue_schluessel() -> dict:
+	"""Eingetragene, noch nicht übertragene Schlüssel (verschlüsselt gespeichert, nur bis zur Übertragung)."""
+	neu = {}
+	for art, feld in SCHLUESSEL_FELDER.items():
+		wert = get_decrypted_password(KI, KI, feld, raise_exception=False)
+		if wert:
+			neu[art] = wert
+	return neu
+
+
+def _schluessel_loeschen():
+	"""Nach der Übertragung (oder ihrem Scheitern) liegt kein Schlüssel mehr im Backoffice."""
+	for feld in SCHLUESSEL_FELDER.values():
+		remove_encrypted_password(KI, KI, feld)
+		frappe.db.set_single_value(KI, feld, "")
 
 
 def ki_nutzlast() -> dict:
 	doc = frappe.get_single(KI)
-	return {
+	daten = {
 		"stand": doc.stand or None,
 		"aktiv": bool(doc.aktiv),
 		"anbieter": ANBIETER[doc.anbieter],
@@ -232,6 +233,10 @@ def ki_nutzlast() -> dict:
 		"aufwand": AUFWAND[doc.aufwand],
 		"berater": BERATER[doc.berater],
 	}
+	neu = _neue_schluessel()
+	if neu:
+		daten["schluessel_neu"] = neu
+	return daten
 
 
 def ki_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
@@ -252,7 +257,8 @@ def ki_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 		"aufwand": rueckwaerts(AUFWAND, e.get("aufwand")) or "Mittel",
 		"berater": rueckwaerts(BERATER, e.get("berater")) or "Aus",
 		"stand": e.get("stand") or "",
-		"schluessel_hinweis": (schluessel.get("hinweis") or _("hinterlegt")) if schluessel.get("gesetzt") else _("keiner"),
+		"schluessel_hinweis": _schluessel_text(schluessel.get("smart")),
+		"pruefstand_hinweis": _schluessel_text(schluessel.get("pruefstand")),
 		"modelle": json.dumps(antwort.get("modelle") or [], ensure_ascii=False),
 	}
 	doc = frappe.get_single(KI)
@@ -264,6 +270,13 @@ def ki_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	return geaendert
 
 
+def _schluessel_text(stand) -> str:
+	stand = stand or {}
+	if not stand.get("gesetzt"):
+		return _("Noch nicht hinterlegt")
+	return _("Hinterlegt, endet auf {0}").format(stand["hinweis"]) if stand.get("hinweis") else _("Hinterlegt")
+
+
 def _ungleich(alt, neu) -> bool:
 	if isinstance(neu, (int, float, Decimal)) and not isinstance(neu, bool):
 		return Decimal(str(alt or 0)) != Decimal(str(neu))
@@ -271,10 +284,12 @@ def _ungleich(alt, neu) -> bool:
 
 
 def ki_bestaetigt(auftrag, antwort):
+	_schluessel_loeschen()
 	ki_uebernehmen(antwort or {}, erzwingen=True)
 
 
 def ki_fehler(auftrag):
+	_schluessel_loeschen()
 	frappe.db.set_single_value(KI, {"uebergabe": FEHLER, "letzter_fehler": auftrag.letzter_fehler})
 
 
@@ -395,6 +410,10 @@ def anweisungen_uebernehmen(antwort: dict) -> bool:
 	geaendert = False
 	aktuell = antwort.get("aktuell")
 	bekannt = dict(frappe.get_all("TC KI Anweisung", filters={"nummer": [">", 0]}, fields=["nummer", "name"], as_list=True))
+	geltend = next((f for f in antwort.get("fassungen") or [] if f.get("nummer") == aktuell), None)
+	if geltend and (frappe.db.get_single_value(KI, "aktuelle_fassung") != aktuell or frappe.db.get_single_value(KI, "aktueller_text") != geltend.get("text")):
+		frappe.db.set_single_value(KI, {"aktuelle_fassung": aktuell, "aktueller_text": geltend.get("text") or ""})
+		geaendert = True
 	for f in antwort.get("fassungen") or []:
 		if f.get("nummer") in bekannt:
 			continue
@@ -465,7 +484,7 @@ def ki_traeger_aufruf(nutzlast: dict):
 @frappe.whitelist()
 def abholen(was: str = "alles") -> bool:
 	"""Stand aus dem Produkt holen (beim Öffnen einer Maske und auf Knopfdruck). Gibt zurück, ob sich etwas änderte."""
-	lesbar = any(frappe.has_permission(d, "read") for d in ("TC Paket", KI, "TC KI Anweisung"))
+	lesbar = any(frappe.has_permission(d, "read") for d in (PAKETE_DT, KI, "TC KI Anweisung"))
 	if not lesbar:
 		frappe.throw(_("Keine Berechtigung."), frappe.PermissionError)
 	if not dienst_aktiv("produkt"):
