@@ -11,11 +11,14 @@ required_apps = ["frappe/erpnext"]
 add_to_apps_screen = [
 	{
 		"name": "tc_backoffice",
-		"logo": "/assets/tc_backoffice/images/marke/app-symbol.svg",
+		"logo": "/assets/tc_backoffice/images/marke/app-kachel.svg",
 		"title": "Träger Complete",
 		"route": "/desk/traeger-complete",
 	}
 ]
+
+# Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
+extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
 
 doc_events = {
 	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden

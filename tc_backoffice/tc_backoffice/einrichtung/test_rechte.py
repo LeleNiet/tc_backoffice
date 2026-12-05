@@ -139,8 +139,35 @@ class TestRechte(IntegrationTestCase):
 
 	def test_oberflaeche(self):
 		self.assertEqual(frappe.db.get_single_value("Website Settings", "app_name"), "Träger Complete")
-		# Anmeldeseite und E-Mails haben weißen Grund: Logo mit dunklem Schriftzug
+		# Quadratisches Symbol mit eigenem Grund: Suche bleibt mittig, lesbar hell und dunkel
 		for single in ("Website Settings", "Navbar Settings"):
-			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/logo-waagerecht-hell.svg"))
+			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/app-kachel.svg"))
+
+	def test_kacheln(self):
+		from frappe.boot import get_app_data
+
+		from tc_backoffice.einrichtung.oberflaeche import KACHELN, kacheln
+
+		KACHELN_TITEL = [k["app_title"] for k in KACHELN.values()]
+
+		bootinfo = frappe._dict(app_data=get_app_data())
+		kacheln(bootinfo)
+		schreibtisch = [a for a in bootinfo.app_data if a["on_apps_screen"]]
+		titel = {a["app_name"]: a["app_title"] for a in schreibtisch}
+		self.assertEqual(titel["erpnext"], "Finanzen")
+		self.assertEqual(titel["hrms"], "Mitarbeiter")
+		self.assertEqual(titel["frappe"], "System")
+		self.assertFalse([t for t in titel.values() if "Frappe" in t or "ERPNext" in t])
+		# der Desk übersetzt die Namen noch einmal: sie müssen auf Deutsch gleich bleiben
+		from frappe.translate import get_all_translations
+
+		de = get_all_translations("de")
+		self.assertEqual({t: de.get(t, t) for t in KACHELN_TITEL}, {t: t for t in KACHELN_TITEL})
+		logos = {a["app_name"]: a["app_logo_url"] for a in schreibtisch}
+		self.assertTrue(logos["working_time"].endswith("/kachel-arbeitszeit.svg"))
+		self.assertTrue(logos["sipgate"].endswith("/kachel-telefonie.svg"))
+		self.assertTrue(logos["tc_backoffice"].endswith("/app-kachel.svg"))
+		# alle Kachelsymbole verschieden
+		self.assertEqual(len(set(map(str, logos.values()))), len(logos))
 		self.assertTrue(frappe.db.exists("Workspace", "Traeger Complete"))
 		self.assertTrue(frappe.db.exists("Module Profile", "TC Standard"))
