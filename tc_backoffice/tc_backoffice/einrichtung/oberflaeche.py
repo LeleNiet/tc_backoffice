@@ -23,7 +23,12 @@ KACHELN = {
 	"hrms": {"app_title": "Personalwesen"},
 	"working_time": {"app_title": "Arbeitszeit", "app_logo_url": MARKE + "kachel-arbeitszeit.svg"},
 	"sipgate": {"app_title": "sipgate", "app_logo_url": MARKE + "kachel-sipgate.svg"},
-	"insights": {"app_title": "Auswertungen"},
+	# Insights meldet sich selbst nicht als Kachel an (kein add_to_apps_screen); siehe kacheln()
+	"insights": {
+		"app_title": "Insights",
+		"app_route": "/insights",
+		"app_logo_url": "/assets/insights/frontend/favicon.png",
+	},
 }
 SYMBOL = "/assets/tc_backoffice/images/marke/favicon.svg"
 
@@ -57,8 +62,10 @@ def einrichten():
 # genannt und steht hinter Personalwesen. Nicht genannte Apps folgen danach, „System“ ganz am Ende.
 REIHENFOLGE = [
 	"erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate",
+	"insights",
 ]
 ZULETZT = "frappe"
+INSIGHTS_ROLLEN = {"Insights User", "Insights Admin", "System Manager"}
 
 # Die eigene App heißt „App Control“; Marke und Firmenname bleiben „Träger Complete“.
 # Kopf der Leiste links: Frappe zeigt dort den Namen des Moduls, solange es kein eigenes
@@ -74,6 +81,9 @@ def kacheln(bootinfo):
 			app["sequence_id"] = 10 * (REIHENFOLGE.index(app["app_name"]) + 1)
 		elif app.get("app_name") == ZULETZT:
 			app["sequence_id"] = 100000
+		if app.get("app_name") == "insights":
+			# nur für Nutzer, die Insights auch öffnen dürfen (Rollen wie in insights.api)
+			app["on_apps_screen"] = bool(INSIGHTS_ROLLEN & set(frappe.get_roles()))
 	leiste = (bootinfo.get("module_sidebars") or {}).get(MODUL)
 	if leiste is not None:
 		leiste["label"] = APP_NAME

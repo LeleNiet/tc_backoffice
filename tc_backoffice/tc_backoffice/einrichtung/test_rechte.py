@@ -143,6 +143,24 @@ class TestRechte(IntegrationTestCase):
 		for single in ("Website Settings", "Navbar Settings"):
 			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/logo-waagerecht-hell.svg"))
 
+	def test_insights_kachel_nur_mit_recht(self):
+		from frappe.boot import get_app_data
+
+		from tc_backoffice.einrichtung.oberflaeche import kacheln
+
+		def sichtbar(user):
+			frappe.set_user(user)
+			try:
+				bootinfo = frappe._dict(app_data=get_app_data())
+				kacheln(bootinfo)
+				return next(a for a in bootinfo.app_data if a["app_name"] == "insights")["on_apps_screen"]
+			finally:
+				frappe.set_user("Administrator")
+
+		self.assertTrue(sichtbar("Administrator"))
+		self.assertNotIn("Insights User", frappe.get_roles(self.ma))
+		self.assertFalse(sichtbar(self.ma))
+
 	def test_kacheln(self):
 		from frappe.boot import get_app_data
 
@@ -160,6 +178,7 @@ class TestRechte(IntegrationTestCase):
 		self.assertEqual(titel["frappe"], "System")
 		self.assertEqual(titel["tc_backoffice"], "App Control")
 		self.assertEqual(titel["raven"], "Raven")
+		self.assertEqual(titel["insights"], "Insights")
 		self.assertEqual(frappe.db.get_value("Workspace", "Traeger Complete", "title"), "App Control")
 		self.assertFalse([t for t in titel.values() if "Frappe" in t or "ERPNext" in t])
 		# der Desk übersetzt die Namen noch einmal: sie müssen auf Deutsch gleich bleiben
@@ -174,7 +193,7 @@ class TestRechte(IntegrationTestCase):
 		reihe = [a["app_name"] for a in sorted(schreibtisch, key=lambda a: a["sequence_id"])]
 		self.assertEqual(
 			reihe,
-			["erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate", "frappe"],
+			["erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate", "insights", "frappe"],
 		)
 		# alle Kachelsymbole verschieden
 		self.assertEqual(len(set(map(str, logos.values()))), len(logos))
