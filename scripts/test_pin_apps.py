@@ -56,5 +56,50 @@ class TestHead(unittest.TestCase):
                 pin_apps.head("https://github.com/x/y", "main")
 
 
+class TestBasis(unittest.TestCase):
+    TEXT = "ARG X=1\nARG BASIS_IMAGE=frappe/erpnext:v16.61.0@sha256:" + "1" * 64 + "\nARG Y=2\n"
+    TAGS = [
+        {"name": "v16.9.0", "digest": "sha256:" + "9" * 64},
+        {"name": "v16.62.0", "digest": "sha256:" + "6" * 64},
+        {"name": "v16.62.0-rc", "digest": "sha256:" + "7" * 64},
+        {"name": "v17.0.0", "digest": "sha256:" + "8" * 64},
+        {"name": "version-16", "digest": "sha256:" + "5" * 64},
+    ]
+
+    def test_lesen(self):
+        self.assertEqual(pin_apps.basis_lesen(self.TEXT), ("v16.61.0", "sha256:" + "1" * 64))
+
+    def test_echtes_containerfile(self):
+        tag, _digest = pin_apps.basis_lesen(pin_apps.CONTAINERFILE.read_text(encoding="utf-8"))
+        self.assertTrue(tag.startswith("v16."))
+
+    def test_setzen_aendert_nur_die_zeile(self):
+        neu = pin_apps.basis_setzen(self.TEXT, "v16.62.0", "sha256:" + "6" * 64)
+        self.assertEqual(pin_apps.basis_lesen(neu), ("v16.62.0", "sha256:" + "6" * 64))
+        self.assertTrue(neu.startswith("ARG X=1\n") and neu.endswith("ARG Y=2\n"))
+
+    def test_setzen_lehnt_ungueltiges_ab(self):
+        with self.assertRaises(SystemExit):
+            pin_apps.basis_setzen(self.TEXT, "latest", "sha256:" + "6" * 64)
+
+    def test_neuester_tag_bleibt_in_der_hauptversion(self):
+        # numerisch statt alphabetisch, keine Vorabversionen, nie v17 (Hauptversion nur von Hand)
+        self.assertEqual(pin_apps.neuester_tag(self.TAGS), ("v16.62.0", "sha256:" + "6" * 64))
+
+    def test_gewuenschter_tag(self):
+        self.assertEqual(pin_apps.neuester_tag(self.TAGS, "v16.9.0")[0], "v16.9.0")
+        with self.assertRaises(SystemExit):
+            pin_apps.neuester_tag(self.TAGS, "v16.1.0")
+
+
+class TestZweige(unittest.TestCase):
+    def test_feste_apps_bleiben(self):
+        apps = [app("frappe", fest=True), app("crm"), app("raven", fest=True)]
+        with mock.patch.object(pin_apps, "head", return_value=SHA_B):
+            aenderungen = pin_apps.zweige_anheben(apps)
+        self.assertEqual([a["name"] for a in aenderungen], ["crm"])
+        self.assertEqual([a["commit"] for a in apps], [SHA_A, SHA_B, SHA_A])
+
+
 if __name__ == "__main__":
     unittest.main()

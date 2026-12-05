@@ -1,0 +1,102 @@
+# Nächtliche Aktualisierung (BO-21): neue Stände der Apps suchen, neues Image bauen, gegen eine Kopie der
+# Site prüfen (Aktualisierungstest) und erst bei Grün in deploy/apps.json übernehmen (PR mit Auto-Merge).
+# Bei Rot bleibt der alte Stand, und Raven meldet die Apps. Hauptversion, Raven, Insights und Telephony
+# hebt dieser Lauf nie an (siehe scripts/pin_apps.py).
+name: naechtlich
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # 2:17 Uhr Berlin (Winterzeit), 3:17 Uhr (Sommerzeit)
+  workflow_dispatch:
+    inputs:
+      basis_tag:
+        description: "Basis-Image frappe/erpnext, z. B. v16.62.0 (leer: neuester Tag v16.x.y)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: read
+  actions: write
+
+concurrency:
+  group: naechtlich
+  cancel-in-progress: false
+
+jobs:
+  anheben:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      TC_RAVEN_URL: ${{ secrets.TC_RAVEN_URL }}
+      TC_RAVEN_TOKEN: ${{ secrets.TC_RAVEN_TOKEN }}
+      TC_RAVEN_KANAL: ${{ secrets.TC_RAVEN_KANAL }}
+      BASIS_TAG: ${{ inputs.basis_tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - name: Platz für zwei Images schaffen
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Neue Stände suchen
+        id: suchen
+        run: |
+          mkdir -p .local
+          python3 scripts/pin_apps.py --bericht .local/anhebung.json
+          python3 scripts/pin_apps.py --basis $BASIS_TAG --bericht .local/anhebung.json
+          python3 scripts/pin_apps.py --check
+          if git diff --quiet -- deploy/apps.json deploy/Containerfile; then
+            echo "geaendert=nein" >> "$GITHUB_OUTPUT"
+            echo "Keine neuen Stände."
+          else
+            echo "geaendert=ja" >> "$GITHUB_OUTPUT"
+            python3 -c 'import json; print("; ".join(f"{a["name"]} {a["alt"][:12]} -> {a["neu"][:12]}" for a in json.load(open(".local/anhebung.json"))))' > .local/anhebung.txt
+            cat .local/anhebung.txt
+          fi
+      - name: Altes Image (zuletzt auf main geprüft)
+        if: steps.suchen.outputs.geaendert == 'ja'
+        run: |
+          bild="ghcr.io/${GITHUB_REPOSITORY,,}:main"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker pull "$bild"; then
+            docker tag "$bild" tc-backoffice:alt
+          else
+            echo "Kein Image auf main gefunden, baue den bisherigen Stand"
+            git stash push -- deploy/apps.json deploy/Containerfile
+            make image-produktion PROD_IMAGE=tc-backoffice:alt
+            git stash pop
+          fi
+      - name: Neues Image bauen
+        if: steps.suchen.outputs.geaendert == 'ja'
+        run: make image-produktion PROD_IMAGE=tc-backoffice:neu
+      - name: Aktualisierungstest auf Kopie der Site
+        if: steps.suchen.outputs.geaendert == 'ja'
+        run: scripts/aktualisierungstest.sh tc-backoffice:alt tc-backoffice:neu
+      - name: Neuen Stand übernehmen (PR mit Auto-Merge)
+        if: steps.suchen.outputs.geaendert == 'ja'
+        run: |
+          zweig="nacht/anheben-$(TZ=Europe/Berlin date +%Y%m%d-%H%M)"
+          git config user.name "tc-backoffice-nacht"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$zweig"
+          git add deploy/apps.json
+          git add deploy/Containerfile
+          git commit -m "Nächtliche Aktualisierung: $(cat .local/anhebung.txt)" \
+            -m "Aktualisierungstest grün: bench migrate, Tests von tc_backoffice und Rauchtest auf einer Kopie der Site."
+          git push -u origin "$zweig"
+          nummer=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$zweig" -f base=main \
+            -f title="Nächtliche Aktualisierung $(TZ=Europe/Berlin date +%d.%m.%Y)" \
+            -f body="Neue Stände: $(cat .local/anhebung.txt). Aktualisierungstest grün (Lauf $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." \
+            --jq .number)
+          # Ein PR aus diesem Lauf startet keine Prüfung von selbst: verify ausdrücklich auf dem Zweig starten.
+          gh workflow run pruefung.yml --ref "$zweig"
+          gh pr merge "$nummer" --auto --squash --delete-branch || echo "Auto-Merge nicht möglich: PR $nummer bitte zusammenführen."
+          python3 scripts/raven_melden.py "Backoffice: neue Stände geprüft und übernommen (PR $nummer): $(cat .local/anhebung.txt)"
+      - name: Meldung bei Rot
+        if: failure()
+        run: |
+          python3 scripts/raven_melden.py "Backoffice: nächtliche Aktualisierung ROT, alter Stand bleibt. Apps: $(cat .local/anhebung.txt 2>/dev/null || echo unbekannt). Schritt: $(cat .local/aktualisierung.txt 2>/dev/null || echo vor dem Test). Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
