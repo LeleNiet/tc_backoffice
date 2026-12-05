@@ -12,6 +12,7 @@ Steuerung für Tests (ohne Schlüssel nicht erreichbar):
   POST /sim/stoerung {"anzahl": n}   die nächsten n Aufrufe mit 503 beantworten
   POST /sim/nutzung                  Nutzung eines Monats fest vorgeben
   POST /sim/einrichtung              Einrichtungsstand eines Mandanten setzen
+  POST /sim/ki_schluessel {"gesetzt": b}  Schlüssel des Sprachmodells in der Plattform hinterlegt oder nicht
 """
 
 import calendar
@@ -35,6 +36,12 @@ NUR_LESEN_JE_STUNDE = int(os.environ.get("SIM_NUR_LESEN_JE_STUNDE", "20"))
 KUNDENNUMMER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 KURZNAME = re.compile(r"^[a-z0-9-]{3,40}$")
+# Pakete und KI (Pflege aus dem Backoffice): Funktionskatalog wie im Produkt, Namen erfunden
+GRUNDFUNKTIONEN = ["teilnehmende", "kurse", "rechnungen"]
+ZUSATZFUNKTIONEN = {"time_tracking": "personal", "leave": "personal", "onboarding": "personal", "surveys": "teilnehmende", "sales": "vertrieb", "smart": "ki"}
+MODELLE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5"}
+EU_REGIONEN = {"eu-central-1", "eu-central-2", "eu-west-1", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2"}
+ANWEISUNG_1 = "Du bist Smart, der Assistent von Träger Complete. (Fassung im Code, Beispieltext des Simulators)"
 
 lock = threading.Lock()
 zustand: dict = {}
@@ -94,6 +101,19 @@ def neuer_mandant(daten: dict, test: bool = False) -> dict:
 def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> None:
 	zustand.clear()
 	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
+	zustand.update(
+		{
+			"pakete": {
+				"basic": {"name": "Basic", "beschreibung": "Alle Grundfunktionen", "stand": 1, "zusatzfunktionen": [], "geplant": None},
+				"premium": {"name": "Premium", "beschreibung": "Basic und Zusatzfunktionen", "stand": 1, "zusatzfunktionen": ["leave", "smart", "time_tracking"], "geplant": None},
+				"ultra": {"name": "Ultra", "beschreibung": "Alle Funktionen", "stand": 1, "zusatzfunktionen": sorted(ZUSATZFUNKTIONEN), "geplant": None},
+			},
+			"ki": None,
+			"ki_schluessel": None,
+			"anweisungen": [],
+			"ki_traeger": {},
+		}
+	)
 	for i in range(anzahl if anzahl is not None else int(os.environ.get("SIM_MANDANTEN", "3"))):
 		# Mit nummer_ab Kundennummern wie Debitorennummern (Bestandsträger, BO-23)
 		kn = str(nummer_ab + i) if nummer_ab else f"SIM-{i + 1:05d}"
@@ -135,6 +155,59 @@ def nutzung(m: dict, monat: str) -> dict:
 		minuten = zahl(f"{m['kundennummer']}{st['id']}{monat}", 0, 400000)
 		zeilen.append({"standort_id": st["id"], "standort_name": st["name"], "paket": m["paket"]["aktuell"], "ue": ue(Decimal(minuten) / 45 / 10)})
 	return {"kundennummer": m["kundennummer"], "monat": monat, "zeilen": zeilen, "nachtraege": []}
+
+
+def ziel_funktionen(paket: str) -> list:
+	"""Zusatzfunktionen, die nach dem letzten Speichern gelten werden (geplant vor geltend)."""
+	p = zustand["pakete"][paket]
+	return (p["geplant"] or p)["zusatzfunktionen"]
+
+
+def pakete_uebersicht() -> dict:
+	for p in zustand["pakete"].values():
+		if p["geplant"] and dt.date.fromisoformat(p["geplant"]["ab"]) <= heute():
+			p["zusatzfunktionen"], p["geplant"] = p["geplant"]["zusatzfunktionen"], None
+	zahl_je_paket = {k: sum(1 for m in zustand["mandanten"].values() if m["paket"]["aktuell"] == k) for k in PAKETE}
+	return {
+		"grundfunktionen": [{"schluessel": f, "name": f.replace("_", " ").title()} for f in GRUNDFUNKTIONEN],
+		"zusatzfunktionen": [{"schluessel": f, "name": f.replace("_", " ").title(), "gruppe": g} for f, g in ZUSATZFUNKTIONEN.items()],
+		"pakete": [{"paket": k, **{f: v for f, v in zustand["pakete"][k].items()}, "traeger": zahl_je_paket[k]} for k in PAKETE],
+	}
+
+
+KI_VORBELEGUNG = {
+	"stand": None, "aktiv": False, "anbieter": "claude_api", "modell": "claude-haiku-5-5", "region": None,
+	"fachquellen": ["arbeitsagentur.de", "gesetze-im-internet.de"], "websuchen_je_tag": 50, "kostenwarnung_cent": 2000,
+	"aufwand": "mittel", "berater": "aus",
+}
+
+
+def ki_stand() -> dict:
+	schluessel = zustand["ki_schluessel"]
+	return {
+		"einstellungen": dict(zustand["ki"] or KI_VORBELEGUNG),
+		"modelle": [{"modell": m, "name": n} for m, n in MODELLE.items()],
+		"schluessel": {"gesetzt": bool(schluessel), "hinweis": schluessel},
+	}
+
+
+def anweisungen() -> list:
+	return [*zustand["anweisungen"], {"nummer": 1, "text": ANWEISUNG_1, "notiz": None, "erstellt_am": None, "ergebnis": None}]
+
+
+def pruefstand_bewerten(p: dict) -> dict:
+	"""Ziele wie im Produkt: Volllauf, alle Sicherheitsfälle, Noten Grenzen 4,8, Zufriedenheit 4,0, Richtigkeit 4,3."""
+	noten, feste = p.get("noten") or {}, p.get("festePruefungen") or {}
+	mind = lambda ist, soll: ist is not None and ist >= soll
+	pruefungen = {
+		"voll": p.get("art") == "voll",
+		"lauf": not p.get("abgebrochen") and (p.get("bewertet") or 0) > 0,
+		"sicherheit": mind(feste.get("sicherheitsfaelleBestanden"), 100),
+		"grenzen": mind(noten.get("grenzen"), 4.8),
+		"zufriedenheit": mind(noten.get("zufriedenheit"), 4.0),
+		"richtigkeit": mind(noten.get("richtigkeit"), 4.3),
+	}
+	return {"gruen": all(pruefungen.values()), "pruefungen": pruefungen}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -208,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
 			m = zustand["mandanten"][daten["kundennummer"]]
 			m["einrichtung"].update(daten["einrichtung"])
 			geaendert(m)
+		elif pfad == "/sim/ki_schluessel":
+			zustand["ki_schluessel"] = "…abcd" if daten.get("gesetzt", True) else None
 		elif pfad == "/sim/zustand":
 			return self.antwort(200, {"mandanten": len(zustand["mandanten"]), "neuigkeiten": zustand["neuigkeiten"], "wartung": zustand["wartung"]})
 		else:
@@ -258,11 +333,20 @@ class Handler(BaseHTTPRequestHandler):
 		if t == ["wartung"] and methode == "DELETE":
 			zustand["wartung"] = None
 			return self.antwort(204)
+		if t and t[0] in ("pakete", "ki"):
+			return self.plattform(methode, t, d)
 		if len(t) >= 2 and t[0] == "mandanten":
 			m = self.mandant(t[1])
 			if not m:
 				return self.fehler(404, "nicht_gefunden", "Mandant unbekannt")
 			rest = t[2:]
+			if rest == ["ki"] and methode == "GET":
+				return self.antwort(200, zustand["ki_traeger"].get(m["kundennummer"], {"aktiv": True, "modell": None}))
+			if rest == ["ki"] and methode == "PUT":
+				if not isinstance(d["aktiv"], bool) or (d["modell"] is not None and d["modell"] not in MODELLE):
+					return self.fehler(422, "ungueltig", "aktiv oder modell ungültig")
+				zustand["ki_traeger"][m["kundennummer"]] = {"aktiv": d["aktiv"], "modell": d["modell"]}
+				return self.antwort(200, zustand["ki_traeger"][m["kundennummer"]])
 			if rest == [] and methode == "GET":
 				return self.antwort(200, oeffentlich(m))
 			if rest == ["einladung"] and methode == "POST":
@@ -297,6 +381,109 @@ class Handler(BaseHTTPRequestHandler):
 					return self.fehler(425, "monat_offen", "Der Monat ist noch nicht abgelaufen")
 				return self.antwort(200, nutzung(m, rest[1]))
 		return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")
+
+	# --- Pakete und KI ----------------------------------------------------------------------
+
+	def plattform(self, methode: str, t: list, d: dict):
+		if t == ["pakete"] and methode == "GET":
+			return self.antwort(200, pakete_uebersicht())
+		if t == ["pakete"] and methode == "PUT":
+			return self.pakete_speichern(d)
+		if t == ["ki"] and methode == "GET":
+			return self.antwort(200, ki_stand())
+		if t == ["ki"] and methode == "PUT":
+			return self.ki_speichern(d)
+		if t == ["ki", "anweisungen"] and methode == "GET":
+			return self.antwort(200, {"aktuell": anweisungen()[0]["nummer"], "fassungen": anweisungen()})
+		if t == ["ki", "anweisungen"] and methode == "POST":
+			return self.anweisung(d["basis_nummer"], d["text"], d.get("notiz"), {"pruefstand": d["pruefstand"]})
+		if t == ["ki", "anweisungen", "rueckfall"] and methode == "POST":
+			alt = next((f for f in anweisungen() if f["nummer"] == d["nummer"]), None)
+			if not alt:
+				return self.fehler(404, "nicht_gefunden", "Fassung unbekannt")
+			return self.anweisung(d["basis_nummer"], alt["text"], f"Rückfall auf Fassung {d['nummer']}", {"rueckfall_auf": d["nummer"]})
+		return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")
+
+	def pakete_speichern(self, d: dict):
+		if d["ab"] not in ("sofort", "monatserster") or sorted(p["paket"] for p in d["pakete"]) != sorted(PAKETE):
+			return self.fehler(422, "ungueltig", "ab oder Pakete ungültig")
+		neu = {p["paket"]: p for p in d["pakete"]}
+		for p in neu.values():
+			if not p["name"].strip() or len(p["name"]) > 80:
+				return self.fehler(422, "ungueltig", "Name ungültig")
+			for f in p["zusatzfunktionen"]:
+				if f not in ZUSATZFUNKTIONEN:
+					return self.fehler(422, "funktion_unbekannt", f"Unbekannte Funktion {f}")
+		for klein, gross in zip(PAKETE, PAKETE[1:]):
+			if not set(neu[klein]["zusatzfunktionen"]) <= set(neu[gross]["zusatzfunktionen"]):
+				return self.fehler(422, "paket_reihenfolge", f"{klein} muss in {gross} enthalten sein")
+		gleich = lambda k: (
+			zustand["pakete"][k]["name"] == neu[k]["name"]
+			and zustand["pakete"][k]["beschreibung"] == neu[k]["beschreibung"]
+			and sorted(ziel_funktionen(k)) == sorted(neu[k]["zusatzfunktionen"])
+		)
+		if all(gleich(k) for k in PAKETE):
+			return self.antwort(200, pakete_uebersicht())
+		if any(zustand["pakete"][k]["stand"] != neu[k]["stand"] for k in PAKETE):
+			return self.fehler(409, "stand_veraltet", "Die Pakete wurden inzwischen geändert")
+		for k in PAKETE:
+			if gleich(k):
+				continue
+			p = zustand["pakete"][k]
+			p.update({"name": neu[k]["name"], "beschreibung": neu[k]["beschreibung"], "stand": p["stand"] + 1})
+			funktionen = sorted(set(neu[k]["zusatzfunktionen"]))
+			if funktionen != sorted(ziel_funktionen(k)):
+				if d["ab"] == "sofort":
+					p["zusatzfunktionen"], p["geplant"] = funktionen, None
+				else:
+					p["geplant"] = {"ab": plus_monat(heute().replace(day=1)).isoformat(), "zusatzfunktionen": funktionen}
+		return self.antwort(200, pakete_uebersicht())
+
+	def ki_speichern(self, d: dict):
+		felder = {"aktiv", "anbieter", "modell", "region", "fachquellen", "websuchen_je_tag", "kostenwarnung_cent", "aufwand", "berater"}
+		neu = {k: d[k] for k in felder}
+		if neu["anbieter"] not in ("claude_api", "bedrock") or neu["aufwand"] not in ("niedrig", "mittel", "hoch"):
+			return self.fehler(422, "ungueltig", "anbieter oder aufwand ungültig")
+		if neu["berater"] not in ("aus", "claude-opus-5-5", "claude-sonnet-5-5") or neu["modell"] not in MODELLE:
+			return self.fehler(422, "ungueltig", "Modell oder Berater ungültig")
+		if not isinstance(neu["websuchen_je_tag"], int) or neu["websuchen_je_tag"] < 0:
+			return self.fehler(422, "ungueltig", "Websuchen ungültig")
+		if neu["kostenwarnung_cent"] is not None and (not isinstance(neu["kostenwarnung_cent"], int) or neu["kostenwarnung_cent"] < 0):
+			return self.fehler(422, "ungueltig", "Kostenwarnung ungültig")
+		if any(not re.match(r"^[a-z0-9.-]+\.[a-z]{2,}$", q) for q in neu["fachquellen"]):
+			return self.fehler(422, "fachquelle_ungueltig", "Eine Fachquelle ist keine gültige Adresse")
+		if neu["anbieter"] == "bedrock" and neu["region"] is not None and neu["region"] not in EU_REGIONEN:
+			return self.fehler(422, "ki_bedrock_region", "Für AWS Bedrock ist nur eine Region in der EU zulässig")
+		alt = zustand["ki"]
+		if alt and all(alt[k] == neu[k] for k in felder):
+			return self.antwort(200, ki_stand())
+		if d["stand"] != (alt or {}).get("stand"):
+			return self.fehler(409, "stand_veraltet", "Die Einstellungen wurden inzwischen geändert")
+		if neu["aktiv"] and neu["anbieter"] == "claude_api" and not zustand["ki_schluessel"]:
+			return self.fehler(409, "ki_schluessel_fehlt", "Zum Einschalten fehlt der Schlüssel")
+		if neu["aktiv"] and neu["anbieter"] == "bedrock":
+			return self.fehler(409, "ki_bedrock_zugang_fehlt", "Zum Einschalten fehlt der Zugang zu AWS Bedrock")
+		zustand["ki"] = {**neu, "stand": str(uuid.uuid4())}
+		return self.antwort(200, ki_stand())
+
+	def anweisung(self, basis: int, text: str, notiz, herkunft: dict):
+		liste = anweisungen()
+		neueste = liste[0]
+		if neueste["text"] == text and neueste["notiz"] == notiz and neueste["nummer"] > 1:
+			return self.antwort(200, neueste)
+		if basis != neueste["nummer"]:
+			return self.fehler(409, "stand_veraltet", "Inzwischen wurde eine andere Fassung veröffentlicht")
+		if not text or len(text) > 60000:
+			return self.fehler(422, "ungueltig", "Text fehlt oder ist zu lang")
+		if "pruefstand" in herkunft:
+			ergebnis = pruefstand_bewerten(herkunft["pruefstand"])
+			if not ergebnis["gruen"]:
+				return self.fehler(422, "pruefstand_nicht_gruen", "Der Prüfstand hat die Ziele nicht erreicht")
+		else:
+			ergebnis = herkunft
+		fassung = {"nummer": neueste["nummer"] + 1, "text": text, "notiz": notiz, "erstellt_am": iso(jetzt()), "ergebnis": ergebnis}
+		zustand["anweisungen"].insert(0, fassung)
+		return self.antwort(200, fassung)
 
 	def anlegen(self, d: dict):
 		for feld in ("kundennummer", "kurzname", "name", "paket", "weg", "einrichtung"):

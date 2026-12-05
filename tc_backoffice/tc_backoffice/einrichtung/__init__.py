@@ -15,8 +15,10 @@ from tc_backoffice.einrichtung import (
 	grunddaten,
 	lastschrift,
 	mahnung,
+	navigation,
 	nummernkreise,
 	oberflaeche,
+	plattform,
 	produkt,
 	rechnung,
 	rechte,
@@ -34,6 +36,7 @@ def einrichten():
 	grunddaten.einrichten()
 	rechte.einrichten()
 	oberflaeche.einrichten()
+	navigation.einrichten()
 	vertrieb.einrichten()
 	produkt.einrichten()
 	bank_belege.einrichten()
@@ -49,4 +52,5 @@ def einrichten():
 	bestand.einrichten()
 	apps.einrichten()  # Grundeinrichtung der übrigen Apps nach dem Plan
 	nummernkreise.einrichten()  # nach grunddaten (Firma) und den Custom Fields
+	plattform.einrichten()  # nach produkt (Felder am Kunden)
 	frappe.db.commit()

@@ -1,0 +1,40 @@
+"""Pakete und Smart im Backoffice pflegen: Felder am Kunden und die drei Paket-Masken.
+
+Die Smart-Felder am Kunden liegen auf Rechtestufe 1: ändern nur Technik (und System Manager),
+lesen Geschäftsführung sowie Onboarding und Support. Der Server prüft beim Speichern zusätzlich.
+"""
+
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+from tc_backoffice.einrichtung.rechte import recht
+from tc_backoffice.plattform import KI_PFLEGE_ROLLEN, pakete_anlegen
+
+KUNDE = [
+	dict(fieldname="tc_ki_abschnitt", label="Smart (KI im Produkt)", fieldtype="Section Break", insert_after="tc_zahlungsweg", collapsible=1),
+	dict(
+		fieldname="tc_ki_aus",
+		permlevel=1,
+		label="Smart für diesen Träger aus",
+		fieldtype="Check",
+		insert_after="tc_ki_abschnitt",
+		description="Gilt im Produkt ab der nächsten Nachricht. Ob Smart im Paket ist, regelt das Paket.",
+	),
+	dict(fieldname="tc_ki_spalte", fieldtype="Column Break", insert_after="tc_ki_aus"),
+	dict(
+		fieldname="tc_ki_modell",
+		permlevel=1,
+		label="Eigenes Modell",
+		fieldtype="Data",
+		insert_after="tc_ki_spalte",
+		description="Leer: wie in den KI-Einstellungen für alle Träger.",
+	),
+]
+
+
+def einrichten():
+	create_custom_fields({"Customer": KUNDE}, update=True)
+	for rolle in KI_PFLEGE_ROLLEN:
+		recht("Customer", rolle, 1, {"read": 1, "write": 1})
+	for rolle in ("TC Geschäftsführung", "TC Onboarding Support"):
+		recht("Customer", rolle, 1, {"read": 1})
+	pakete_anlegen()

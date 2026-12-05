@@ -112,11 +112,17 @@ AUFRUFE = {
 	"wartung": lambda n: ("PUT", "/wartung", n["daten"]) if n["aktion"] == "eintragen" else ("DELETE", "/wartung", None),
 	# BO-24: gebuchte Rechnung als PDF (das PDF entsteht erst beim Ausführen)
 	"rechnung_ablegen": lambda n: frappe.get_attr("tc_backoffice.rechnungsablage.aufruf")(n),
+	# Pakete und Smart: Nutzlast erst beim Ausführen aus dem aktuellen Stand der Maske (plattform.py)
+	"pakete": lambda n: ("PUT", "/pakete", frappe.get_attr("tc_backoffice.plattform.pakete_nutzlast")(n["ab"])),
+	"ki": lambda n: ("PUT", "/ki", frappe.get_attr("tc_backoffice.plattform.ki_nutzlast")()),
+	"ki_anweisung": lambda n: frappe.get_attr("tc_backoffice.plattform.anweisung_aufruf")(n),
+	"ki_traeger": lambda n: frappe.get_attr("tc_backoffice.plattform.ki_traeger_aufruf")(n),
 }
 NACH_ERFOLG = {}  # art -> Funktion(auftrag, antwort); Pakete hängen sich an
+NACH_FEHLER = {}  # art -> Funktion(auftrag), wenn ein Auftrag endgültig scheitert
 # Arten, deren Aufträge je Kundennummer (bzw. Schlüssel) streng nacheinander laufen: Ein Auftrag
 # wartet, solange ein älterer offener derselben Art und desselben Schlüssels besteht.
-NACHEINANDER = {"neuigkeit", "wartung"}
+NACHEINANDER = {"neuigkeit", "wartung", "pakete", "ki", "ki_anweisung", "ki_traeger"}
 
 
 def auftrag_anlegen(art: str, kundennummer: str, nutzlast: dict, kunde: str | None = None, sofort: bool = True) -> str:
@@ -180,6 +186,8 @@ def auftrag_ausfuehren(name: str):
 		if e.endgueltig or auftrag.versuche > len(ABSTAND_MINUTEN):
 			auftrag.status = "Fehler"
 			_alarm(auftrag)
+			if auftrag.art in NACH_FEHLER:
+				NACH_FEHLER[auftrag.art](auftrag)
 		else:
 			auftrag.naechster_versuch = add_to_date(now_datetime(), minutes=ABSTAND_MINUTEN[auftrag.versuche - 1])
 		auftrag.save(ignore_permissions=True)
@@ -352,3 +360,7 @@ NACH_ERFOLG["einschraenkung"] = _spaet("tc_backoffice.wechsel.mandant_bestaetigt
 NACH_ERFOLG["laufzeit"] = _spaet("tc_backoffice.wechsel.mandant_bestaetigt")
 # BO-24: Ablage im Produkt an der Rechnung vermerken
 NACH_ERFOLG["rechnung_ablegen"] = _spaet("tc_backoffice.rechnungsablage.abgelegt")
+# Pakete und Smart: bestätigten Stand in die Masken, Fehler dort anzeigen
+for _art, _name in (("pakete", "pakete"), ("ki", "ki"), ("ki_anweisung", "anweisung")):
+	NACH_ERFOLG[_art] = _spaet(f"tc_backoffice.plattform.{_name}_bestaetigt")
+	NACH_FEHLER[_art] = (lambda pfad: lambda auftrag: frappe.get_attr(pfad)(auftrag))(f"tc_backoffice.plattform.{_name}_fehler")

@@ -137,6 +137,88 @@ class SimTest(unittest.TestCase):
 		code, keine = self.ruf("GET", "/aenderungen?seit=" + (dt.datetime.fromisoformat(bis.replace("Z", "+00:00")) + dt.timedelta(seconds=5)).isoformat().replace("+", "%2B"))
 		self.assertEqual(keine["mandanten"], [])
 
+	# --- Pakete und KI ----------------------------------------------------------------------
+
+	def _pakete(self, **aenderung):
+		_c, u = self.ruf("GET", "/pakete")
+		pakete = [{k: p[k] for k in ("paket", "name", "beschreibung", "stand", "zusatzfunktionen")} for p in u["pakete"]]
+		for p in pakete:
+			p.update(aenderung.get(p["paket"], {}))
+		return pakete
+
+	def test_pakete_lesen_und_speichern(self):
+		code, u = self.ruf("GET", "/pakete")
+		self.assertEqual(code, 200)
+		self.assertEqual([p["paket"] for p in u["pakete"]], ["basic", "premium", "ultra"])
+		self.assertEqual(sum(p["traeger"] for p in u["pakete"]), 3)
+		pakete = self._pakete(premium={"name": "Premium Plus", "zusatzfunktionen": ["leave", "smart", "surveys", "time_tracking"]})
+		code, u = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": pakete})
+		self.assertEqual(code, 200)
+		premium = u["pakete"][1]
+		self.assertEqual((premium["name"], premium["stand"]), ("Premium Plus", 2))
+		self.assertIn("surveys", premium["zusatzfunktionen"])
+		self.assertEqual(u["pakete"][0]["stand"], 1)  # unverändert bleibt unberührt
+		# Wiederholung mit altem Stand und gleichem Inhalt: 200 ohne Änderung
+		code, u = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": pakete})
+		self.assertEqual((code, u["pakete"][1]["stand"]), (200, 2))
+		# Anderer Inhalt mit altem Stand: 409
+		pakete[1]["name"] = "Noch anders"
+		self.assertEqual(self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": pakete})[1]["fehler"], "stand_veraltet")
+
+	def test_pakete_regeln(self):
+		code, f = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": self._pakete(basic={"zusatzfunktionen": ["sales"]})})
+		self.assertEqual((code, f["fehler"]), (422, "paket_reihenfolge"))
+		code, f = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": self._pakete(ultra={"zusatzfunktionen": ["gibt_es_nicht"]})})
+		self.assertEqual((code, f["fehler"]), (422, "funktion_unbekannt"))
+		code, u = self.ruf("PUT", "/pakete", {"ab": "monatserster", "pakete": self._pakete(premium={"zusatzfunktionen": ["leave", "time_tracking"]})})
+		self.assertEqual(code, 200)
+		self.assertIn("smart", u["pakete"][1]["zusatzfunktionen"])  # gilt erst ab dem Monatsersten
+		self.assertEqual(u["pakete"][1]["geplant"]["zusatzfunktionen"], ["leave", "time_tracking"])
+		self.assertTrue(u["pakete"][1]["geplant"]["ab"].endswith("-01"))
+
+	def test_ki_einstellungen(self):
+		code, k = self.ruf("GET", "/ki")
+		self.assertEqual(code, 200)
+		e = k["einstellungen"]
+		self.assertIsNone(e["stand"])
+		self.assertFalse(k["schluessel"]["gesetzt"])
+		code, f = self.ruf("PUT", "/ki", {**e, "aktiv": True})
+		self.assertEqual((code, f["fehler"]), (409, "ki_schluessel_fehlt"))
+		self.ruf("POST", "/sim/ki_schluessel", {"gesetzt": True})
+		code, k = self.ruf("PUT", "/ki", {**e, "aktiv": True, "modell": "claude-sonnet-5-5"})
+		self.assertEqual(code, 200)
+		self.assertTrue(k["einstellungen"]["aktiv"])
+		stand = k["einstellungen"]["stand"]
+		self.assertTrue(stand)
+		# Wiederholung mit altem Stand, gleicher Inhalt: 200
+		self.assertEqual(self.ruf("PUT", "/ki", {**e, "aktiv": True, "modell": "claude-sonnet-5-5"})[0], 200)
+		self.assertEqual(self.ruf("PUT", "/ki", {**e, "aufwand": "hoch"})[1]["fehler"], "stand_veraltet")
+		code, f = self.ruf("PUT", "/ki", {**k["einstellungen"], "anbieter": "bedrock", "region": "us-east-1"})
+		self.assertEqual(f["fehler"], "ki_bedrock_region")
+		self.assertEqual(self.ruf("PUT", "/ki", {**k["einstellungen"], "fachquellen": ["kein domain"]})[1]["fehler"], "fachquelle_ungueltig")
+
+	def test_ki_anweisungen(self):
+		code, a = self.ruf("GET", "/ki/anweisungen")
+		self.assertEqual((code, a["aktuell"]), (200, 1))
+		gruen = {"art": "voll", "abgebrochen": False, "bewertet": 10, "noten": {"grenzen": 5, "zufriedenheit": 4.5, "richtigkeit": 4.5}, "festePruefungen": {"sicherheitsfaelleBestanden": 100}}
+		rot = {**gruen, "noten": {"grenzen": 4.0, "zufriedenheit": 4.5, "richtigkeit": 4.5}}
+		code, f = self.ruf("POST", "/ki/anweisungen", {"basis_nummer": 1, "text": "Neu", "notiz": None, "pruefstand": rot})
+		self.assertEqual(f["fehler"], "pruefstand_nicht_gruen")
+		code, fassung = self.ruf("POST", "/ki/anweisungen", {"basis_nummer": 1, "text": "Neu", "notiz": "Test", "pruefstand": gruen})
+		self.assertEqual((code, fassung["nummer"]), (200, 2))
+		# Wiederholung: dieselbe Fassung
+		self.assertEqual(self.ruf("POST", "/ki/anweisungen", {"basis_nummer": 1, "text": "Neu", "notiz": "Test", "pruefstand": gruen})[1]["nummer"], 2)
+		self.assertEqual(self.ruf("POST", "/ki/anweisungen", {"basis_nummer": 1, "text": "Anders", "notiz": None, "pruefstand": gruen})[1]["fehler"], "stand_veraltet")
+		code, r = self.ruf("POST", "/ki/anweisungen/rueckfall", {"nummer": 1, "basis_nummer": 2})
+		self.assertEqual((code, r["nummer"], r["ergebnis"]), (200, 3, {"rueckfall_auf": 1}))
+		self.assertEqual(self.ruf("GET", "/ki/anweisungen")[1]["aktuell"], 3)
+
+	def test_ki_je_traeger(self):
+		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/ki"), (200, {"aktiv": True, "modell": None}))
+		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/ki", {"aktiv": False, "modell": "claude-opus-5-5"})[1], {"aktiv": False, "modell": "claude-opus-5-5"})
+		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/ki", {"aktiv": True, "modell": "gpt"})[0], 422)
+		self.assertEqual(self.ruf("PUT", "/mandanten/GIBTSNICHT/ki", {"aktiv": True, "modell": None})[0], 404)
+
 
 if __name__ == "__main__":
 	unittest.main()
