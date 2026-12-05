@@ -12,7 +12,11 @@
   "column_break_1",
   "status",
   "konto",
+  "eintritt",
+  "rollen_section",
   "rollenprofile",
+  "vorlagen",
+  "column_break_2",
   "betreiber_stufe",
   "punkte_section",
   "punkte"
@@ -75,10 +79,35 @@
    "read_only": 1
   },
   {
+   "fieldname": "eintritt",
+   "fieldtype": "Link",
+   "label": "Checkliste beim Eintritt",
+   "options": "TC Zugangscheckliste",
+   "read_only": 1,
+   "depends_on": "eval:doc.art=='Austritt'",
+   "description": "Grundlage dieser Austritts-Checkliste: alles, was beim Eintritt ausgegeben oder angelegt wurde."
+  },
+  {
+   "fieldname": "rollen_section",
+   "fieldtype": "Section Break",
+   "label": "Rollen und Vorlagen",
+   "collapsible": 1
+  },
+  {
    "fieldname": "rollenprofile",
    "fieldtype": "Small Text",
    "label": "Rollenprofile",
    "read_only": 1
+  },
+  {
+   "fieldname": "vorlagen",
+   "fieldtype": "Small Text",
+   "label": "Verwendete Vorlagen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "betreiber_stufe",
@@ -90,7 +119,8 @@
   {
    "fieldname": "punkte_section",
    "fieldtype": "Section Break",
-   "label": "Checkliste"
+   "label": "Checkliste",
+   "description": "Punkte für diese Person: eigene Punkte hinzufügen oder nicht passende löschen. Beim Austritt wird genau diese Liste wieder durchgegangen."
   },
   {
    "fieldname": "punkte",
@@ -100,7 +130,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 04:00:00",
+ "modified": "2026-12-05 17:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Zugangscheckliste",
@@ -134,6 +164,8 @@
   {
    "role": "TC HR",
    "read": 1,
+   "write": 1,
+   "create": 1,
    "report": 1,
    "print": 1
   }
@@ -145,5 +177,5 @@
  "track_changes": 1,
  "title_field": "mitarbeiter_name",
  "show_title_field_in_link": 1,
- "description": "Checkliste beim Ein- oder Austritt: Frappe-Konto automatisch, übrige Zugänge von Hand (Plan, Team: Ein- und Austritt)."
+ "description": "Persönliche Checkliste beim Ein- oder Austritt aus den Vorlagen der Rollen; je Person anpassbar."
 }

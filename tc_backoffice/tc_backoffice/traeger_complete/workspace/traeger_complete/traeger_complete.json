@@ -18,7 +18,7 @@
  "is_hidden": 0,
  "label": "Traeger Complete",
  "links": [],
- "modified": "2026-12-05 17:30:00",
+ "modified": "2026-12-05 18:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
@@ -209,8 +209,8 @@
    "color": "Grey"
   },
   {
-   "label": "Zugänge",
-   "link_to": "TC Zugang",
+   "label": "Checklisten-Vorlagen",
+   "link_to": "TC Checklistenvorlage",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"

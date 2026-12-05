@@ -450,8 +450,8 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
-   "label": "Zugänge",
-   "link_to": "TC Zugang",
+   "label": "Checklisten-Vorlagen",
+   "link_to": "TC Checklistenvorlage",
    "link_type": "DocType",
    "open_in_new_tab": 0,
    "show_arrow": 0,
@@ -608,7 +608,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-05 16:00:00.000000",
+ "modified": "2026-12-05 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",

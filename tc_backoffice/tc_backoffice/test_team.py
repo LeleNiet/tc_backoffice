@@ -38,8 +38,16 @@ def liste(employee: str, art: str):
 	return team.checkliste(employee, art)
 
 
-def zugaenge(doc) -> set[str]:
-	return {p.zugang for p in doc.punkte if p.zugang}
+def aufgaben(doc) -> set[str]:
+	return {p.aufgabe for p in doc.punkte}
+
+
+def punkt(doc, anfang: str):
+	return next(p for p in doc.punkte if p.aufgabe.startswith(anfang))
+
+
+def hat(doc, anfang: str) -> bool:
+	return any(p.aufgabe.startswith(anfang) for p in doc.punkte)
 
 
 def auto(doc):
@@ -62,10 +70,13 @@ class TestTeam(IntegrationTestCase):
 	# --- Einrichtung ---
 
 	def test_einrichtung_zweimal_ohne_dubletten(self):
-		vorher = frappe.db.count("TC Zugang")
+		vorher = frappe.db.count("TC Checklistenvorlage")
 		einrichten()
-		self.assertEqual(frappe.db.count("TC Zugang"), vorher)
-		self.assertGreaterEqual(vorher, 9)
+		self.assertEqual(frappe.db.count("TC Checklistenvorlage"), vorher)
+		self.assertGreaterEqual(vorher, 8)
+		self.assertTrue(frappe.db.get_value("TC Checklistenvorlage", "Alle Mitarbeitenden", "fuer_alle"))
+		self.assertEqual(frappe.db.get_value("TC Checklistenvorlage", {"rollenprofil": "TC SDR"}), "SDR")
+		self.assertFalse(frappe.db.exists("DocType", "TC Zugang"))
 		for doctype in ("Designation", "Employee"):
 			self.assertTrue(frappe.get_meta(doctype).has_field("tc_rollenprofile"))
 		self.assertEqual(frappe.db.get_value("Role Profile", "TC Technik und Betrieb", "tc_betreiber_stufe"), "Verwaltung")
@@ -84,9 +95,16 @@ class TestTeam(IntegrationTestCase):
 		self.assertEqual(doc.status, "Offen")
 		self.assertEqual(doc.rollenprofile, "TC Vertrieb (AE)")
 		self.assertEqual(doc.betreiber_stufe, "")
-		self.assertTrue({"Microsoft 365", "sipgate", "1Password"} <= zugaenge(doc))
-		self.assertFalse({"GitHub", "Hetzner", "Betreiberkonto im Produkt", "Revolut-Karte"} & zugaenge(doc))
-		self.assertFalse({"Geteilte Passwörter", "Deals und Tickets"} & zugaenge(doc), "nur beim Austritt")
+		self.assertEqual(doc.vorlagen, "Alle Mitarbeitenden, Vertrieb (AE)")
+		for anfang in ("Arbeitsvertrag", "Verpflichtung auf Vertraulichkeit", "Laptop ausgeben", "Konto und Postfach in Microsoft 365", "Gebiet und Kundenliste"):
+			self.assertTrue(hat(doc, anfang), anfang)
+		for anfang in ("Zur Organisation in GitHub", "Betreiberkonto", "Revolut-Karte"):
+			self.assertFalse(hat(doc, anfang), anfang)
+		self.assertFalse(hat(doc, "Arbeitszeugnis") or hat(doc, "Geteilte Passwörter"), "nur beim Austritt")
+		laptop = punkt(doc, "Laptop ausgeben")
+		self.assertEqual(laptop.bereich, "Geräte und Schlüssel")
+		self.assertEqual(laptop.vorlage, "Alle Mitarbeitenden")
+		self.assertTrue(laptop.aufgabe_austritt.startswith("Laptop zurücknehmen"))
 		self.assertFalse(auto(doc).erledigt)
 		self.assertFalse(frappe.db.get_value("Employee", ma.name, "user_id"), "Konto erst 5 Werktage vor dem Start")
 
@@ -124,7 +142,9 @@ class TestTeam(IntegrationTestCase):
 		doc = liste(ma.name, "Eintritt")
 		self.assertIn("TC Technik und Betrieb", auto(doc).bemerkung)
 		self.assertEqual(doc.betreiber_stufe, "Verwaltung")
-		self.assertTrue({"GitHub", "Hetzner", "Betreiberkonto im Produkt"} <= zugaenge(doc))
+		self.assertIn("Technik und Betrieb", doc.vorlagen)
+		for anfang in ("Zur Organisation in GitHub", "Zugang zum Hetzner-Projekt", "Betreiberkonto", "Eigenes Admin-Konto"):
+			self.assertTrue(hat(doc, anfang), anfang)
 
 	def test_ohne_firmenmail_kein_konto(self):
 		ma = mitarbeiter("ohne-mail", today(), mail=False)
@@ -149,9 +169,11 @@ class TestTeam(IntegrationTestCase):
 		doc = liste(ma.name, "Austritt")
 		self.assertEqual(doc.stichtag, getdate(today()))
 		self.assertTrue(auto(doc).erledigt)
-		self.assertTrue({"Microsoft 365", "Geteilte Passwörter", "Deals und Tickets"} <= zugaenge(doc))
-		passwoerter = next(p for p in doc.punkte if p.zugang == "Geteilte Passwörter")
-		self.assertEqual(getdate(passwoerter.faellig), getdate(add_days(today(), 1)), "binnen 24 Stunden")
+		self.assertEqual(doc.eintritt, liste(ma.name, "Eintritt").name)
+		for anfang in ("Laptop zurücknehmen", "Konto in Microsoft 365 sperren", "Offene Deals und Tickets", "Abmeldung zum Austrittsdatum"):
+			self.assertTrue(hat(doc, anfang), anfang)
+		self.assertEqual(getdate(punkt(doc, "Geteilte Passwörter").faellig), getdate(add_days(today(), 1)), "binnen 24 Stunden")
+		self.assertEqual(getdate(punkt(doc, "Arbeitszeugnis").faellig), getdate(add_days(today(), 14)))
 
 	def test_austritt_in_der_zukunft_sperrt_am_stichtag(self):
 		ma = mitarbeiter("aus-spaeter", add_days(today(), -100))
@@ -217,12 +239,71 @@ class TestTeam(IntegrationTestCase):
 		ma = person("team-ma", "TC Mitarbeitende")
 		for user in (it, gf):
 			self.assertTrue(darf(user, "TC Zugangscheckliste", "write"))
-		self.assertTrue(darf(hr, "TC Zugangscheckliste", "read"))
-		self.assertFalse(darf(hr, "TC Zugangscheckliste", "write"))
+		self.assertTrue(darf(hr, "TC Zugangscheckliste", "write"), "HR: Ein- und Austritt (Plan)")
+		for user in (it, gf, hr):
+			self.assertTrue(darf(user, "TC Checklistenvorlage", "write"))
 		for user in (ae, ma):
 			self.assertFalse(darf(user, "TC Zugangscheckliste", "read"))
-			self.assertFalse(darf(user, "TC Zugang", "read"))
-		self.assertTrue(darf(it, "TC Zugang", "write"))
-		self.assertFalse(darf(gf, "TC Zugang", "write"))
+			self.assertFalse(darf(user, "TC Checklistenvorlage", "read"))
 		for user in (gf, hr, ae, ma):
 			self.assertFalse(darf(user, "TC Zugangscheckliste", "delete"))
+
+	# --- Persönliche Liste und Austritt aus genau dieser Liste ---
+
+	def test_austritt_aus_der_persoenlichen_eintrittsliste(self):
+		ma = mitarbeiter("persoenlich", add_days(today(), -100))
+		eintritt = liste(ma.name, "Eintritt")
+		# je Person anpassen: Laptop gibt es hier nicht, dafür Bildschirm und Diensthandy
+		eintritt.punkte = [p for p in eintritt.punkte if not p.aufgabe.startswith("Laptop ausgeben")]
+		eintritt.append("punkte", {"bereich": "Geräte und Schlüssel", "aufgabe": "Zweiten Bildschirm ausgeben.", "verantwortlich": "TC Technik"})
+		eintritt.append(
+			"punkte",
+			{"bereich": "Geräte und Schlüssel", "aufgabe": "Diensthandy ausgeben.", "aufgabe_austritt": "Diensthandy zurücknehmen.", "verantwortlich": "TC Technik"},
+		)
+		for p in eintritt.punkte:
+			p.erledigt = int(not p.aufgabe.startswith("Nebenstelle"))
+		eintritt.save(ignore_permissions=True)
+
+		ma.reload()
+		ma.relieving_date = add_days(today(), 30)
+		ma.save(ignore_permissions=True)
+		austritt = liste(ma.name, "Austritt")
+		self.assertIn("Rückgängig machen: Zweiten Bildschirm ausgeben.", aufgaben(austritt))
+		self.assertIn("Diensthandy zurücknehmen.", aufgaben(austritt))
+		self.assertFalse(hat(austritt, "Laptop zurücknehmen"), "aus der persönlichen Liste entfernt")
+		self.assertEqual(punkt(austritt, "Nebenstelle in sipgate sperren").bemerkung, "Beim Eintritt nicht erledigt.")
+		self.assertIsNone(punkt(austritt, "Konto in Microsoft 365 sperren").bemerkung)
+		self.assertTrue(hat(austritt, "Arbeitszeugnis"), "allgemeine Austrittspunkte der Vorlage")
+		self.assertFalse(hat(austritt, "Datenschutz-Schulung"), "ohne Aufgabe beim Austritt")
+		self.assertEqual(len(aufgaben(austritt)), len(austritt.punkte), "keine doppelten Punkte")
+
+	def test_checkliste_von_hand_aus_den_vorlagen(self):
+		ma = mitarbeiter("von-hand", add_days(today(), -100))
+		frappe.delete_doc("TC Zugangscheckliste", liste(ma.name, "Eintritt").name, ignore_permissions=True, force=True)
+		doc = frappe.get_doc({"doctype": "TC Zugangscheckliste", "art": "Austritt", "mitarbeiter": ma.name}).insert(ignore_permissions=True)
+		self.assertFalse(doc.eintritt)
+		self.assertTrue(hat(doc, "Laptop zurücknehmen"), "ohne Eintrittsliste alle Austrittspunkte der Vorlagen")
+		self.assertTrue(hat(doc, "Kunden und offene Angebote neu zuweisen"), "Vorlage der Rolle Vertrieb")
+		self.assertFalse(hat(doc, "Gebiet und Kundenliste zuweisen"), "nur beim Eintritt")
+
+	def test_eine_vorlage_je_rolle(self):
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc(
+				{"doctype": "TC Checklistenvorlage", "vorlage": "Zweite SDR", "rollenprofil": "TC SDR", "punkte": [
+					{"bereich": "Übergabe", "aufgabe_eintritt": "Test.", "verantwortlich": "TC HR"}]}
+			).insert(ignore_permissions=True)
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc(
+				{"doctype": "TC Checklistenvorlage", "vorlage": "Ohne Aufgabe", "fuer_alle": 1, "punkte": [
+					{"bereich": "Übergabe", "verantwortlich": "TC HR"}]}
+			).insert(ignore_permissions=True)
+
+	def test_checklisten_am_mitarbeiter_und_im_personalwesen(self):
+		from frappe.desk.doctype.dock.dock import resolve_app_dock
+
+		self.assertEqual(frappe.get_hooks("doctype_js", app_name="tc_backoffice")["Employee"], ["public/js/mitarbeiter.js"])
+		leiste = resolve_app_dock("hrms", upto="site", gated=False)
+		eintrag = next(z for z in leiste if z.get("link_to") == "Ein- und Austritt")
+		self.assertFalse(eintrag.get("hidden"))
+		ziele = [i.link_to for i in frappe.get_doc("Sidebar", "Ein- und Austritt").items]
+		self.assertEqual(ziele[:2], ["TC Zugangscheckliste", "TC Checklistenvorlage"])

@@ -60,7 +60,7 @@ TITEL = {
 	"TC Lastschriftmandat": "Lastschriftmandate",
 	"TC Lastschrift": "Lastschriften",
 	"TC Lastschriftgebuehren": "Lastschriftgebühren",
-	"TC Zugang": "Zugänge",
+	"TC Checklistenvorlage": "Checklisten-Vorlagen",
 	"TC Zugangscheckliste": "Checklisten Ein- und Austritt",
 	"TC Lohnbericht": "Lohnbericht",
 	"TC Produktauftrag": "Aufträge ans Produkt",
