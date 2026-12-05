@@ -51,7 +51,7 @@ Die Betreiber-Plattform schrumpft damit auf Pakete, KI und wenige technische Han
 | Was ist neu? (Pflege) | ERPNext: Eintrag schreiben, veröffentlichen und zurückziehen. Die eigene App übergibt ihn ans Produkt, das ihn den Kunden wie heute anzeigt | neuer Aufruf im Produkt |
 | Geplante Aktualisierung | ERPNext: Zeitfenster eintragen oder absagen. Das Produkt zeigt den Hinweis allen Trägern wie heute an | neuer Aufruf im Produkt |
 | Löschprobelauf | Bleibt in der Plattform, nur für die Technik. Er zeigt an und ändert nichts | – |
-| KI | Gepflegt im Backoffice: Einstellungen von Smart samt Schalter, Anweisungen mit Fassungen und Prüfstand, Smart an/aus und Modell je Träger (Leo, 5.12.2026). Wirkung im Produkt. In der Plattform bleiben der Schlüssel des Sprachmodells, Meldungen, Rückmeldungen und Kosten je Träger | Pakete und KI pflegen (`docs/PAKETE_KI.md`) |
+| KI | Gepflegt im Backoffice: Einstellungen von Smart samt Schalter, Anweisungen mit Fassungen und Prüfstand, Smart an/aus und Modell je Träger (Leo, 5.12.2026), Schlüssel des Sprachmodells eintragen (nur schreiben, wird ans Produkt übergeben und danach im Backoffice gelöscht). Wirkung im Produkt. In der Plattform bleiben Meldungen, Rückmeldungen und Kosten je Träger | Pakete und KI pflegen (`docs/PAKETE_KI.md`) |
 | Betreiberkonten | Bleibt, aber klein. Ein Konto braucht nur noch, wer Pakete, KI oder die Handgriffe an Trägerdaten bedient. Vertrieb und SDR brauchen keines mehr | Stufe „Lesen“ entfällt |
 
 Zwei Dinge wandern bewusst nicht nach ERPNext. Der Support-Zugriff liest Daten eines Trägers und gehört deshalb hinter die eigene Anmeldung der Plattform mit Passwort und TOTP. Das Löschen läuft nur im Wartungsfenster und auf Anweisung von Simon. Deshalb fallen die Betreiberkonten nicht ganz weg, es bleiben aber nur wenige.
@@ -325,12 +325,12 @@ Heute darf jedes aktive Betreiberkonto alles. Künftig gelten drei Stufen, die i
 | Stufe | Wer | Darf |
 | --- | --- | --- |
 | Support | Onboarding und Support | Trägerliste sehen, Einladung erneut senden, Support-Zugriff anfragen, Zugang zurücksetzen |
-| Verwaltung | Technik und Betrieb | zusätzlich Schlüssel des Sprachmodells setzen, Pakete und KI-Einstellungen nur noch als Notweg pflegen (sonst im Backoffice), zurücksetzen, Notfallweg, Löschprobelauf. Anlegen und Sperren von Hand nur als Notweg, wenn ERPNext ausfällt |
+| Verwaltung | Technik und Betrieb | Pakete, Schlüssel des Sprachmodells und KI-Einstellungen nur noch als Notweg pflegen (sonst im Backoffice), zurücksetzen, Notfallweg, Löschprobelauf. Anlegen und Sperren von Hand nur als Notweg, wenn ERPNext ausfällt |
 | Löschen | Technik und Betrieb, zweite Person aus der GF | Träger löschen nur mit Vorschau, Sicherung, Wartungsfenster und Freigabe der zweiten Person |
 
 Die Anmeldung an der Plattform bleibt, wie sie ist: Passwort und Pflicht-TOTP mit eigenen Sitzungen (Entscheidung D-7). Eine gemeinsame Anmeldung über Frappe entfällt. Sonst wäre das Frappe-Konto der Schlüssel zu den Sozialdaten der Träger. Die Kachel im Desk ist ein einfacher Link, der die Plattform beim richtigen Träger öffnet. Betreiberkonten legt die Technik per Skript auf dem Server an.
 
-Das Backoffice greift über ein Dienstkonto mit genau neun Rechten zu (Vertrag `docs/schnittstelle/produkt.openapi.yaml`): Mandant anlegen, Paketwechsel anfragen, einschränken bzw. aufheben, Rechnung ablegen, Nutzung und Zustand lesen, „Was ist neu?“ pflegen, geplante Aktualisierung eintragen, Pakete pflegen, KI pflegen. Löschen kann das Dienstkonto nicht, den Schlüssel des Sprachmodells sieht und setzt es nicht.
+Das Backoffice greift über ein Dienstkonto mit genau neun Rechten zu (Vertrag `docs/schnittstelle/produkt.openapi.yaml`): Mandant anlegen, Paketwechsel anfragen, einschränken bzw. aufheben, Rechnung ablegen, Nutzung und Zustand lesen, „Was ist neu?“ pflegen, geplante Aktualisierung eintragen, Pakete pflegen, KI pflegen. Löschen kann das Dienstkonto nicht, den Schlüssel des Sprachmodells kann es nur neu setzen, nie lesen.
 
 ### Zwei-Personen-Regeln
 

@@ -7,6 +7,7 @@ from unittest.mock import patch
 import frappe
 import requests
 from frappe.tests import IntegrationTestCase
+from frappe.utils.password import get_decrypted_password
 
 from tc_backoffice import plattform
 from tc_backoffice.einrichtung import einrichten
@@ -29,12 +30,12 @@ def alle_ausfuehren(art: str) -> list:
 	return [ausfuehren(n) for n in frappe.get_all("TC Produktauftrag", filters={"art": art, "status": "Offen"}, order_by="creation asc", pluck="name")]
 
 
-def paket(name: str):
-	return frappe.get_doc("TC Paket", name)
+def pakete():
+	return frappe.get_single("TC Pakete")
 
 
-def haken(doc, funktion: str, an: bool = True):
-	next(z for z in doc.funktionen if z.funktion == funktion).enthalten = int(an)
+def haken(doc, funktion: str, paket: str, an: bool = True):
+	next(z for z in doc.funktionen if z.funktion == funktion).set(paket, int(an))
 
 
 class TestPlattformPflege(IntegrationTestCase):
@@ -68,85 +69,80 @@ class TestPlattformPflege(IntegrationTestCase):
 	# --- Pakete --------------------------------------------------------------------------
 
 	def test_pakete_aus_dem_produkt(self):
-		self.assertEqual(sorted(frappe.get_all("TC Paket", pluck="name")), ["basic", "premium", "ultra"])
-		premium = paket("premium")
-		self.assertEqual((premium.bezeichnung, premium.stand, premium.uebergabe), ("Premium", 1, "Im Produkt"))
-		self.assertEqual(premium.traeger, 1)
-		self.assertEqual(sorted(z.funktion for z in premium.funktionen if z.enthalten), ["leave", "smart", "time_tracking"])
-		self.assertIn("Kurse", premium.grundfunktionen)
-		self.assertEqual(paket("basic").artikel, "UE-BASIC")
-		self.assertIsNotNone(paket("basic").preis_je_ue)
+		p = pakete()
+		self.assertEqual((p.basic_name, p.premium_name, p.ultra_name), ("Basic", "Premium", "Ultra"))
+		self.assertEqual((p.premium_stand, p.premium_traeger, p.uebergabe), (1, 1, "Im Produkt"))
+		smart = next(z for z in p.funktionen if z.funktion == "smart")
+		self.assertEqual((smart.gruppe, smart.basic, smart.premium, smart.ultra), ("KI", 0, 1, 1))
+		self.assertIn("Kurse", p.grundfunktionen)
+		self.assertIsNotNone(p.basic_preis)
+		self.assertEqual(p.gilt_ab, "Ab dem nächsten Monatsersten")
 
 	def test_paket_aendern_wirkt_im_produkt(self):
-		premium = paket("premium")
-		premium.bezeichnung = "Premium Plus"
-		haken(premium, "surveys")
-		premium.save()
-		self.assertEqual(paket("premium").uebergabe, "Wird übergeben")
+		p = pakete()
+		p.premium_name = "Premium Plus"
+		p.gilt_ab = "Sofort"
+		haken(p, "surveys", "premium")
+		p.save()
+		self.assertEqual(pakete().uebergabe, "Wird übergeben")
 		[auftrag] = alle_ausfuehren("pakete")
 		self.assertEqual(auftrag.status, "Erledigt")
 		im_produkt = produkt("GET", "/pakete")["pakete"][1]
 		self.assertEqual(im_produkt["name"], "Premium Plus")
 		self.assertIn("surveys", im_produkt["zusatzfunktionen"])
-		premium.reload()
-		self.assertEqual((premium.stand, premium.uebergabe), (2, "Im Produkt"))
+		p = pakete()
+		self.assertEqual((p.premium_stand, p.uebergabe, p.gilt_ab), (2, "Im Produkt", "Ab dem nächsten Monatsersten"))
 
 	def test_ab_monatserster_wird_geplant(self):
-		premium = paket("premium")
-		premium.ab = "Ab dem nächsten Monatsersten"
-		haken(premium, "smart", False)
-		premium.save()
+		p = pakete()
+		haken(p, "smart", "premium", False)
+		haken(p, "smart", "basic", False)
+		p.save()
 		alle_ausfuehren("pakete")
-		premium.reload()
-		self.assertIn("leave", premium.geplant)
-		self.assertNotIn("smart", premium.geplant)
-		self.assertFalse(next(z for z in premium.funktionen if z.funktion == "smart").enthalten)
+		p = pakete()
+		self.assertIn("Premium ab", p.geplant)
+		self.assertFalse(next(z for z in p.funktionen if z.funktion == "smart").premium)
 		self.assertIn("smart", produkt("GET", "/pakete")["pakete"][1]["zusatzfunktionen"])
 
 	def test_kleineres_paket_im_groesseren(self):
-		basic = paket("basic")
-		haken(basic, "sales")
+		p = pakete()
+		haken(p, "sales", "basic")
 		with self.assertRaises(frappe.ValidationError):
-			basic.save()
+			p.save()
 
 	def test_zwei_aenderungen_nacheinander(self):
-		premium = paket("premium")
-		haken(premium, "surveys")
-		premium.save()
-		ultra = paket("ultra")
-		ultra.bezeichnung = "Ultra Max"
-		ultra.save()
+		p = pakete()
+		haken(p, "surveys", "premium")
+		p.gilt_ab = "Sofort"
+		p.save()
+		p = pakete()
+		p.ultra_name = "Ultra Max"
+		p.save()
 		auftraege = alle_ausfuehren("pakete")
 		self.assertEqual([a.status for a in auftraege], ["Erledigt", "Erledigt"])
 		self.assertEqual(produkt("GET", "/pakete")["pakete"][2]["name"], "Ultra Max")
 
 	def test_konflikt_mit_aenderung_in_der_plattform(self):
-		# In der Plattform (Notweg) wurde inzwischen gespeichert
 		u = produkt("GET", "/pakete")
-		daten = [{k: p[k] for k in ("paket", "name", "beschreibung", "stand", "zusatzfunktionen")} for p in u["pakete"]]
+		daten = [{k: x[k] for k in ("paket", "name", "beschreibung", "stand", "zusatzfunktionen")} for x in u["pakete"]]
 		daten[0]["name"] = "Basic neu"
 		produkt("PUT", "/pakete", {"ab": "sofort", "pakete": daten})
-		premium = paket("premium")
-		premium.bezeichnung = "Premium anders"
-		premium.save()
+		p = pakete()
+		p.premium_name = "Premium anders"
+		p.save()
 		[auftrag] = alle_ausfuehren("pakete")
 		self.assertEqual(auftrag.status, "Fehler")
 		self.assertIn("stand_veraltet", auftrag.letzter_fehler)
-		self.assertEqual(paket("premium").uebergabe, "Fehler")
-		# Neu laden zeigt den Stand des Produkts
+		self.assertEqual(pakete().uebergabe, "Fehler")
 		plattform.abholen("pakete")
-		self.assertEqual((paket("basic").bezeichnung, paket("premium").bezeichnung), ("Basic neu", "Premium"))
+		self.assertEqual((pakete().basic_name, pakete().premium_name), ("Basic neu", "Premium"))
 
 	def test_lesen_ueberschreibt_offene_aenderung_nicht(self):
-		premium = paket("premium")
-		premium.bezeichnung = "Noch nicht übergeben"
-		premium.save()
+		p = pakete()
+		p.premium_name = "Noch nicht übergeben"
+		p.save()
 		self.assertFalse(plattform.abholen("pakete"))
-		self.assertEqual(paket("premium").bezeichnung, "Noch nicht übergeben")
-
-	def test_pakete_nicht_loeschbar(self):
-		with self.assertRaises(frappe.ValidationError):
-			frappe.delete_doc("TC Paket", "basic")
+		self.assertEqual(pakete().premium_name, "Noch nicht übergeben")
 
 	# --- Smart: Einstellungen ------------------------------------------------------------
 
@@ -159,7 +155,7 @@ class TestPlattformPflege(IntegrationTestCase):
 
 	def test_ki_einstellungen_wirken_im_produkt(self):
 		ki = frappe.get_single("TC KI Einstellungen")
-		self.assertEqual((ki.modell, ki.aufwand, ki.schluessel_hinweis), ("claude-haiku-5-5", "Mittel", "keiner"))
+		self.assertEqual((ki.modell, ki.aufwand, ki.schluessel_hinweis), ("claude-haiku-5-5", "Mittel", "Noch nicht hinterlegt"))
 		self.assertEqual(Decimal(str(ki.kostenwarnung)), Decimal("20"))
 		ki.modell = "claude-sonnet-5-5"
 		ki.aufwand = "Hoch"
@@ -192,11 +188,46 @@ class TestPlattformPflege(IntegrationTestCase):
 		sim("/sim/ki_schluessel", {"gesetzt": True})
 		plattform.abholen("ki")
 		ki = frappe.get_single("TC KI Einstellungen")
-		self.assertEqual(ki.schluessel_hinweis, "…abcd")
+		self.assertEqual(ki.schluessel_hinweis, "Hinterlegt, endet auf abcd")
 		ki.aktiv = 1
 		ki.save()
 		alle_ausfuehren("ki")
 		self.assertTrue(produkt("GET", "/ki")["einstellungen"]["aktiv"])
+
+	def test_schluessel_eintragen_geht_ans_produkt_und_bleibt_nicht(self):
+		schluessel = "sk-test-" + "b2" * 12 + "q9z8"
+		ki = frappe.get_single("TC KI Einstellungen")
+		self.assertEqual(ki.schluessel_hinweis, "Noch nicht hinterlegt")
+		ki.neuer_schluessel_smart = schluessel
+		ki.aktiv = 1
+		ki.save()
+		[auftrag] = alle_ausfuehren("ki")
+		self.assertEqual(auftrag.status, "Erledigt")
+		self.assertEqual(sim("/sim/ki_schluessel").json()["smart"], schluessel)
+		self.assertTrue(produkt("GET", "/ki")["einstellungen"]["aktiv"])
+		# Nirgends im Backoffice: weder Feld noch verschlüsselt noch im Auftrag oder Protokoll
+		self.assertFalse(get_decrypted_password("TC KI Einstellungen", "TC KI Einstellungen", "neuer_schluessel_smart", raise_exception=False))
+		self.assertFalse(frappe.db.get_single_value("TC KI Einstellungen", "neuer_schluessel_smart"))
+		self.assertNotIn(schluessel, auftrag.nutzlast + (auftrag.antwort or ""))
+		self.assertFalse(frappe.db.exists("TC Schnittstellenprotokoll", {"pfad": ["like", f"%{schluessel[:12]}%"]}))
+		self.assertEqual(frappe.get_single("TC KI Einstellungen").schluessel_hinweis, "Hinterlegt, endet auf q9z8")
+
+	def test_schluessel_nach_fehler_geloescht(self):
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.neuer_schluessel_pruefstand = "pk-test-" + "c3" * 12 + "abcd"
+		ki.anbieter = "AWS Bedrock"
+		ki.aktiv = 1
+		ki.save()
+		[auftrag] = alle_ausfuehren("ki")
+		self.assertEqual(auftrag.status, "Fehler")
+		self.assertFalse(get_decrypted_password("TC KI Einstellungen", "TC KI Einstellungen", "neuer_schluessel_pruefstand", raise_exception=False))
+		self.assertIsNone(sim("/sim/ki_schluessel").json()["pruefstand"])
+
+	def test_ungueltiger_schluessel(self):
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.neuer_schluessel_smart = "zu kurz"
+		with self.assertRaises(frappe.ValidationError):
+			ki.save()
 
 	def test_unbekanntes_modell(self):
 		ki = frappe.get_single("TC KI Einstellungen")
@@ -223,6 +254,8 @@ class TestPlattformPflege(IntegrationTestCase):
 		self.assertEqual((entwurf.zustand, entwurf.nummer, entwurf.geltend), ("Veröffentlicht", 2, 1))
 		self.assertIn("grün", entwurf.ergebnis)
 		self.assertEqual(produkt("GET", "/ki/anweisungen")["aktuell"], 2)
+		self.assertEqual(frappe.db.get_single_value("TC KI Einstellungen", "aktuelle_fassung"), 2)
+		self.assertEqual(frappe.db.get_single_value("TC KI Einstellungen", "aktueller_text"), "Neue Anweisungen (Testtext)")
 		entwurf.text = "Nachträglich"
 		with self.assertRaises(frappe.ValidationError):
 			entwurf.save()
@@ -301,13 +334,11 @@ class TestPlattformPflege(IntegrationTestCase):
 	# --- Rechte --------------------------------------------------------------------------
 
 	def test_rechte(self):
-		for doctype in ("TC Paket", "TC KI Einstellungen", "TC KI Anweisung"):
+		for doctype in ("TC Pakete", "TC KI Einstellungen", "TC KI Anweisung"):
 			self.assertTrue(darf(self.technik, doctype, "write"), doctype)
 			self.assertTrue(darf(self.support, doctype, "read"), doctype)
 			self.assertFalse(darf(self.support, doctype, "write"), doctype)
 			self.assertFalse(darf(self.vertrieb, doctype, "read"), doctype)
-		self.assertFalse(darf(self.technik, "TC Paket", "create"))
-		self.assertFalse(darf(self.technik, "TC Paket", "delete"))
 		frappe.set_user(self.vertrieb)
 		with self.assertRaises(frappe.PermissionError):
 			plattform.abholen()

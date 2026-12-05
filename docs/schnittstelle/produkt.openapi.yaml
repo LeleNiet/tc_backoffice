@@ -12,7 +12,8 @@ info:
     - Neun Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken, rechnung.ablegen,
       mandant.lesen (Zustand, Standorte, Nutzung, Änderungen), neuigkeiten.pflegen, wartung.pflegen,
       pakete.pflegen (Inhalt der drei Pakete), ki.pflegen (Einstellungen und Anweisungen von Smart, Smart je Träger).
-      Löschen gibt es nicht. Den Schlüssel des Sprachmodells setzt nur die Plattform; er läuft nie über diese Schnittstelle.
+      Löschen gibt es nicht. Schlüssel des Sprachmodells gehen nur hinein (`PUT /ki`, `schluessel_neu`), nie heraus;
+      Antworten nennen nur, ob einer hinterlegt ist, und die letzten Zeichen.
     - Pakete und KI: Das Produkt hält den geltenden Stand und wendet ihn an; das Backoffice ist die Pflegeoberfläche.
       Jeder schreibende Aufruf nennt den gelesenen `stand`. Ist er veraltet, gilt 409 `stand_veraltet`, außer der
       gewünschte Inhalt ist schon der geltende: dann 200 ohne Änderung (Wiederholung nach verlorener Antwort).
@@ -291,17 +292,19 @@ paths:
   /ki:
     get:
       operationId: kiLesen
-      summary: Einstellungen von Smart für alle Träger, zulässige Modelle, ob ein Schlüssel hinterlegt ist (Recht ki.pflegen)
+      summary: Einstellungen von Smart für alle Träger, zulässige Modelle, ob Schlüssel hinterlegt sind (Recht ki.pflegen)
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiStand'}}}}
     put:
       operationId: kiSpeichern
-      summary: Einstellungen von Smart speichern, einschließlich Schalter an/aus (Recht ki.pflegen)
+      summary: Einstellungen von Smart speichern, einschließlich Schalter an/aus und neuer Schlüssel (Recht ki.pflegen)
       description: |
         Ein Aufruf, eine Transaktion. Einschalten verlangt bei `claude_api` einen in der Plattform hinterlegten Schlüssel
         (409 `ki_schluessel_fehlt`), bei `bedrock` eine Region in der EU (422 `ki_bedrock_region`), ein zulässiges Modell
         (422 `ki_bedrock_modell`) und den Zugang auf dem Server (409 `ki_bedrock_zugang_fehlt`). Eine ungültige Fachquelle
-        lehnt alles ab (422 `fachquelle_ungueltig`). Eine Änderung gilt ab der nächsten Nachricht an Smart.
+        lehnt alles ab (422 `fachquelle_ungueltig`). Ein mitgesandter neuer Schlüssel (`schluessel_neu`) ersetzt den
+        bisherigen in derselben Transaktion, vor der Prüfung des Schalters; ein ungültiger ergibt 422 `ki_schluessel_ungueltig`.
+        Eine Änderung gilt ab der nächsten Nachricht an Smart.
       requestBody:
         required: true
         content:
@@ -569,6 +572,13 @@ components:
         kostenwarnung_cent: {type: [integer, 'null'], minimum: 0, description: US-Cent je Monat, null ohne Warnung}
         aufwand: {type: string, enum: [niedrig, mittel, hoch]}
         berater: {type: string, enum: [aus, claude-opus-5-5, claude-sonnet-5-5]}
+        schluessel_neu:
+          type: object
+          writeOnly: true
+          description: Nur beim Speichern und nur, wenn ein neuer Schlüssel eingetragen wurde. Wird nie zurückgegeben.
+          properties:
+            smart: {type: string, pattern: '^[A-Za-z0-9_+/=-]{20,500}$'}
+            pruefstand: {type: string, pattern: '^[A-Za-z0-9_+/=-]{20,500}$'}
     KiStand:
       type: object
       required: [einstellungen, modelle, schluessel]
@@ -577,9 +587,15 @@ components:
         modelle: {type: array, items: {type: object, properties: {modell: {type: string}, name: {type: string}}}}
         schluessel:
           type: object
+          description: je Art (smart, pruefstand), nie der Wert
           properties:
-            gesetzt: {type: boolean}
-            hinweis: {type: [string, 'null'], description: letzte Zeichen, nie der Wert}
+            smart: {$ref: '#/components/schemas/SchluesselStand'}
+            pruefstand: {$ref: '#/components/schemas/SchluesselStand'}
+    SchluesselStand:
+      type: object
+      properties:
+        gesetzt: {type: boolean}
+        hinweis: {type: [string, 'null'], description: letzte Zeichen, nie der Wert}
     KiFassung:
       type: object
       required: [nummer, text, notiz, erstellt_am, ergebnis]

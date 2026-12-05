@@ -181,7 +181,7 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(code, 200)
 		e = k["einstellungen"]
 		self.assertIsNone(e["stand"])
-		self.assertFalse(k["schluessel"]["gesetzt"])
+		self.assertFalse(k["schluessel"]["smart"]["gesetzt"])
 		code, f = self.ruf("PUT", "/ki", {**e, "aktiv": True})
 		self.assertEqual((code, f["fehler"]), (409, "ki_schluessel_fehlt"))
 		self.ruf("POST", "/sim/ki_schluessel", {"gesetzt": True})
@@ -196,6 +196,19 @@ class SimTest(unittest.TestCase):
 		code, f = self.ruf("PUT", "/ki", {**k["einstellungen"], "anbieter": "bedrock", "region": "us-east-1"})
 		self.assertEqual(f["fehler"], "ki_bedrock_region")
 		self.assertEqual(self.ruf("PUT", "/ki", {**k["einstellungen"], "fachquellen": ["kein domain"]})[1]["fehler"], "fachquelle_ungueltig")
+
+	def test_ki_schluessel_mit_den_einstellungen(self):
+		e = self.ruf("GET", "/ki")[1]["einstellungen"]
+		self.assertEqual(self.ruf("PUT", "/ki", {**e, "schluessel_neu": {"smart": "zu-kurz"}})[1]["fehler"], "ki_schluessel_ungueltig")
+		schluessel = "sk-test-" + "a1" * 12 + "wxyz"
+		code, k = self.ruf("PUT", "/ki", {**e, "aktiv": True, "schluessel_neu": {"smart": schluessel}})
+		self.assertEqual(code, 200)
+		self.assertEqual(k["schluessel"]["smart"], {"gesetzt": True, "hinweis": "wxyz"})
+		self.assertFalse(k["schluessel"]["pruefstand"]["gesetzt"])
+		self.assertTrue(k["einstellungen"]["aktiv"])
+		self.assertNotIn(schluessel, json.dumps(k))
+		# Wiederholung mit altem Stand: 200, nichts doppelt
+		self.assertEqual(self.ruf("PUT", "/ki", {**e, "aktiv": True, "schluessel_neu": {"smart": schluessel}})[0], 200)
 
 	def test_ki_anweisungen(self):
 		code, a = self.ruf("GET", "/ki/anweisungen")

@@ -1,38 +1,53 @@
 {
  "actions": [],
- "creation": "2026-12-05 12:00:00",
+ "creation": "2026-12-05 15:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "smart_section",
+  "smart_tab",
+  "schalter_section",
   "aktiv",
+  "modell_section",
   "anbieter",
   "modell",
   "region",
-  "column_break_1",
   "aufwand",
   "berater",
-  "grenzen_section",
+  "modell_spalte",
   "websuchen_je_tag",
-  "column_break_2",
   "kostenwarnung_an",
   "waehrung",
   "kostenwarnung",
-  "fachquellen_section",
   "fachquellen",
-  "schluessel_section",
+  "schluessel_tab",
+  "schluessel_smart_section",
   "schluessel_hinweis",
-  "abgleich_section",
+  "schluessel_smart_spalte",
+  "neuer_schluessel_smart",
+  "schluessel_pruefstand_section",
+  "pruefstand_hinweis",
+  "schluessel_pruefstand_spalte",
+  "neuer_schluessel_pruefstand",
+  "anweisungen_tab",
+  "anweisungen_section",
+  "aktuelle_fassung",
+  "aktueller_text",
+  "abgleich_tab",
   "uebergabe",
   "stand",
-  "column_break_3",
+  "abgleich_spalte",
   "abgeglichen_am",
   "letzter_fehler",
   "modelle"
  ],
  "fields": [
   {
-   "fieldname": "smart_section",
+   "fieldname": "smart_tab",
+   "fieldtype": "Tab Break",
+   "label": "Smart"
+  },
+  {
+   "fieldname": "schalter_section",
    "fieldtype": "Section Break",
    "label": "Smart für alle Träger"
   },
@@ -40,7 +55,12 @@
    "fieldname": "aktiv",
    "fieldtype": "Check",
    "label": "Smart eingeschaltet",
-   "description": "Aus: Kein Träger kann Smart nutzen. Einschalten mit der Claude API verlangt einen in der Plattform hinterlegten Schlüssel."
+   "description": "Aus: Träger nehmen keine neuen Nachrichten mehr an. Einschalten mit der Claude API braucht einen hinterlegten Schlüssel (Reiter „Schlüssel“)."
+  },
+  {
+   "fieldname": "modell_section",
+   "fieldtype": "Section Break",
+   "label": "Modell und Grenzen"
   },
   {
    "fieldname": "anbieter",
@@ -53,20 +73,17 @@
   {
    "fieldname": "modell",
    "fieldtype": "Autocomplete",
-   "label": "Modell",
+   "label": "Standardmodell",
    "reqd": 1,
-   "default": "claude-haiku-5-5"
+   "default": "claude-haiku-5-5",
+   "description": "Kennung des Modells beim Anbieter, zum Beispiel claude-haiku-5-5."
   },
   {
    "fieldname": "region",
    "fieldtype": "Data",
-   "label": "Region (nur AWS Bedrock, nur EU)",
+   "label": "Region",
    "depends_on": "eval:doc.anbieter=='AWS Bedrock'",
-   "description": "Leer: eu-central-1."
-  },
-  {
-   "fieldname": "column_break_1",
-   "fieldtype": "Column Break"
+   "description": "Nur für AWS Bedrock, nur Regionen in der EU. Leer heißt eu-central-1 (Frankfurt)."
   },
   {
    "fieldname": "aufwand",
@@ -85,25 +102,20 @@
    "description": "Höchstens zweimal je Antwort."
   },
   {
-   "fieldname": "grenzen_section",
-   "fieldtype": "Section Break",
-   "label": "Grenzen"
+   "fieldname": "modell_spalte",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "websuchen_je_tag",
    "fieldtype": "Int",
-   "label": "Websuchen je Träger und Tag",
+   "label": "Websuchen je Tag und Träger",
    "default": "50",
    "non_negative": 1
   },
   {
-   "fieldname": "column_break_2",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "kostenwarnung_an",
    "fieldtype": "Check",
-   "label": "Warnung bei Kosten",
+   "label": "Kostenwarnung",
    "default": "1"
   },
   {
@@ -118,42 +130,103 @@
   {
    "fieldname": "kostenwarnung",
    "fieldtype": "Currency",
-   "label": "Warnung ab Kosten je Monat (US-Dollar)",
+   "label": "Kostenwarnung je Tag und Träger (US-Dollar)",
    "options": "waehrung",
    "default": "20",
    "non_negative": 1,
    "depends_on": "kostenwarnung_an",
-   "description": "Der Anbieter rechnet in US-Dollar ab."
-  },
-  {
-   "fieldname": "fachquellen_section",
-   "fieldtype": "Section Break",
-   "label": "Fachquellen"
+   "description": "Ab diesem Betrag erscheint eine Warnung. Smart wird dadurch nicht gesperrt."
   },
   {
    "fieldname": "fachquellen",
    "fieldtype": "Small Text",
-   "label": "Fachquellen für die Websuche",
-   "description": "Eine Adresse je Zeile, z. B. arbeitsagentur.de."
+   "label": "Freigegebene Fachquellen",
+   "description": "Eine Adresse je Zeile, zum Beispiel arbeitsagentur.de. Nur hier sucht Smart im Internet."
   },
   {
-   "fieldname": "schluessel_section",
+   "fieldname": "schluessel_tab",
+   "fieldtype": "Tab Break",
+   "label": "Schlüssel"
+  },
+  {
+   "fieldname": "schluessel_smart_section",
    "fieldtype": "Section Break",
-   "label": "Schlüssel des Sprachmodells"
+   "label": "Schlüssel für Smart",
+   "description": "Schlüssel werden nur gespeichert, nie angezeigt. Beim Speichern gehen sie an die Plattform und werden hier sofort wieder gelöscht."
   },
   {
    "fieldname": "schluessel_hinweis",
    "fieldtype": "Data",
-   "label": "Hinterlegt",
+   "label": "Stand",
    "read_only": 1,
-   "no_copy": 1,
-   "description": "Nur die letzten Zeichen. Den Schlüssel setzt die Technik in der Plattform; er läuft nie über das Backoffice."
+   "no_copy": 1
   },
   {
-   "fieldname": "abgleich_section",
+   "fieldname": "schluessel_smart_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "neuer_schluessel_smart",
+   "fieldtype": "Password",
+   "label": "Neuer Schlüssel für Smart",
+   "no_copy": 1,
+   "length": 500,
+   "description": "Der bisherige Schlüssel wird ersetzt."
+  },
+  {
+   "fieldname": "schluessel_pruefstand_section",
    "fieldtype": "Section Break",
-   "label": "Abgleich mit dem Produkt",
-   "collapsible": 1
+   "label": "Schlüssel für den Prüfstand"
+  },
+  {
+   "fieldname": "pruefstand_hinweis",
+   "fieldtype": "Data",
+   "label": "Stand",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "schluessel_pruefstand_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "neuer_schluessel_pruefstand",
+   "fieldtype": "Password",
+   "label": "Neuer Schlüssel für den Prüfstand",
+   "no_copy": 1,
+   "length": 500,
+   "description": "Der bisherige Schlüssel wird ersetzt."
+  },
+  {
+   "fieldname": "anweisungen_tab",
+   "fieldtype": "Tab Break",
+   "label": "Anweisungen"
+  },
+  {
+   "fieldname": "anweisungen_section",
+   "fieldtype": "Section Break",
+   "label": "Anweisungen an Smart",
+   "description": "Neue Fassung: Knopf „Neue Fassung“ oben. Veröffentlicht wird nur mit dem Bericht eines Volllaufs des Prüfstands."
+  },
+  {
+   "fieldname": "aktuelle_fassung",
+   "fieldtype": "Int",
+   "label": "Es gilt Fassung",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "aktueller_text",
+   "fieldtype": "Code",
+   "label": "Geltende Anweisungen",
+   "options": "Markdown",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgleich_tab",
+   "fieldtype": "Tab Break",
+   "label": "Abgleich"
   },
   {
    "fieldname": "uebergabe",
@@ -171,7 +244,7 @@
    "no_copy": 1
   },
   {
-   "fieldname": "column_break_3",
+   "fieldname": "abgleich_spalte",
    "fieldtype": "Column Break"
   },
   {
@@ -199,7 +272,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 12:00:00",
+ "modified": "2026-12-05 15:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC KI Einstellungen",
@@ -237,5 +310,5 @@
    "print": 1
   }
  ],
- "description": "Einstellungen von Smart (KI im Produkt) für alle Träger. Gepflegt hier, gilt im Produkt ab der nächsten Nachricht."
+ "description": "Smart (KI im Produkt): Einstellungen, Schlüssel und Anweisungen. Gepflegt hier, gilt im Produkt ab der nächsten Nachricht."
 }
