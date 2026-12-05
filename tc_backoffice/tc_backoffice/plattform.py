@@ -26,9 +26,10 @@ from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen im
 
 PAKETE = ("basic", "premium", "ultra")
 VORGABE_NAMEN = {"basic": "Basic", "premium": "Premium", "ultra": "Ultra"}
-ANBIETER = {"Claude API": "claude_api", "AWS Bedrock": "bedrock"}
-AUFWAND = {"Niedrig": "niedrig", "Mittel": "mittel", "Hoch": "hoch"}
-BERATER = {"Aus": "aus", "Claude Opus 5.5": "claude-opus-5-5", "Claude Sonnet 5.5": "claude-sonnet-5-5"}
+# Werte wie im Produkt (smart/plattform/einstellungen.ts, plans.ts PLATFORM_SETTING_CATALOG); Beschriftung wie in der Plattform
+ANBIETER = {"Claude-API": "anthropic", "AWS Bedrock": "bedrock"}
+AUFWAND = {"Niedrig": "low", "Mittel": "medium", "Hoch": "high"}
+BERATER = {"Aus": "aus", "Sonnet 5.5": "claude-sonnet-5-5", "Opus 5.5": "claude-opus-5-5"}
 KI = "TC KI Einstellungen"
 # Schlüssel der Aufträge (Feld kundennummer der Warteschlange), je Art genau einer
 SCHLUESSEL_PAKETE, SCHLUESSEL_KI, SCHLUESSEL_ANWEISUNGEN = "pakete", "ki", "anweisungen"
@@ -64,7 +65,10 @@ def dollar(wert_cent: int) -> Decimal:
 
 PAKETE_DT = "TC Pakete"
 AB = {"Sofort": "sofort", "Ab dem nächsten Monatsersten": "monatserster"}
-GRUPPEN = {"personal": "Personal", "teilnehmende": "Teilnehmende", "vertrieb": "Vertrieb", "anbindung": "Anbindung", "ki": "KI"}
+# Bereiche wie auf der Seite „Pakete“ der Plattform (texts.ts, plans.fixed.group.*)
+GRUNDFUNKTIONEN = "Grundfunktionen"
+GRUPPEN = {"personal": "Personal", "teilnehmende": "Teilnehmende", "vertrieb": "Vertrieb und Vermittlung", "anbindung": "Website und Anbindungen", "ki": "KI"}
+WEITERE = "Weitere Funktionen"
 
 
 def pakete_gespeichert(doc):
@@ -85,11 +89,33 @@ def pakete_nutzlast(ab: str) -> dict:
 				"name": doc.get(f"{p}_name"),
 				"beschreibung": doc.get(f"{p}_beschreibung") or None,
 				"stand": doc.get(f"{p}_stand") or 0,
-				"zusatzfunktionen": sorted(z.funktion for z in doc.funktionen if z.get(p)),
+				"zusatzfunktionen": sorted(z["funktion"] for z in _zeilen(doc) if z.get(p) and not z["fest"]),
 			}
 			for p in PAKETE
 		],
+		"grundfunktionen": sorted(z["funktion"] for z in _zeilen(doc) if z["fest"]),
 	}
+
+
+SPALTEN = ("gruppe", "bezeichnung", "funktion", "bereich_zusatz", "fest", *PAKETE)
+
+
+def _zeilen(doc) -> list[dict]:
+	"""Beide Tabellen der Seite Pakete als eine Liste; Zeilen der Grundfunktionen stehen in jedem Paket."""
+	return [
+		# Abgewählte Grundfunktion: als Zusatzfunktion zunächst nur im größten Paket
+		*(
+			{**{k: z.get(k) for k in SPALTEN}, "gruppe": GRUNDFUNKTIONEN, "fest": int(z.get("fest") or 0), **{p: int(bool(z.get("fest")) or p == PAKETE[-1]) for p in PAKETE}}
+			for z in doc.get("grund") or []
+		),
+		*({k: z.get(k) for k in SPALTEN} for z in doc.get("funktionen") or []),
+	]
+
+
+def _verteilen(doc, zeilen: list[dict]):
+	"""Geordnete Zeilen auf „Grundfunktionen“ (fest) und „Zusatzfunktionen“ (mit Haken je Paket) aufteilen."""
+	doc.set("grund", [{k: z.get(k) for k in ("bezeichnung", "funktion", "bereich_zusatz")} | {"fest": 1} for z in zeilen if z["fest"]])
+	doc.set("funktionen", [{k: z.get(k) for k in SPALTEN} for z in zeilen if not z["fest"]])
 
 
 def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
@@ -100,7 +126,7 @@ def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	if not eintraege:
 		return False
 	ziel = {p: set((e.get("geplant") or e).get("zusatzfunktionen") or []) for p, e in eintraege.items()}
-	werte = {"grundfunktionen": "\n".join(f.get("name") or f["schluessel"] for f in antwort.get("grundfunktionen") or [])}
+	werte = {}
 	geplant = []
 	for p, e in eintraege.items():
 		werte.update(
@@ -109,21 +135,43 @@ def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 		if e.get("geplant"):
 			geplant.append(_("{0} ab {1}").format(e.get("name") or p, frappe.format(e["geplant"]["ab"], "Date")))
 	werte["geplant"] = ", ".join(geplant)
-	zeilen = [
-		{"gruppe": GRUPPEN.get(f.get("gruppe"), f.get("gruppe") or ""), "bezeichnung": f.get("name") or f["schluessel"], "funktion": f["schluessel"], **{p: int(f["schluessel"] in ziel.get(p, set())) for p in PAKETE}}
-		for f in antwort.get("zusatzfunktionen") or []
-	]
+	# Wie in der Plattform: zuerst die Grundfunktionen (fest in jedem Paket), dann die Zusatzfunktionen je Bereich
+	# Geplante Grundfunktionen gehen vor (wie bei den Paketen: angezeigt wird der zuletzt gespeicherte Inhalt)
+	alle = {f["schluessel"]: f for f in [*(antwort.get("grundfunktionen") or []), *(antwort.get("zusatzfunktionen") or [])]}
+	grund = set((antwort.get("grundfunktionen_geplant") or {}).get("liste") or [f["schluessel"] for f in antwort.get("grundfunktionen") or []])
+	zeilen = funktionen_ordnen([
+		{
+			"bezeichnung": f.get("name") or k, "funktion": k, "bereich_zusatz": f.get("gruppe") or "", "fest": int(k in grund),
+			**{p: int(k in grund or k in ziel.get(p, set())) for p in PAKETE},
+		}
+		for k, f in alle.items()
+	])
 	doc = frappe.get_single(PAKETE_DT)
-	alt_zeilen = [{k: z.get(k) for k in ("gruppe", "bezeichnung", "funktion", *PAKETE)} for z in doc.funktionen]
-	geaendert = any(_ungleich(doc.get(k), v) for k, v in werte.items()) or alt_zeilen != zeilen or doc.uebergabe != IM_PRODUKT
+	geaendert = any(_ungleich(doc.get(k), v) for k, v in werte.items()) or _zeilen(doc) != [{k: z.get(k) for k in SPALTEN} for z in zeilen] or doc.uebergabe != IM_PRODUKT
 	doc.update(werte)
-	doc.set("funktionen", zeilen)
+	_verteilen(doc, zeilen)
 	# Die Wahl „gilt ab“ gilt nur für die eine Änderung; danach wieder die Vorgabe der Plattform
 	doc.gilt_ab = "Ab dem nächsten Monatsersten"
 	doc.uebergabe, doc.letzter_fehler, doc.abgeglichen_am = IM_PRODUKT, "", now_datetime()
 	doc.flags.tc_abgleich = True
 	doc.save(ignore_permissions=True)
 	return geaendert
+
+
+def funktionen_ordnen(zeilen: list) -> list:
+	"""Reihenfolge der Tabelle wie die Seite „Pakete“ der Plattform: Grundfunktionen, dann die Bereiche der
+	Zusatzfunktionen in der Reihenfolge des Produkts, zuletzt „Weitere Funktionen“; innerhalb in der bisherigen Folge."""
+	reihe = list(GRUPPEN)
+
+	def rang(z):
+		if z.get("fest"):
+			return -1
+		bereich = z.get("bereich_zusatz") or ""
+		return reihe.index(bereich) if bereich in reihe else len(reihe)
+
+	for z in zeilen:
+		z["gruppe"] = GRUNDFUNKTIONEN if z.get("fest") else GRUPPEN.get(z.get("bereich_zusatz") or "", WEITERE)
+	return sorted(zeilen, key=rang)
 
 
 def vorgabe() -> dict:
@@ -139,11 +187,11 @@ def pakete_anlegen():
 	Mit eingeschaltetem Produkt-Dienst wird dessen Stand gelesen; sonst bleibt die Vorgabe sichtbar (Übergabe leer, Stand 0),
 	bis „Aus dem Produkt laden“ sie ersetzt."""
 	doc = frappe.get_single(PAKETE_DT)
-	if doc.funktionen and all(doc.get(f"{p}_name") for p in PAKETE):
+	if doc.get("grund") and all(doc.get(f"{p}_name") for p in PAKETE):
 		return
 	if dienst_aktiv("produkt"):
 		try:
-			if pakete_uebernehmen(aufruf("GET", "/pakete")[1] or {}, erzwingen=True) or frappe.get_single(PAKETE_DT).funktionen:
+			if pakete_uebernehmen(aufruf("GET", "/pakete")[1] or {}, erzwingen=True) or frappe.get_single(PAKETE_DT).get("grund"):
 				return
 		except ProduktFehler:
 			pass
@@ -170,9 +218,20 @@ def pakete_pruefen(doc):
 			frappe.throw(_("Die Beschreibung hat höchstens 500 Zeichen."))
 	if doc.flags.tc_abgleich:
 		return
-	schluessel = [z.funktion for z in doc.funktionen]
+	zeilen = _zeilen(doc)
+	schluessel = [z["funktion"] for z in zeilen]
 	if len(schluessel) != len(set(schluessel)):
 		frappe.throw(_("Jede Funktion steht nur einmal in der Tabelle."))
+	# Der Haken „Grundfunktion“ verschiebt zwischen den Tabellen. Eine neue Grundfunktion steht in allen Paketen, eine neue
+	# Zusatzfunktion ohne Haken zunächst nur im größten Paket.
+	for z in zeilen:
+		if z["fest"]:
+			z.update({p: 1 for p in PAKETE})
+		elif not any(z.get(p) for p in PAKETE):
+			z[PAKETE[-1]] = 1
+	if not any(z["fest"] for z in zeilen):
+		frappe.throw(_("Mindestens eine Funktion muss Grundfunktion sein."))
+	_verteilen(doc, funktionen_ordnen(zeilen))
 	for z in doc.funktionen:
 		for klein, gross in zip(PAKETE, PAKETE[1:]):
 			if z.get(klein) and not z.get(gross):
@@ -261,7 +320,7 @@ def ki_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	warnung = e.get("kostenwarnung_cent")
 	werte = {
 		"aktiv": int(bool(e.get("aktiv"))),
-		"anbieter": rueckwaerts(ANBIETER, e.get("anbieter")) or "Claude API",
+		"anbieter": rueckwaerts(ANBIETER, e.get("anbieter")) or "Claude-API",
 		"modell": e.get("modell") or "",
 		"region": e.get("region") or "",
 		"fachquellen": "\n".join(e.get("fachquellen") or []),

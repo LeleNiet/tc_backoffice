@@ -259,10 +259,15 @@ paths:
       operationId: paketeSpeichern
       summary: Inhalt der drei Pakete speichern (Recht pakete.pflegen)
       description: |
-        Immer alle drei Pakete. Grundfunktionen gehören zu jedem Paket und werden nicht mitgesandt. Das kleinere Paket muss
-        im größeren enthalten sein (basic ⊆ premium ⊆ ultra), sonst 422 `paket_reihenfolge`; ein unbekannter Schlüssel
-        ergibt 422 `funktion_unbekannt`. Geänderte Zusatzfunktionen gelten `sofort` oder ab dem nächsten Monatsersten
-        (`monatserster`); Name und Beschreibung gelten sofort. Ein unverändertes Paket bleibt unberührt.
+        Immer alle drei Pakete. Funktionsschlüssel sind die des Funktionskatalogs im Produkt (`FEATURE_CATALOG`).
+        `grundfunktionen` (optional) legt fest, welche Funktionen fest in jedem Paket stehen; so wird eine Grundfunktion
+        zur Zusatzfunktion und umgekehrt. Fehlt das Feld, bleiben die Grundfunktionen, wie sie sind. Eine Grundfunktion
+        steht nie in `zusatzfunktionen` eines Pakets (422 `grundfunktion_im_paket`). Das kleinere Paket muss im größeren
+        enthalten sein (basic ⊆ premium ⊆ ultra), sonst 422 `paket_reihenfolge`; ein unbekannter Schlüssel ergibt 422
+        `funktion_unbekannt`. Geänderte Grund- und Zusatzfunktionen gelten `sofort` oder ab dem nächsten Monatsersten
+        (`monatserster`); Name und Beschreibung gelten sofort. Andere Grundfunktionen ändern alle drei Pakete (je Stand + 1),
+        sonst bleibt ein unverändertes Paket unberührt. Paketnamen im Vertrag: basic, premium, ultra = Stufen STANDARD,
+        PREMIUM, ULTRA im Produkt.
       requestBody:
         required: true
         content:
@@ -272,6 +277,7 @@ paths:
               required: [ab, pakete]
               properties:
                 ab: {type: string, enum: [sofort, monatserster]}
+                grundfunktionen: {type: array, items: {type: string}, description: Schlüssel der Funktionen fest in jedem Paket}
                 pakete:
                   type: array
                   minItems: 3
@@ -299,7 +305,7 @@ paths:
       operationId: kiSpeichern
       summary: Einstellungen von Smart speichern, einschließlich Schalter an/aus und neuer Schlüssel (Recht ki.pflegen)
       description: |
-        Ein Aufruf, eine Transaktion. Einschalten verlangt bei `claude_api` einen in der Plattform hinterlegten Schlüssel
+        Ein Aufruf, eine Transaktion. Einschalten verlangt bei `anthropic` einen in der Plattform hinterlegten Schlüssel
         (409 `ki_schluessel_fehlt`), bei `bedrock` eine Region in der EU (422 `ki_bedrock_region`), ein zulässiges Modell
         (422 `ki_bedrock_modell`) und den Zugang auf dem Server (409 `ki_bedrock_zugang_fehlt`). Eine ungültige Fachquelle
         lehnt alles ab (422 `fachquelle_ungueltig`). Ein mitgesandter neuer Schlüssel (`schluessel_neu`) ersetzt den
@@ -533,13 +539,22 @@ components:
       properties:
         schluessel: {type: string}
         name: {type: string}
-        gruppe: {type: string, description: nur bei Zusatzfunktionen}
+        gruppe:
+          type: [string, 'null']
+          enum: [personal, teilnehmende, vertrieb, anbindung, ki, null]
+          description: Bereich als Zusatzfunktion (PLAN_EXTRA_GROUPS); null = „Weitere Funktionen“. Auch bei Grundfunktionen gesetzt.
     PaketUebersicht:
       type: object
       required: [grundfunktionen, zusatzfunktionen, pakete]
       properties:
-        grundfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}}
-        zusatzfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}}
+        grundfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}, description: heute fest in jedem Paket}
+        zusatzfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}, description: alle übrigen Funktionen des Katalogs}
+        grundfunktionen_geplant:
+          type: [object, 'null']
+          description: gespeicherte, noch nicht geltende Grundfunktionen
+          properties:
+            ab: {type: string, format: date}
+            liste: {type: array, items: {type: string}}
         pakete:
           type: array
           items:
@@ -564,14 +579,14 @@ components:
       properties:
         stand: {type: [string, 'null'], description: Kennung des gelesenen Eintrags, null vor dem ersten Speichern}
         aktiv: {type: boolean, description: Smart für alle Träger an}
-        anbieter: {type: string, enum: [claude_api, bedrock]}
+        anbieter: {type: string, enum: [anthropic, bedrock], description: wie im Produkt (Claude-API bzw. AWS Bedrock)}
         modell: {type: string}
         region: {type: [string, 'null'], description: nur bei bedrock, Region in der EU}
         fachquellen: {type: array, items: {type: string}, maxItems: 100}
-        websuchen_je_tag: {type: integer, minimum: 0, description: je Träger und Tag}
-        kostenwarnung_cent: {type: [integer, 'null'], minimum: 0, description: US-Cent je Monat, null ohne Warnung}
-        aufwand: {type: string, enum: [niedrig, mittel, hoch]}
-        berater: {type: string, enum: [aus, claude-opus-5-5, claude-sonnet-5-5]}
+        websuchen_je_tag: {type: integer, minimum: 0, maximum: 100000, description: je Träger und Tag}
+        kostenwarnung_cent: {type: [integer, 'null'], minimum: 0, maximum: 100000000, description: US-Cent je Tag und Träger, null ohne Warnung}
+        aufwand: {type: string, enum: [low, medium, high], description: Plattform-Einstellung smart.aufwand}
+        berater: {type: string, enum: [aus, claude-opus-5-5, claude-sonnet-5-5], description: Plattform-Einstellung smart.berater}
         schluessel_neu:
           type: object
           writeOnly: true

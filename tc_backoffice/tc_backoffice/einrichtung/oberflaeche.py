@@ -77,6 +77,7 @@ def einrichten():
 	from tc_backoffice.einrichtung.plattform import titel_uebersetzen
 
 	titel_uebersetzen(TITEL)
+	startseite()
 	name = f"TEST {NAME}" if ist_test() else NAME
 	_setzen("Website Settings", {"app_name": name, "app_logo": LOGO, "favicon": SYMBOL})
 	_setzen("Navbar Settings", {"app_logo": LOGO})
@@ -92,6 +93,24 @@ def einrichten():
 		)
 	elif frappe.db.get_single_value("Navbar Settings", "announcement_widget") == TEST_BAND:
 		_setzen("Navbar Settings", {"announcement_widget": ""})
+
+
+STARTSEITE = "App Control Übersicht"
+
+
+def startseite():
+	"""Übersicht der Startseite von App Control (Gruppen als Karten mit Symbol, je Eintrag eine Unterzeile) als Custom HTML
+	Block aus den Dateien in `einrichtung/startseite/`. Der Workspace bindet ihn unter den Kennzahlen ein."""
+	ordner = frappe.get_app_path("tc_backoffice", "einrichtung", "startseite")
+	inhalt = {feld: open(f"{ordner}/uebersicht.{endung}", encoding="utf-8").read() for feld, endung in (("html", "html"), ("style", "css"), ("script", "js"))}
+	if frappe.db.exists("Custom HTML Block", STARTSEITE):
+		block = frappe.get_doc("Custom HTML Block", STARTSEITE)
+		if all(block.get(k) == v for k, v in inhalt.items()) and not block.private:
+			return
+		block.update({**inhalt, "private": 0})
+		block.save(ignore_permissions=True)
+	else:
+		frappe.get_doc({"doctype": "Custom HTML Block", "__newname": STARTSEITE, **inhalt, "private": 0}).insert(ignore_permissions=True, set_name=STARTSEITE)
 
 
 # Reihenfolge der Kacheln von links nach rechts (Wunsch Nutzer 5.12.2026); Arbeitszeit war nicht
