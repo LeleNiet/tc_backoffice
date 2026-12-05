@@ -23,7 +23,6 @@ KACHELN = {
 	"hrms": {"app_title": "Personalwesen"},
 	"working_time": {"app_title": "Arbeitszeit", "app_logo_url": MARKE + "kachel-arbeitszeit.svg"},
 	"sipgate": {"app_title": "sipgate", "app_logo_url": MARKE + "kachel-sipgate.svg"},
-	"raven": {"app_title": "Nachrichten"},
 	"insights": {"app_title": "Auswertungen"},
 }
 SYMBOL = "/assets/tc_backoffice/images/marke/favicon.svg"
