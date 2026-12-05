@@ -25,5 +25,18 @@ frappe.ui.form.on("TC KI Einstellungen", {
 			__("Anweisungen")
 		);
 		frm.add_custom_button(__("Alle Fassungen"), () => frappe.set_route("List", "TC KI Anweisung"), __("Anweisungen"));
+		// Wie in der Plattform je Schlüssel: Das Produkt prüft den dort hinterlegten Schlüssel, geändert wird nichts
+		if (frappe.user.has_role(["System Manager", "TC Technik"])) {
+			const testen = (art, label) =>
+				frm.add_custom_button(__(label), () =>
+					frappe.call({ method: "tc_backoffice.plattform.verbindung_testen", args: { art }, freeze: true, freeze_message: __("Verbindung wird geprüft …") }).then((r) => {
+						const e = r.message || {};
+						frappe.msgprint({ title: __("Verbindung testen"), message: frappe.utils.escape_html(e.meldung || ""), indicator: e.ok ? "green" : "red" });
+					}),
+					__("Verbindung testen")
+				);
+			testen("smart", "Schlüssel für Smart");
+			testen("pruefstand", "Schlüssel für den Prüfstand");
+		}
 	},
 });

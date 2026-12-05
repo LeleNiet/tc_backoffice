@@ -99,6 +99,61 @@ class TestProdukt(IntegrationTestCase):
 		self.assertEqual(auftrag.status, "Fehler")
 		self.assertIn("409", auftrag.letzter_fehler)
 
+	def test_falscher_schluessel_ist_nicht_endgueltig(self):
+		"""401 und 403 sind kein Fehler des Auftrags: Er wartet und läuft weiter, sobald der Zugang stimmt."""
+		frappe.cache.delete_value("tc_produkt_zugang_gemeldet")
+		name = produkt.mandant_anlegen(kunde("Testträger Zugang"), "zugang", "basic", "manuell", "Eva Test", "eva@traeger-zugang.invalid")
+		with patch.dict(os.environ, {"TC_PRODUKT_SCHLUESSEL": "falsch"}), patch("tc_backoffice.produkt._alarm") as alarm:
+			auftrag = ausfuehren(name)
+			self.assertEqual(auftrag.status, "Offen")
+			self.assertIn("401", auftrag.letzter_fehler)
+			self.assertEqual(ausfuehren(name).status, "Offen")
+			# Die Technik erfährt es sofort, aber nicht je Auftrag und Versuch
+			self.assertEqual(alarm.call_count, 1)
+		self.assertEqual(ausfuehren(name).status, "Erledigt")
+		frappe.cache.delete_value("tc_produkt_zugang_gemeldet")
+
+	def test_anschrift_aus_dem_deal_geht_ans_produkt(self):
+		"""Anschrift und Rechtliches vom Deal: an das Produkt (Träger anlegen) und als Rechnungsanschrift an den Kunden."""
+		d = deal(organization_name="Testträger Anschrift", email="gf@traeger-anschrift.invalid")
+		d.update({"status": "Demo", "tc_einwaende": "x", "tc_wettbewerber": "y", "tc_entscheidungsweg": "z"})
+		d.save()
+		d.update(
+			{
+				"status": "Vertrag", **vertrag_felder(), "tc_kurzname": "anschrift",
+				"tc_strasse": "Musterstraße 1", "tc_plz": "10115", "tc_ort": "Berlin", "tc_telefon": "030 1234567",
+				"tc_traeger_email": "info@traeger-anschrift.invalid",
+				"tc_rechtsform": "gGmbH", "tc_registergericht": "Amtsgericht Berlin", "tc_registernummer": "HRB 1",
+			}
+		)
+		d.save()
+		d.status = "Gewonnen"
+		d.save()
+		k = frappe.db.get_value("Customer", {"tc_crm_deal": d.name}, "name")
+		name = frappe.db.get_value("TC Produktauftrag", {"kunde": k, "art": "mandant_anlegen"}, "name")
+		nutzlast = json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))
+		self.assertEqual(
+			nutzlast["hauptsitz"],
+			{"strasse": "Musterstraße 1", "plz": "10115", "ort": "Berlin", "email": "info@traeger-anschrift.invalid", "telefon": "030 1234567"},
+		)
+		self.assertEqual(nutzlast["rechtliches"], {"rechtsform": "gGmbH", "registergericht": "Amtsgericht Berlin", "registernummer": "HRB 1"})
+		self.assertEqual(ausfuehren(name).status, "Erledigt")
+		adresse = frappe.db.get_value("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": k}, "parent")
+		self.assertEqual(
+			frappe.db.get_value("Address", adresse, ["address_line1", "pincode", "city", "address_type", "email_id"]),
+			("Musterstraße 1", "10115", "Berlin", "Billing", "info@traeger-anschrift.invalid"),
+		)
+		# Wiederholung legt weder Kunde noch Anschrift doppelt an
+		produkt.gewonnen(d)
+		self.assertEqual(frappe.db.count("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": k}), 1)
+
+	def test_ohne_anschrift_bleibt_die_nutzlast_wie_bisher(self):
+		name = produkt.mandant_anlegen(kunde("Testträger Ohne Anschrift"), "ohne-anschrift", "basic", "manuell", "Eva Test", "eva@traeger-ohne.invalid")
+		nutzlast = json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))
+		self.assertNotIn("hauptsitz", nutzlast)
+		self.assertNotIn("rechtliches", nutzlast)
+		self.assertEqual(produkt.anschrift_des_deals(frappe._dict(tc_strasse="Musterstraße 1", tc_rechtsform="GmbH")), {})
+
 	def test_ausgeschaltet_bleibt_offen(self):
 		frappe.db.set_single_value("TC Einstellungen", "produkt_aktiv", 0)
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")

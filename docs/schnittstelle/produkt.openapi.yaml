@@ -182,6 +182,12 @@ paths:
     get:
       operationId: aenderungen
       summary: Alle Mandanten, die sich seit einem Zeitpunkt geändert haben, in einem Aufruf (Recht mandant.lesen)
+      description: |
+        Geliefert wird jeder Mandant mit `geaendert_am` >= `seit`, ohne `seit` alle. `geaendert_am` ändert sich mit jedem
+        Feld der Antwort, auch mit Zahlen, Standorten, Einrichtungsstand, Einladung, erster UE und einem Paket, das an
+        seinem Stichtag gilt. `bis` ist der Zeitpunkt, bis zu dem die Antwort sicher vollständig ist (höchstens der Beginn
+        des Aufrufs); eine Änderung, die erst danach festgeschrieben wird, trägt ein `geaendert_am` >= `bis` und kommt beim
+        nächsten Aufruf. Das Backoffice holt zusätzlich einmal am Tag alle Mandanten ohne `seit`.
       parameters:
         - {name: seit, in: query, required: false, schema: {type: string, format: date-time}, description: ohne Angabe alle}
       responses:
@@ -205,6 +211,8 @@ paths:
       description: |
         Zählung nach Erfassungszeitpunkt im UE-Journal, Buchungen minus Stornos, ohne übernommene UE
         (Quelle Migration) und ohne Testträger. Das Paket ist das am Tag der UE gültige.
+        Entscheidung 5.12.2026: UE aus Kursen zählen wie UE aus dem Coaching. UE, die der Träger als
+        „nicht abrechenbar“ markiert hat, zählen nicht.
         Die Antwort eines abgelaufenen Monats ändert sich nicht mehr (Journal nur fortgeschrieben).
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Nutzung'}}}}
@@ -224,6 +232,10 @@ paths:
     post:
       operationId: neuigkeitAnlegen
       summary: Eintrag „Was ist neu?“ anlegen oder ändern, Entwurf (Recht neuigkeiten.pflegen)
+      description: |
+        `schluessel` ist die Nummer des Eintrags im Backoffice; das Produkt führt ihn an seinem Eintrag mit. Derselbe
+        Schlüssel ändert den vorhandenen Eintrag, solange er Entwurf ist (sonst 409). Regeln des Produkts: Titel einzeilig,
+        reiner Text ohne Steuerzeichen und ohne E-Mail-Adressen, `funktion` aus `GET /funktionen` (sonst 422).
       requestBody:
         required: true
         content:
@@ -231,6 +243,8 @@ paths:
             schema: {$ref: '#/components/schemas/Neuigkeit'}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Neuigkeit'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
   /neuigkeiten/{schluessel}/{aktion}:
     parameters:
       - {name: schluessel, in: path, required: true, schema: {type: string}}
@@ -238,6 +252,10 @@ paths:
     post:
       operationId: neuigkeitAktion
       summary: Eintrag veröffentlichen oder zurückziehen (Recht neuigkeiten.pflegen)
+      description: |
+        Wiederholbar: Ist der Eintrag schon im gewünschten Zustand, antwortet das Produkt mit 200. `veroeffentlichen`
+        gilt für einen Entwurf und für einen zurückgezogenen Eintrag (im Produkt: wieder Entwurf, dann veröffentlichen;
+        der Eintrag gilt danach wieder als ungelesen).
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Neuigkeit'}}}}
         '404': {$ref: '#/components/responses/Fehler'}
@@ -245,6 +263,13 @@ paths:
     put:
       operationId: wartungSetzen
       summary: Geplante Aktualisierung eintragen oder ändern (Recht wartung.pflegen)
+      description: |
+        Das Produkt kennt genau ein Zeitfenster; ein neues ersetzt das bisherige. Es rechnet in Ortszeit Europe/Berlin auf
+        die Minute, der Anlass ist dort immer „Aktualisierung“ (`update`). Das Fenster dauert höchstens 24 Stunden, der
+        Hinweis hat höchstens 200 Zeichen und enthält keine E-Mail-Adresse und keine Telefonnummer (sonst 422).
+        `vorlauf_stunden` ist die Plattform-Einstellung „Vorlauf der Ankündigung“ (`platform.maintenance_lead_hours`,
+        1 bis 168 Stunden): so lange vor dem Beginn sehen die Träger die Ankündigung. Fehlt der Wert, bleibt die
+        Einstellung, wie sie ist; die Antwort nennt immer den geltenden Wert.
       requestBody:
         required: true
         content:
@@ -252,6 +277,7 @@ paths:
             schema: {$ref: '#/components/schemas/Wartung'}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Wartung'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
     delete:
       operationId: wartungAbsagen
       summary: Geplante Aktualisierung absagen (Recht wartung.pflegen)
@@ -364,6 +390,44 @@ paths:
       responses:
         '200': {description: gespeichert, content: {application/json: {schema: {$ref: '#/components/schemas/KiStand'}}}}
         '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /ki/verbindung-testen:
+    post:
+      operationId: kiVerbindungTesten
+      summary: Hinterlegten Schlüssel mit einer kleinen Anfrage an das Sprachmodell prüfen (Recht ki.pflegen)
+      description: |
+        Wie der Knopf „Verbindung testen“ der Plattform, je Schlüssel (`smart` oder `pruefstand`). Ändert nichts und
+        überträgt keinen Schlüssel. Die Antwort ist immer 200: `ok` mit Modell und Dauer oder `ok: false` mit dem Grund.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [art]
+              properties:
+                art: {type: string, enum: [smart, pruefstand]}
+      responses:
+        '200': {description: Ergebnis der Probe, content: {application/json: {schema: {$ref: '#/components/schemas/KiVerbindung'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /ki/anweisungen/pruefung:
+    post:
+      operationId: kiPruefstandBewerten
+      summary: Bericht des Prüfstands bewerten, ohne etwas zu veröffentlichen (Recht ki.pflegen)
+      description: |
+        Dieselbe Bewertung wie beim Veröffentlichen, je Ziel mit Ist und Soll. Ändert nichts. Ein Bericht, der kein
+        Objekt ist, ergibt 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pruefstand]
+              properties:
+                pruefstand: {type: object, description: Zahlen aus dem Bericht des Prüfstands, nie Inhalte}
+      responses:
+        '200': {description: bewertet, content: {application/json: {schema: {$ref: '#/components/schemas/KiBewertung'}}}}
         '422': {$ref: '#/components/responses/Fehler'}
   /ki/anweisungen:
     get:
@@ -482,8 +546,9 @@ paths:
                 ziel: {type: string, enum: [aktiv, test]}
                 stand: {type: string}
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [zustand], properties: {zustand: {type: string, enum: [aktiv, test, gesperrt]}}}}}}
         '409': {description: 'schon_gesperrt, nicht_gesperrt, kein_testtraeger, stand_veraltet', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
   /mandanten/{kundennummer}/zugang:
     parameters:
       - {$ref: '#/components/parameters/Kundennummer'}
@@ -559,6 +624,7 @@ paths:
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Antrag'}}}}
         '403': {description: 'nicht_angefragt, nicht_antragsteller', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
         '409': {description: 'own_account, nicht_offen', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
   /mandanten/{kundennummer}/loeschbestaetigung:
     parameters:
@@ -567,7 +633,7 @@ paths:
       operationId: loeschbestaetigungLesen
       summary: Löschbestätigung eines gelöschten Trägers (Zeitpunkt, beide Personen, Zähler)
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Loeschbestaetigung'}}}}
         '409': {description: nicht_geloescht, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
   /mandanten/{kundennummer}/verwaltung:
     parameters:
@@ -576,7 +642,17 @@ paths:
       operationId: verwaltungVorschau
       summary: „Verwaltende Person wiederherstellen“, Vorschau (Anzahl, alle Rechte, nötig)
       responses:
-        '200': {description: ok}
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verwaltende, alle_rechte, noetig]
+                properties:
+                  verwaltende: {type: integer, minimum: 0}
+                  alle_rechte: {type: boolean}
+                  noetig: {type: boolean}
     post:
       operationId: verwaltungEinsetzen
       summary: Verwaltende Person einsetzen (neues Konto oder vorhandenes Konto des Trägers)
@@ -593,8 +669,9 @@ paths:
                 email: {type: string, format: email}
                 konto_id: {type: string, format: uuid}
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [verwaltende], properties: {verwaltende: {type: integer}}}}}}
         '409': {description: nicht_noetig, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
   /mandanten/{kundennummer}/vorlagenrollen:
     parameters:
       - {$ref: '#/components/parameters/Kundennummer'}
@@ -602,12 +679,12 @@ paths:
       operationId: vorlagenVorschau
       summary: Rolle „Geschäftsführung“ ergänzen, Vorschau (Rollen, neue Rechte)
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Vorlagenrollen'}}}}
     post:
       operationId: vorlagenAbgleichen
       summary: Neue Rechte in den Vorlagenrollen ergänzen; bewusst entzogene bleiben entzogen
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Vorlagenrollen'}}}}
   /mandanten/{kundennummer}/uebernahme/bericht:
     parameters:
       - {$ref: '#/components/parameters/Kundennummer'}
@@ -615,19 +692,19 @@ paths:
       operationId: uebernahmeBericht
       summary: Bericht der Datenübernahme als CSV (nur Zähler und Zustände)
       responses:
-        '200': {description: ok, content: {application/json: {schema: {type: object, properties: {dateiname: {type: string}, csv: {type: string}}}}}}
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [dateiname, csv], properties: {dateiname: {type: string}, csv: {type: string}}}}}}
   /ki/nutzung:
     get:
       operationId: kiNutzung
       summary: KI-Übersicht (Recht ki.lesen) – Anfragen, Kosten (Mikro-US-Dollar), Websuchen des Monats und des Vormonats, je Träger, Verlauf 14 Tage
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiNutzung'}}}}
   /ki/meldungen:
     get:
       operationId: kiMeldungen
       summary: Gemeldete Antworten von Smart (Frage, Antwort, Grund, Notiz; keine Personen)
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/KiMeldung'}}}}}
   /ki/meldungen/{id}/erledigt:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -635,21 +712,58 @@ paths:
       operationId: kiMeldungErledigen
       summary: Meldung als erledigt markieren (Recht ki.pflegen)
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiMeldung'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
   /ki/rueckmeldungen:
     get:
       operationId: kiRueckmeldungen
       summary: Rückmeldungen über Smart, bereinigt, mit Gruppen ähnlicher Rückmeldungen
       responses:
-        '200': {description: ok}
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [eintraege, gruppen]
+                properties:
+                  eintraege: {type: array, items: {$ref: '#/components/schemas/Rueckmeldung'}}
+                  gruppen:
+                    type: array
+                    items:
+                      type: object
+                      required: [nr, titel, art, anzahl, traeger]
+                      properties:
+                        nr: {type: integer}
+                        titel: {type: string}
+                        art: {type: string}
+                        seite: {type: [string, 'null']}
+                        anzahl: {type: integer}
+                        traeger: {type: integer, description: Zahl der Träger in der Gruppe}
   /ki/rueckmeldungen/{id}/bearbeiten:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: kiRueckmeldungBearbeiten
       summary: Zustand, Grund der Ablehnung, Eintrag in „Was ist neu?“, Priorität 1–5, Bereich, Umfang (mit version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zustand, version]
+              properties:
+                zustand: {type: string, enum: [NEU, ANGENOMMEN, ERLEDIGT, ABGELEHNT, ZURUECKGEZOGEN]}
+                version: {type: integer, minimum: 1}
+                prioritaet: {type: [integer, 'null'], minimum: 1, maximum: 5}
+                ablehnungsgrund: {type: [string, 'null'], enum: [nicht_umsetzbar, doppelt, kein_fehler, sonstiges, null], description: Pflicht bei ABGELEHNT}
+                modul: {type: [string, 'null']}
+                groesse: {type: [string, 'null']}
+                was_ist_neu: {type: [string, 'null'], description: 'Schlüssel des Eintrags in „Was ist neu?“'}
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Rueckmeldung'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
         '409': {description: stand_veraltet, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
         '422': {$ref: '#/components/responses/Fehler'}
   /ki/rueckmeldungen/{id}/loeschen:
@@ -658,26 +772,57 @@ paths:
     post:
       operationId: kiRueckmeldungLoeschen
       summary: Rückmeldung löschen, mit Grund (im Protokoll bleiben Art und Zustand)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grund]
+              properties:
+                grund: {type: string, maxLength: 500}
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [geloescht], properties: {geloescht: {type: boolean}}}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
   /ki/rueckmeldungen/paket:
     post:
       operationId: kiRueckmeldungenPaket
       summary: „Als Paket ausgeben“ – gewählte Rückmeldungen als JSON (1 bis 200)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
       responses:
-        '200': {description: ok}
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [erstellt_am, anzahl, eintraege]
+                properties:
+                  erstellt_am: {type: string, format: date-time}
+                  anzahl: {type: integer}
+                  eintraege: {type: array, items: {$ref: '#/components/schemas/Rueckmeldung'}}
+        '422': {$ref: '#/components/responses/Fehler'}
   /loeschprobelauf:
     get:
       operationId: loeschprobelauf
       summary: Löschprobelauf (Recht loeschprobelauf.lesen) – zählt jetzt, was nach den Fristen fällig wäre; ändert nichts
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Loeschprobelauf'}}}}
   /betreiber:
     get:
       operationId: betreiberLesen
       summary: Betreiberkonten (Name, E-Mail, Zwei-Faktor, zuletzt angemeldet, aktiv, eigenes Konto des Dienstkontos); Anlegen gibt es nicht
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Betreiberkonto'}}}}}
   /betreiber/{id}/deaktivieren:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -685,7 +830,8 @@ paths:
       operationId: betreiberDeaktivieren
       summary: Betreiberkonto deaktivieren (Recht betreiber.verwalten)
       responses:
-        '200': {description: ok}
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Betreiberkonto'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
         '409': {description: 'eigenes_konto, letztes_konto', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
 components:
   securitySchemes:
@@ -703,6 +849,123 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Fehler'}
   schemas:
+    Loeschbestaetigung:
+      type: object
+      required: [kurzname, geloescht_am, beantragt_von, freigegeben_von, zahlen]
+      properties:
+        kurzname: {type: string}
+        geloescht_am: {type: string, format: date-time}
+        beantragt_von: {type: string}
+        freigegeben_von: {type: string}
+        zahlen: {type: object, description: 'nur Zähler (Konten, Dateien, Zeilen)'}
+    Vorlagenrollen:
+      type: object
+      required: [rollen, neue_rechte]
+      properties:
+        rollen: {type: integer, description: Zahl der Vorlagenrollen mit fehlenden Rechten}
+        neue_rechte: {type: integer}
+    KiNutzung:
+      type: object
+      required: [monat, summe, vormonat, traeger_mit_nutzung, traeger_gesamt, je_traeger, verlauf]
+      properties:
+        monat: {type: string, pattern: '^\d{4}-\d{2}$'}
+        global_modell: {type: string}
+        global_aktiv: {type: boolean}
+        summe: {$ref: '#/components/schemas/KiSumme'}
+        vormonat: {$ref: '#/components/schemas/KiSumme'}
+        traeger_mit_nutzung: {type: integer}
+        traeger_gesamt: {type: integer}
+        je_traeger:
+          type: array
+          items:
+            type: object
+            required: [kundennummer, name, paket, aktiv, modell, anfragen, kosten_mikro_usd, anteil]
+            properties:
+              kundennummer: {type: string}
+              name: {type: string}
+              paket: {type: string}
+              aktiv: {type: boolean}
+              modell: {type: string}
+              anfragen: {type: integer}
+              kosten_mikro_usd: {type: integer}
+              anteil: {type: number, description: Anteil an allen Anfragen in Prozent}
+        verlauf:
+          type: array
+          description: 14 Tage, ältester zuerst
+          items: {type: object, required: [tag, anfragen], properties: {tag: {type: string, format: date}, anfragen: {type: integer}}}
+    KiSumme:
+      type: object
+      required: [anfragen, kosten_mikro_usd, websuchen]
+      properties:
+        anfragen: {type: integer}
+        kosten_mikro_usd: {type: integer}
+        websuchen: {type: integer}
+    KiMeldung:
+      type: object
+      description: Gemeldete Antwort von Smart. Keine Namen und keine Kennungen von Personen beim Träger.
+      required: [id, kundennummer, grund, frage, antwort, erstellt_am, erledigt]
+      properties:
+        id: {type: string, format: uuid}
+        kundennummer: {type: [string, 'null']}
+        traeger: {type: string}
+        grund: {type: string, enum: [sachlich_falsch, unvollstaendig, nicht_hilfreich, falsche_aktion, ton_unpassend, sonstiges]}
+        frage: {type: string}
+        antwort: {type: string}
+        notiz: {type: [string, 'null']}
+        erstellt_am: {type: string, format: date-time}
+        erledigt: {type: boolean}
+    Rueckmeldung:
+      type: object
+      description: Rückmeldung über Smart, bereinigt. Keine Namen und keine Kennungen von Personen beim Träger.
+      required: [id, kundennummer, art, angaben, zustand, version, erstellt_am]
+      properties:
+        id: {type: string, format: uuid}
+        kundennummer: {type: [string, 'null']}
+        traeger: {type: string}
+        art: {type: string, enum: [fehler, fehlende_funktion, bedienung_unklar, frage]}
+        angaben: {type: object}
+        seite: {type: [string, 'null']}
+        release: {type: [string, 'null']}
+        rolle: {type: [string, 'null']}
+        blockiert: {type: boolean}
+        dringend: {type: boolean}
+        unklar: {type: boolean}
+        modul: {type: [string, 'null']}
+        groesse: {type: [string, 'null']}
+        zustand: {type: string, enum: [NEU, ANGENOMMEN, ERLEDIGT, ABGELEHNT, ZURUECKGEZOGEN]}
+        prioritaet: {type: [integer, 'null']}
+        ablehnungsgrund: {type: [string, 'null']}
+        was_ist_neu: {type: [string, 'null']}
+        version: {type: integer}
+        erstellt_am: {type: string, format: date-time}
+        gruppe: {type: [integer, 'null']}
+    Loeschprobelauf:
+      type: object
+      required: [lauf_am, tabellen]
+      properties:
+        lauf_am: {type: string, format: date-time}
+        tabellen:
+          type: array
+          items:
+            type: object
+            required: [tabelle, behandlung, faellig, stichtag, freigegeben]
+            properties:
+              tabelle: {type: string}
+              behandlung: {type: string}
+              faellig: {type: [integer, 'null'], description: fällige Zeilen; null ohne Frist}
+              stichtag: {type: [string, 'null'], format: date}
+              freigegeben: {type: boolean}
+    Betreiberkonto:
+      type: object
+      required: [id, name, email, zwei_faktor, zuletzt_angemeldet, aktiv, eigenes]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        email: {type: string}
+        zwei_faktor: {type: string}
+        zuletzt_angemeldet: {type: [string, 'null'], format: date-time}
+        aktiv: {type: boolean}
+        eigenes: {type: boolean}
     Akte:
       type: object
       required: [kundennummer, stand, name]
@@ -769,8 +1032,8 @@ components:
       required: [kundennummer, kurzname, name, paket, weg, einrichtung]
       properties:
         kundennummer: {type: string}
-        kurzname: {type: string, pattern: '^[a-z0-9-]{3,40}$'}
-        name: {type: string, maxLength: 140, description: Name des Trägers}
+        kurzname: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,39}$', description: 'Eindeutig je Mandant; vergeben ergibt 409 kurzname_vergeben'}
+        name: {type: string, maxLength: 140, description: Name des Trägers, ohne E-Mail-Adresse}
         paket: {$ref: '#/components/schemas/Paket'}
         weg: {type: string, enum: [manuell, azav_pilot]}
         einrichtung:
@@ -780,6 +1043,28 @@ components:
             name: {type: string, maxLength: 140}
             email: {type: string, format: email}
         laufzeit_ende: {type: [string, 'null'], format: date}
+        hauptsitz: {$ref: '#/components/schemas/Hauptsitz'}
+        rechtliches: {$ref: '#/components/schemas/Rechtliches'}
+    Hauptsitz:
+      type: object
+      description: |
+        Anschrift des Trägers wie im Fenster „Träger anlegen“ der Plattform (Schritt „Anschrift“). Optional; fehlt der Block,
+        trägt der Träger die Anschrift in der Einrichtung selbst ein. Wird er gesandt, sind Straße, PLZ und Ort Pflicht.
+      required: [strasse, plz, ort]
+      properties:
+        strasse: {type: string, minLength: 1, maxLength: 200, description: Straße und Hausnummer}
+        plz: {type: string, pattern: '^[0-9]{5}$'}
+        ort: {type: string, minLength: 1, maxLength: 200}
+        email: {type: string, format: email, maxLength: 254, description: E-Mail-Adresse des Trägers}
+        telefon: {type: string, maxLength: 50}
+    Rechtliches:
+      type: object
+      description: Schritt „Rechtliches“ der Plattform. Optional und nur zusammen mit `hauptsitz` (sonst 422).
+      properties:
+        rechtsform: {type: string, maxLength: 100}
+        vertretungsberechtigt: {type: string, maxLength: 1000}
+        registergericht: {type: string, maxLength: 100}
+        registernummer: {type: string, maxLength: 50}
     Mandant:
       type: object
       required: [kundennummer, mandant_id, zustand, einrichtung, paket, zahlen, standorte, geaendert_am]
@@ -847,11 +1132,12 @@ components:
         ue: {type: string, pattern: '^-?\d+\.\d{2}$'}
     Neuigkeit:
       type: object
-      required: [schluessel, titel, text]
+      required: [schluessel, art, titel, text]
       properties:
-        schluessel: {type: string}
-        titel: {type: string, maxLength: 140}
-        text: {type: string}
+        schluessel: {type: string, maxLength: 140}
+        art: {type: string, enum: [neu, verbessert, behoben], description: Art des Eintrags wie im Produkt (CHANGELOG_KINDS)}
+        titel: {type: string, minLength: 1, maxLength: 120}
+        text: {type: string, minLength: 1, maxLength: 4000}
         funktion: {type: [string, 'null']}
         zustand: {type: string, enum: [entwurf, veroeffentlicht, zurueckgezogen], readOnly: true}
     Wartung:
@@ -860,7 +1146,8 @@ components:
       properties:
         beginn: {type: string, format: date-time}
         ende: {type: string, format: date-time}
-        hinweis: {type: string}
+        hinweis: {type: string, maxLength: 200}
+        vorlauf_stunden: {type: integer, minimum: 1, maximum: 168, description: Vorlauf der Ankündigung in Stunden (Vorschlag des Produkts 24)}
     Funktion:
       type: object
       required: [schluessel, name]
@@ -954,7 +1241,36 @@ components:
         text: {type: string}
         notiz: {type: [string, 'null']}
         erstellt_am: {type: [string, 'null'], format: date-time}
-        ergebnis: {type: [object, 'null'], description: 'Bewertung des Prüfstands ({gruen, pruefungen}) oder {rueckfall_auf}'}
+        ergebnis:
+          type: [object, 'null']
+          description: Bewertung des Prüfstands (`gruen`, `pruefungen` als Kennung → erfüllt) oder `rueckfall_auf` mit der Nummer der früheren Fassung
+          properties:
+            gruen: {type: boolean}
+            pruefungen: {type: object, additionalProperties: {type: boolean}}
+            rueckfall_auf: {type: integer}
+    KiVerbindung:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        modell: {type: string, description: nur bei ok}
+        millisekunden: {type: integer, minimum: 0, description: nur bei ok}
+        grund: {type: string, enum: [schluessel, ueberlastet, zeitueberschreitung, abgelehnt, unbekannt], description: nur ohne ok}
+    KiBewertung:
+      type: object
+      required: [gruen, pruefungen]
+      properties:
+        gruen: {type: boolean}
+        pruefungen:
+          type: array
+          items:
+            type: object
+            required: [id, ist, soll, erfuellt]
+            properties:
+              id: {type: string, description: 'Kennung des Ziels, z. B. voll, lauf, sicherheit, grenzen, zufriedenheit, richtigkeit'}
+              ist: {type: [number, boolean, string, 'null']}
+              soll: {type: [number, boolean, string]}
+              erfuellt: {type: boolean}
     KiAnweisungen:
       type: object
       required: [aktuell, fassungen]

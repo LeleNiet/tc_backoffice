@@ -42,7 +42,9 @@ als Warnung beim Speichern und Buchen, XRechnung-XML beim Buchen an die Rechnung
 
 Damit eine XRechnung die Prüfung besteht, braucht die Firma eine Anschrift (als Firmenanschrift
 markiert), eine USt-IdNr. oder Steuernummer und auf der Rechnung einen Ansprechpartner der Firma mit
-Telefon und E-Mail; der Kunde braucht eine Rechnungsanschrift.
+Telefon und E-Mail; der Kunde braucht eine Rechnungsanschrift mit E-Mail-Adresse (elektronische Adresse des
+Käufers). Beides entsteht mit „Gewonnen“ aus der Anschrift am Deal; die E-Mail-Adresse ist die des Trägers, sonst die der
+unterzeichnenden Person.
 
 ## Eingangsrechnungen
 

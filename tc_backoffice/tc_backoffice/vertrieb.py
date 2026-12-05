@@ -6,6 +6,7 @@
 - Dublettenprüfung und Zuweisung reihum für neue Leads, Aufgaben je Stufe.
 """
 
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
 import frappe
@@ -38,14 +39,30 @@ VERTRAG = [
 	"tc_zahlungsweg",
 	"tc_kurzname",
 ]
+# Entscheidung 5.12.2026: Die Anschrift des Trägers ist Pflicht, bevor der Vertrag rausgeht. Sie wird mit „Gewonnen“ die
+# Rechnungsanschrift des Kunden; ohne sie besteht die E-Rechnung die Formatprüfung nicht. Schon ab „Vertrag“, damit
+# „Gewonnen“ nach der Unterschrift (Documenso) nie an einer fehlenden Anschrift scheitert.
+ANSCHRIFT = ["tc_strasse", "tc_plz", "tc_ort"]
 DEAL_PFLICHT = {
 	"Termin": TERMIN,
 	"Demo": TERMIN + DEMO,
-	"Vertrag": TERMIN + DEMO + VERTRAG,
-	"Gewonnen": TERMIN + DEMO + VERTRAG,
+	"Vertrag": TERMIN + DEMO + VERTRAG + ANSCHRIFT,
+	"Gewonnen": TERMIN + DEMO + VERTRAG + ANSCHRIFT,
 	"Verloren": ["lost_reason", "tc_wiedervorlage"],
 }
 ABGESCHLOSSEN = ("Gewonnen", "Verloren")
+# Regeln des Produkts für die Anlage des Trägers (platform.ts, master_data/profile.ts). Hier schon am Deal geprüft,
+# damit ein Fehler nicht erst nach „Gewonnen“ aus dem Produkt zurückkommt.
+KURZNAME = re.compile(r"^[a-z0-9][a-z0-9-]{2,39}$")
+STRASSE = re.compile(r"[^\W\d_].*\d")
+PLZ = re.compile(r"^[0-9]{5}$")
+RUFNUMMER = re.compile(r"^\+?[0-9][0-9 ()/-]{5,}$")
+REGISTERGERICHT = re.compile(r"^Amtsgericht \S")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ANSCHRIFT_LAENGEN = {
+	"tc_strasse": 200, "tc_ort": 200, "tc_traeger_email": 254, "tc_telefon": 50,
+	"tc_rechtsform": 100, "tc_vertretungsberechtigt": 1000, "tc_registergericht": 100, "tc_registernummer": 50,
+}
 SPANNE = Decimal("0.25")  # Vorschlag: niedrig und hoch ±25 % um den erwarteten Monatswert
 
 
@@ -161,6 +178,7 @@ def naechste_sdr() -> str | None:
 
 def deal_pruefen(doc, method=None):
 	_vorbelegen(doc)
+	_produktangaben(doc)
 	_stufe(doc, DEAL_STUFEN)
 	_pflicht(doc, DEAL_PFLICHT)
 	if doc.get("status") == "Vertrag" or doc.get("status") == "Gewonnen":
@@ -189,6 +207,41 @@ def deal_geaendert(doc, method=None):
 
 		gewonnen(doc)
 		onboarding_projekt(doc)
+
+
+def _produktangaben(doc):
+	"""Kurzname, Anschrift und Rechtliches in der Form, die das Produkt bei der Anlage des Trägers verlangt."""
+	kurz = (doc.get("tc_kurzname") or "").strip().lower()
+	if kurz != (doc.get("tc_kurzname") or ""):
+		doc.tc_kurzname = kurz
+	if kurz and not KURZNAME.match(kurz):
+		frappe.throw(
+			_("Kurzname im Produkt: 3 bis 40 Zeichen, nur Kleinbuchstaben, Ziffern und Bindestrich, am Anfang kein Bindestrich."),
+			title=_("Kurzname"),
+		)
+	for feld, laenge in ANSCHRIFT_LAENGEN.items():
+		wert = (doc.get(feld) or "").strip()
+		if wert != (doc.get(feld) or ""):
+			doc.set(feld, wert)
+		if len(wert) > laenge:
+			frappe.throw(_("{0}: höchstens {1} Zeichen.").format(doc.meta.get_label(feld), laenge))
+	plz = (doc.get("tc_plz") or "").strip()
+	if plz != (doc.get("tc_plz") or ""):
+		doc.tc_plz = plz
+	if doc.get("tc_strasse") and not STRASSE.search(doc.tc_strasse):
+		frappe.throw(_("Straße und Hausnummer: Bitte mit Hausnummer eintragen."))
+	if plz and not PLZ.match(plz):
+		frappe.throw(_("PLZ: genau fünf Ziffern."))
+	if doc.get("tc_traeger_email") and not EMAIL.match(doc.tc_traeger_email):
+		frappe.throw(_("E-Mail-Adresse des Trägers: Bitte eine gültige Adresse eintragen."))
+	if doc.get("tc_telefon") and not RUFNUMMER.match(doc.tc_telefon):
+		frappe.throw(_("Telefon: nur Ziffern, Leerzeichen, Klammern, Schrägstrich und Bindestrich, vorn ein Plus erlaubt."))
+	if doc.get("tc_registergericht") and not REGISTERGERICHT.match(doc.tc_registergericht):
+		frappe.throw(_("Registergericht: in der Form „Amtsgericht Ort“."))
+	anschrift = [doc.get(f) for f in ("tc_strasse", "tc_plz", "tc_ort")]
+	rest = [doc.get(f) for f in ("tc_traeger_email", "tc_telefon", "tc_rechtsform", "tc_vertretungsberechtigt", "tc_registergericht", "tc_registernummer")]
+	if (any(anschrift) or any(rest)) and not all(anschrift):
+		frappe.throw(_("Anschrift des Trägers: Straße und Hausnummer, PLZ und Ort gehören zusammen. Bitte alle drei eintragen oder alle Angaben leer lassen."))
 
 
 def _vorbelegen(doc):

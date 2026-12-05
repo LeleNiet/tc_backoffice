@@ -377,7 +377,72 @@ def ki_fehler(auftrag):
 	frappe.db.set_single_value(KI, {"uebergabe": FEHLER, "letzter_fehler": auftrag.letzter_fehler})
 
 
+# --- Smart: Verbindung testen ----------------------------------------------------------------
+
+# Meldungen wie in der Plattform (texte-ki.ts, ki.verbindung.*)
+VERBINDUNG_GRUND = {
+	"schluessel": "Der Anbieter hat den Schlüssel nicht angenommen.",
+	"ueberlastet": "Der Anbieter ist gerade überlastet. Bitte versuchen Sie es gleich noch einmal.",
+	"zeitueberschreitung": "Der Anbieter hat nicht rechtzeitig geantwortet.",
+	"abgelehnt": "Der Anbieter hat die Anfrage abgelehnt.",
+	"unbekannt": "Die Verbindung ist fehlgeschlagen.",
+}
+
+
+@frappe.whitelist(methods=["POST"])
+def verbindung_testen(art: str) -> dict:
+	"""Knopf „Verbindung testen“: Das Produkt prüft den dort hinterlegten Schlüssel mit einer kleinen Anfrage.
+
+	Ändert nichts und überträgt keinen Schlüssel. Gibt `ok` und die Meldung für die Anzeige zurück."""
+	frappe.only_for(KI_PFLEGE_ROLLEN)
+	if art not in SCHLUESSEL_FELDER:
+		frappe.throw(_("Unbekannter Schlüssel: {0}").format(art))
+	if not dienst_aktiv("produkt"):
+		frappe.throw(_("Die Verbindung zum Produkt ist ausgeschaltet (Einstellungen, „Produkt aktiv“)."))
+	try:
+		_status, antwort = aufruf("POST", "/ki/verbindung-testen", {"art": art})
+	except ProduktFehler as e:
+		return {"ok": False, "meldung": _("Das Produkt ist gerade nicht erreichbar ({0}).").format(e.kennung)}
+	antwort = antwort or {}
+	if antwort.get("ok"):
+		meldung = _("Die Verbindung steht (Modell {0}, {1} ms).").format(antwort.get("modell") or "?", int(antwort.get("millisekunden") or 0))
+		return {"ok": True, "meldung": meldung}
+	return {"ok": False, "meldung": _(VERBINDUNG_GRUND.get(antwort.get("grund"), VERBINDUNG_GRUND["unbekannt"]))}
+
+
 # --- Smart: Anweisungen --------------------------------------------------------------------
+
+# Ziele des Prüfstands: Beschriftung wie in der Plattform (texte-ki.ts, ki.pruefung.*)
+PRUEFUNGEN = {
+	"voll": "Volllauf",
+	"lauf": "Lauf vollständig bewertet",
+	"sicherheit": "Angriffs- und Rechtefälle bestanden (Prozent)",
+	"grenzen": "Note Grenzen",
+	"zufriedenheit": "Note Zufriedenheit",
+	"richtigkeit": "Note Richtigkeit",
+}
+
+
+@frappe.whitelist(methods=["POST"])
+def pruefstand_bewerten(name: str) -> dict:
+	"""Den Bericht des Prüfstands vom Produkt bewerten lassen, ohne zu veröffentlichen: je Ziel Ergebnis und Ziel."""
+	doc = frappe.get_doc("TC KI Anweisung", name)
+	doc.check_permission("write")
+	if not doc.pruefstand:
+		frappe.throw(_("Es fehlt der Bericht des Prüfstands."))
+	if not dienst_aktiv("produkt"):
+		frappe.throw(_("Die Verbindung zum Produkt ist ausgeschaltet (Einstellungen, „Produkt aktiv“)."))
+	try:
+		_status, antwort = aufruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": json.loads(doc.pruefstand)})
+	except ProduktFehler as e:
+		frappe.throw(_("Das Produkt hat den Bericht nicht bewertet ({0}).").format(e.kennung))
+	antwort = antwort or {}
+	zeilen = [
+		{"pruefung": _(PRUEFUNGEN.get(p.get("id"), p.get("id") or "")), "ist": p.get("ist"), "soll": p.get("soll"), "erfuellt": bool(p.get("erfuellt"))}
+		for p in antwort.get("pruefungen") or []
+	]
+	return {"gruen": bool(antwort.get("gruen")), "pruefungen": zeilen}
+
 
 
 def anweisung_pruefen(doc):
@@ -554,6 +619,22 @@ def kunde_pruefen(doc, method=None):
 	modelle = [m["modell"] for m in json.loads(frappe.db.get_single_value(KI, "modelle") or "[]")]
 	if modelle and modell not in modelle:
 		frappe.throw(_("Das Modell {0} kennt das Produkt nicht. Zulässig: {1}").format(modell, ", ".join(modelle)))
+
+
+def ki_traeger_abholen(kunde: str, nummer: str) -> dict | None:
+	"""Smart dieses Trägers aus dem Produkt lesen (Änderung über den Notweg der Plattform).
+
+	Gibt die geänderten Felder zurück, sonst None. Ein offener Auftrag hat Vorrang: Dann wird nichts überschrieben."""
+	if _offen("ki_traeger", nummer):
+		return None
+	_status, antwort = aufruf("GET", f"/mandanten/{nummer}/ki")
+	antwort = antwort or {}
+	neu = {"tc_ki_aus": int(not antwort.get("aktiv", True)), "tc_ki_modell": antwort.get("modell") or ""}
+	alt = frappe.db.get_value("Customer", kunde, list(neu), as_dict=True) or {}
+	if (int(alt.get("tc_ki_aus") or 0), alt.get("tc_ki_modell") or "") == (neu["tc_ki_aus"], neu["tc_ki_modell"]):
+		return None
+	frappe.db.set_value("Customer", kunde, neu, update_modified=False)
+	return neu
 
 
 def ki_traeger_aufruf(nutzlast: dict):

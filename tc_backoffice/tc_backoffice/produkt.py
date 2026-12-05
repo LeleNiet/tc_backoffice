@@ -23,7 +23,10 @@ from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen im
 
 ABSTAND_MINUTEN = [1, 5, 15, 60, 240, 720]  # danach Fehler und Alarm
 ZEITLIMIT = 20
-ENDGUELTIG = {400, 401, 403, 404, 409, 422}  # Wiederholung ändert nichts
+ENDGUELTIG = {400, 404, 409, 422}  # Wiederholung ändert nichts
+# Falscher oder gesperrter Schlüssel, fremde Adresse: kein Fehler des Auftrags. Er wartet wie bei einer Störung
+# und läuft weiter, sobald der Zugang stimmt; die Technik erfährt es sofort, höchstens einmal je Stunde.
+ZUGANG = {401, 403}
 
 
 class ProduktFehler(Exception):
@@ -198,6 +201,9 @@ def auftrag_ausfuehren(name: str):
 		_status, antwort = aufruf(methode, pfad, daten, auftrag=auftrag.name)
 	except ProduktFehler as e:
 		auftrag.letzter_fehler = f"{e.status} {e.kennung} {e.meldung}"[:500]
+		if e.status in ZUGANG and not frappe.cache.get_value("tc_produkt_zugang_gemeldet"):
+			frappe.cache.set_value("tc_produkt_zugang_gemeldet", 1, expires_in_sec=3600)
+			_alarm(auftrag)
 		if e.endgueltig or auftrag.versuche > len(ABSTAND_MINUTEN):
 			auftrag.status = "Fehler"
 			_alarm(auftrag)
@@ -259,7 +265,10 @@ def kundennummer(kunde: str) -> str | None:
 	)
 
 
-def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung_name: str, einrichtung_email: str) -> str:
+def mandant_anlegen(
+	kunde: str, kurzname: str, paket: str, weg: str, einrichtung_name: str, einrichtung_email: str, anschrift: dict | None = None
+) -> str:
+	"""`anschrift`: optional die Blöcke `hauptsitz` und `rechtliches` des Vertrags (aus dem Deal, siehe `anschrift_des_deals`)."""
 	nummer = kundennummer(kunde)
 	if not nummer:
 		frappe.throw(_("Kunde {0} hat keine Kundennummer.").format(kunde))
@@ -276,7 +285,56 @@ def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung
 	ende = laufzeit_ende_des_kunden(kunde)  # BO-10: Jahresvertrag bringt sein Laufzeitende mit
 	if ende:
 		nutzlast["laufzeit_ende"] = ende
+	nutzlast.update({k: v for k, v in (anschrift or {}).items() if k in ("hauptsitz", "rechtliches") and v})
 	return auftrag_anlegen("mandant_anlegen", nummer, nutzlast, kunde=kunde)
+
+
+# Anschrift und Rechtliches am Deal → Blöcke des Vertrags (wie die Schritte im Fenster „Träger anlegen“ der Plattform)
+HAUPTSITZ = {"strasse": "tc_strasse", "plz": "tc_plz", "ort": "tc_ort", "email": "tc_traeger_email", "telefon": "tc_telefon"}
+RECHTLICHES = {
+	"rechtsform": "tc_rechtsform",
+	"vertretungsberechtigt": "tc_vertretungsberechtigt",
+	"registergericht": "tc_registergericht",
+	"registernummer": "tc_registernummer",
+}
+
+
+def anschrift_des_deals(deal) -> dict:
+	"""Nur gefüllte Felder. Ohne vollständige Anschrift (Straße, PLZ, Ort) geht nichts mit: Das Produkt nimmt
+	Rechtliches nur zusammen mit dem Hauptsitz, und der Träger trägt beides sonst in der Einrichtung selbst ein."""
+	sitz = {k: (deal.get(f) or "").strip() for k, f in HAUPTSITZ.items()}
+	if not all(sitz[k] for k in ("strasse", "plz", "ort")):
+		return {}
+	recht = {k: (deal.get(f) or "").strip() for k, f in RECHTLICHES.items()}
+	return {"hauptsitz": {k: v for k, v in sitz.items() if v}, "rechtliches": {k: v for k, v in recht.items() if v}}
+
+
+def _rechnungsanschrift(kunde: str, deal):
+	"""Die Anschrift aus dem Deal wird die erste Rechnungsanschrift des neuen Kunden, mit E-Mail-Adresse für die E-Rechnung."""
+	sitz = anschrift_des_deals(deal).get("hauptsitz")
+	if not sitz or frappe.db.exists("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": kunde}):
+		return
+	from frappe.utils import validate_email_address
+
+	# Die E-Rechnung verlangt eine elektronische Adresse des Käufers und liest sie aus der Rechnungsanschrift; ohne sie
+	# bleibt jede Rechnung im Monatslauf als Ausnahme liegen. Deshalb die E-Mail-Adresse des Trägers, sonst die der
+	# unterzeichnenden Person (Pflichtfeld am Vertrag). Nur, wenn Frappe sie annimmt: Eine abgelehnte Adresse darf
+	# „Gewonnen“ nicht aufhalten.
+	mail = validate_email_address(sitz.get("email") or "") or validate_email_address(deal.get("tc_unterzeichner_email") or "")
+	frappe.get_doc(
+		{
+			"doctype": "Address",
+			"address_title": frappe.db.get_value("Customer", kunde, "customer_name"),
+			"address_type": "Billing",
+			"address_line1": sitz["strasse"],
+			"pincode": sitz["plz"],
+			"city": sitz["ort"],
+			"country": "Germany",
+			"is_primary_address": 1,
+			**({"email_id": mail} if mail else {}),
+			"links": [{"link_doctype": "Customer", "link_name": kunde}],
+		}
+	).insert(ignore_permissions=True)
 
 
 EINLADUNG_ROLLEN = ("TC Onboarding Support", "TC Geschäftsführung", "TC Technik", "System Manager")
@@ -351,6 +409,7 @@ def gewonnen(deal):
 			.name
 		)
 		_kontakt(kunde, deal)
+		_rechnungsanschrift(kunde, deal)
 	abo = frappe.get_attr("tc_backoffice.abo.abo_anlegen") if _hat_abo_modul() else None
 	if abo:
 		abo(kunde, deal.get("tc_paket"), deal.get("tc_laufzeit") or "Monat", deal.get("tc_startdatum"))
@@ -365,6 +424,7 @@ def gewonnen(deal):
 		weg,
 		deal.get("tc_einrichtung_name"),
 		deal.get("tc_einrichtung_email"),
+		anschrift_des_deals(deal),
 	)
 	return kunde
 

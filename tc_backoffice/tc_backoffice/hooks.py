@@ -176,6 +176,8 @@ scheduler_events = {
 		"tc_backoffice.lohnbericht.taeglich",
 		# Nummernkreise: zufällige Startwerte, ab Dezember auch für das nächste Jahr
 		"tc_backoffice.nummern.startwerte_setzen",
+		# BO-09: einmal am Tag alle Mandanten lesen, nicht nur die geänderten
+		"tc_backoffice.abgleich.vollabgleich",
 		"tc_backoffice.abgleich.tagesstand",
 		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
 		"tc_backoffice.abo.jahresvertraege_verlaengern",

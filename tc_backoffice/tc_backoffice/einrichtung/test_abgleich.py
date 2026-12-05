@@ -75,6 +75,17 @@ class TestAbgleich(IntegrationTestCase):
 		frappe.db.set_default(abgleich.ZEIGER, "")
 		self.assertEqual(abgleich.abgleichen()["geschrieben"], 0)
 
+	def test_vollabgleich_holt_verpasste_aenderung_nach(self):
+		"""Der Lauf alle fünf Minuten liest nur Änderungen seit seinem Zeiger. Was er verpasst, holt der tägliche Vollabgleich."""
+		sim("/sim/zuruecksetzen", {"anzahl": 3})
+		abgleich.abgleichen()
+		frappe.db.set_default(abgleich.ZEIGER, "2099-01-01T00:00:00Z")  # Zeiger läuft der Änderung davon
+		sim("/sim/einrichtung", {"kundennummer": "SIM-00001", "einrichtung": {"erste_ue_am": "2026-11-15"}})
+		self.assertEqual(abgleich.abgleichen()["gelesen"], 0)
+		self.assertEqual(abgleich.vollabgleich(), {"gelesen": 3, "geschrieben": 1})
+		self.assertEqual(str(frappe.db.get_value("TC Mandantenstatus", "SIM-00001", "erste_ue_am")), "2026-11-15")
+		self.assertIn("tc_backoffice.abgleich.vollabgleich", frappe.get_hooks("scheduler_events")["daily"])
+
 	def test_stoerung_meldet_und_bricht_nicht_ab(self):
 		sim("/sim/stoerung", {"anzahl": 1})
 		self.assertIn("fehler", abgleich.abgleichen())

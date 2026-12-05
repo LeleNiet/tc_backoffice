@@ -54,6 +54,9 @@ def vertrag_felder():
 		"tc_startdatum": add_days(nowdate(), 14),
 		"tc_zahlungsweg": "Überweisung",
 		"tc_kurzname": "sued",
+		"tc_strasse": "Musterstraße 1",
+		"tc_plz": "10115",
+		"tc_ort": "Berlin",
 	}
 
 
@@ -103,6 +106,62 @@ class TestVertrieb(IntegrationTestCase):
 		doc.tc_vertretung_geprueft = 0
 		doc.status = "Vertrag"
 		self.assertRaises(frappe.ValidationError, doc.save)
+
+	def test_vertrag_braucht_die_anschrift_des_traegers(self):
+		"""Entscheidung 5.12.2026: ohne Straße, PLZ und Ort kein Vertrag und kein „Gewonnen“ (sonst scheitert die E-Rechnung)."""
+		doc = deal(tc_einwaende="x", tc_wettbewerber="y", tc_entscheidungsweg="z")
+		ohne = {**vertrag_felder(), "tc_strasse": None, "tc_plz": None, "tc_ort": None}
+		for stufe in ("Vertrag", "Gewonnen"):
+			with self.assertRaises(frappe.ValidationError) as fehler:
+				doc.reload()
+				doc.update({**ohne, "status": stufe})
+				doc.save()
+			self.assertIn("Straße und Hausnummer", str(fehler.exception))
+			self.assertIn("PLZ", str(fehler.exception))
+			self.assertIn("Ort", str(fehler.exception))
+		doc.reload()
+		doc.update({**vertrag_felder(), "status": "Vertrag"})
+		doc.save()
+		self.assertEqual(doc.status, "Vertrag")
+
+	def abgelehnt(self, doc, **werte):
+		"""Speichern scheitert an der fachlichen Prüfung. Ein gescheiterter Versuch verstellt den Zeitstempel im Speicher,
+		deshalb vorher und nachher neu laden: Sonst scheitert jeder weitere Versuch schon am Zeitstempel."""
+		doc.reload()
+		doc.update(werte)
+		with self.assertRaises(frappe.ValidationError) as fehler:
+			doc.save()
+		self.assertNotIsInstance(fehler.exception, frappe.TimestampMismatchError)
+		doc.reload()
+
+	def test_kurzname_in_der_form_des_produkts(self):
+		"""Das Produkt nimmt als Kurzname nur 3 bis 40 Zeichen aus Kleinbuchstaben, Ziffern und Bindestrich."""
+		doc = deal()
+		for falsch in ("ab", "-abc", "träger", "a_b_c", "zwei worte", "a" * 41):
+			self.abgelehnt(doc, tc_kurzname=falsch)
+		doc.tc_kurzname = "  Traeger-Sued-2 "
+		doc.save()
+		self.assertEqual(doc.tc_kurzname, "traeger-sued-2")
+
+	def test_anschrift_und_rechtliches_wie_in_der_plattform(self):
+		"""Felder wie im Fenster „Träger anlegen“ der Plattform; optional, aber nur vollständig und in gültiger Form."""
+		doc = deal()
+		self.abgelehnt(doc, tc_strasse="Musterstraße 1")  # Straße, PLZ und Ort gehören zusammen
+		self.abgelehnt(doc, tc_strasse="Musterstraße 1", tc_plz="1011", tc_ort="Berlin")  # PLZ fünfstellig
+		doc.update({"tc_strasse": "Musterstraße 1", "tc_plz": "10115", "tc_ort": "Berlin"})
+		doc.save()
+		for feld, falsch in (
+			("tc_strasse", "Musterstraße"),
+			("tc_traeger_email", "keine-adresse"),
+			("tc_telefon", "bitte anrufen"),
+			("tc_registergericht", "Berlin"),
+			("tc_ort", "x" * 201),
+		):
+			self.abgelehnt(doc, **{feld: falsch})
+		doc.update({"tc_traeger_email": "info@traeger-nord.invalid", "tc_telefon": "030 1234567", "tc_rechtsform": "gGmbH", "tc_registergericht": "Amtsgericht Berlin"})
+		doc.save()
+		self.abgelehnt(deal(), tc_rechtsform="GmbH")  # Rechtliches nur zusammen mit der Anschrift
+		self.assertEqual([o for o in frappe.get_meta("CRM Deal").get_field("tc_rechtsform").options.split("\n") if o], ["GmbH", "gGmbH", "e. V.", "UG (haftungsbeschränkt)", "GmbH & Co. KG", "Einzelunternehmen", "Andere"])
 
 	def test_preisrechner_cent_genau(self):
 		monat = vertrieb.preisrechner("premium", "Monat", 37, 12.35)

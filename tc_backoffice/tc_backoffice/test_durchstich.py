@@ -19,7 +19,6 @@ from tc_backoffice.einrichtung.test_produkt import SIM, ausfuehren, sim
 from tc_backoffice.einrichtung.test_rechnungslauf import firma_fuer_e_rechnung
 from tc_backoffice.einrichtung.test_rechte import person
 from tc_backoffice.einrichtung.test_vertrieb import deal, vertrag_felder
-from tc_backoffice.rechnung.test_rechnung import _adresse
 
 R = rechnungslauf
 GRUNDGEBUEHR = Decimal("99.00")
@@ -75,7 +74,7 @@ class TestDurchstich(IntegrationTestCase):
 	# --- Vertrag bis Rechnung -----------------------------------------------------------------
 
 	def _vertrag(self, kurz: str, paket="premium", laufzeit="Monat", start="2027-02-01"):
-		"""Deal bis „Gewonnen“: Kunde, Abo und Mandant. Dazu die Rechnungsanschrift aus dem Onboarding."""
+		"""Deal bis „Gewonnen“: Kunde, Abo und Mandant. Die Rechnungsanschrift entsteht aus der Anschrift am Deal."""
 		zusatz = frappe.generate_hash(length=4)
 		name = f"Testträger Durchstich {kurz} {zusatz}"
 		dl = deal(organization_name=name, email=f"gf@ds-{kurz}.invalid")
@@ -98,7 +97,13 @@ class TestDurchstich(IntegrationTestCase):
 		dl.status = "Gewonnen"
 		dl.save()
 		kunde = frappe.db.get_value("Customer", {"tc_crm_deal": dl.name}, "name")
-		_adresse(f"{kunde} Rechnung", "Customer", kunde)
+		# Die Rechnungsanschrift kommt aus dem Deal (Pflicht ab „Vertrag“); eine zweite von Hand gibt es hier bewusst nicht.
+		anschrift = frappe.db.get_value("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": kunde}, "parent")
+		# Ohne E-Mail-Adresse an der Rechnungsanschrift scheitert die E-Rechnung („Buyer electronic address MUST be provided“).
+		self.assertEqual(
+			frappe.db.get_value("Address", anschrift, ["address_line1", "pincode", "city", "email_id"]),
+			("Musterstraße 1", "10115", "Berlin", f"gf@ds-{kurz}-{zusatz}.invalid"),
+		)
 		auftrag = frappe.db.get_value("TC Produktauftrag", {"kunde": kunde, "art": "mandant_anlegen"}, "name")
 		self.assertEqual(ausfuehren(auftrag).status, "Erledigt")
 		haupt = wechsel.haupt_abo_des_kunden(kunde)

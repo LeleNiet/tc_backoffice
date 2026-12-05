@@ -6,6 +6,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "art",
   "titel",
   "funktion",
   "column_break_1",
@@ -16,6 +17,17 @@
   "text"
  ],
  "fields": [
+  {
+   "fieldname": "art",
+   "fieldtype": "Select",
+   "label": "Art",
+   "options": "Neu\nVerbessert\nBehoben",
+   "default": "Neu",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Wie im Produkt: steht bei den Trägern vor dem Eintrag."
+  },
   {
    "fieldname": "titel",
    "fieldtype": "Data",
@@ -76,7 +88,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 06:00:00",
+ "modified": "2026-12-05 20:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Neuigkeit",

@@ -58,6 +58,8 @@ TICKETARTEN = [
 ]
 
 PAKETE = "\nbasic\npremium\nultra"
+# Rechtsformen wie in der Plattform (client/platform/logic.ts, LEGAL_FORMS)
+RECHTSFORMEN = "\nGmbH\ngGmbH\ne. V.\nUG (haftungsbeschränkt)\nGmbH & Co. KG\nEinzelunternehmen\nAndere"
 QUALI = [
 	dict(fieldname="tc_ansprechpartner_funktion", label="Funktion des Ansprechpartners", fieldtype="Data"),
 	dict(fieldname="tc_standorte", label="Zahl der Standorte", fieldtype="Int"),
@@ -100,6 +102,19 @@ DEAL = QUALI + [
 	dict(fieldname="tc_kurzname", label="Kurzname im Produkt", fieldtype="Data"),
 	dict(fieldname="tc_weg", label="Weg", fieldtype="Select", options="\nAZAV Pilot"),
 	dict(fieldname="tc_wiedervorlage", label="Wiedervorlage", fieldtype="Date"),
+	# Anschrift und Rechtliches des Trägers: Namen und Reihenfolge wie die Schritte im Fenster „Träger anlegen“
+	# der Plattform (TraegerAnlegenFenster.tsx, texte-anlage.ts). Optional; gehen bei „Gewonnen“ ans Produkt.
+	dict(fieldname="tc_anschrift_abschnitt", label="Anschrift", fieldtype="Section Break"),
+	dict(fieldname="tc_strasse", label="Straße und Hausnummer", fieldtype="Data"),
+	dict(fieldname="tc_plz", label="PLZ", fieldtype="Data"),
+	dict(fieldname="tc_ort", label="Ort", fieldtype="Data"),
+	dict(fieldname="tc_traeger_email", label="E-Mail-Adresse des Trägers", fieldtype="Data"),
+	dict(fieldname="tc_telefon", label="Telefon", fieldtype="Data"),
+	dict(fieldname="tc_rechtliches_abschnitt", label="Rechtliches", fieldtype="Section Break"),
+	dict(fieldname="tc_rechtsform", label="Rechtsform", fieldtype="Select", options=RECHTSFORMEN),
+	dict(fieldname="tc_vertretungsberechtigt", label="Vertretungsberechtigt", fieldtype="Small Text"),
+	dict(fieldname="tc_registergericht", label="Registergericht", fieldtype="Data"),
+	dict(fieldname="tc_registernummer", label="Registernummer", fieldtype="Data"),
 ]
 TICKET = [
 	dict(fieldname="tc_mandant", label="Mandant (Kurzname)", fieldtype="Data", insert_after="ticket_type"),
@@ -150,6 +165,8 @@ MASKEN = {
 				"tc_wiedervorlage",
 			],
 		),
+		("tc_anschrift_section", "Anschrift", ["tc_strasse", "tc_plz", "tc_ort", "tc_traeger_email", "tc_telefon"]),
+		("tc_rechtliches_section", "Rechtliches", ["tc_rechtsform", "tc_vertretungsberechtigt", "tc_registergericht", "tc_registernummer"]),
 	],
 }
 
