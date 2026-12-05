@@ -52,6 +52,10 @@
   "revolut_refresh_token",
   "revolut_abruf_ab",
   "revolut_letzter_abruf",
+  "belege_mail_section",
+  "belege_mail_aktiv",
+  "column_break_belege_mail",
+  "belege_mail_konto",
   "ki_section",
   "ki_anbieter",
   "ki_region",
@@ -410,6 +414,30 @@
    "fieldtype": "Datetime",
    "label": "Letzter Abruf",
    "read_only": 1
+  },
+  {
+   "fieldname": "belege_mail_section",
+   "fieldtype": "Section Break",
+   "label": "Belege per E-Mail (rechnungen@)"
+  },
+  {
+   "fieldname": "belege_mail_aktiv",
+   "fieldtype": "Check",
+   "label": "Anhänge eingehender Mails als Beleg anlegen",
+   "default": "0",
+   "description": "Jeder Anhang (PDF, XML, Bild) einer Mail an das gewählte Postfach wird ein Beleg im Status „Neu“. Gebucht wird nur nach Freigabe durch einen Menschen."
+  },
+  {
+   "fieldname": "column_break_belege_mail",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "belege_mail_konto",
+   "fieldtype": "Link",
+   "options": "Email Account",
+   "label": "Postfach für Eingangsrechnungen",
+   "mandatory_depends_on": "belege_mail_aktiv",
+   "description": "E-Mail-Konto mit Abruf (IMAP), z. B. rechnungen@traeger-complete.de. Zugangsdaten stehen nur im E-Mail-Konto."
   },
   {
    "fieldname": "ki_section",
@@ -819,7 +847,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 15:30:00",
+ "modified": "2026-12-05 16:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

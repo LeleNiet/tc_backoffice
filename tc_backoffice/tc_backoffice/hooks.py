@@ -119,6 +119,8 @@ doc_events = {
 	},
 	"Bank Transaction": {"on_submit": "tc_backoffice.bank_belege.zuordnung.nach_einreichen"},
 	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
+	# Eingangsrechnungen per E-Mail an rechnungen@ werden Belege (Schalter, ab Werk aus)
+	"Communication": {"after_insert": "tc_backoffice.bank_belege.mail.mail_eingegangen"},
 	# BO-19: Checklisten und Frappe-Konto beim Ein- und Austritt
 	"Employee": {"on_update": "tc_backoffice.team.mitarbeiter_gespeichert"},
 }

@@ -10,6 +10,8 @@
   "quelle",
   "revolut_ausgabe",
   "revolut_transaktion",
+  "kommunikation",
+  "mail_anhang",
   "column_break_eingang",
   "status",
   "company",
@@ -81,6 +83,23 @@
    "read_only": 1,
    "depends_on": "eval:doc.quelle=='Revolut'",
    "search_index": 1
+  },
+  {
+   "fieldname": "kommunikation",
+   "fieldtype": "Link",
+   "options": "Communication",
+   "label": "E-Mail",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.quelle=='E-Mail'"
+  },
+  {
+   "fieldname": "mail_anhang",
+   "fieldtype": "Data",
+   "label": "Anhang der E-Mail",
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1
   },
   {
    "fieldname": "column_break_eingang",
@@ -295,7 +314,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 03:30:00",
+ "modified": "2026-12-05 16:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Beleg",
