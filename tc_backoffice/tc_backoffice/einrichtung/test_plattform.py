@@ -106,8 +106,8 @@ class TestPlattformPflege(IntegrationTestCase):
 
 	def test_alle_funktionen_wie_im_produkt(self):
 		p = pakete()
-		# Wie die Seite „Pakete“ der Plattform: oben 19 Grundfunktionen (aufklappbar), darunter 13 Zusatzfunktionen in fünf Bereichen
-		self.assertEqual((len(p.grund), len(p.funktionen)), (19, 13))
+		# Wie die Seite „Pakete“ der Plattform: oben 20 Grundfunktionen (aufklappbar), darunter 13 Zusatzfunktionen in fünf Bereichen
+		self.assertEqual((len(p.grund), len(p.funktionen)), (20, 13))
 		self.assertEqual((p.grund[0].bezeichnung, p.grund[0].fest), ("Coaching und Anwesenheit", 1))
 		self.assertEqual(list(dict.fromkeys(z.gruppe for z in p.funktionen)), ["Personal", "Teilnehmende", "Vertrieb und Vermittlung", "Website und Anbindungen", "KI"])
 		self.assertEqual([z.bezeichnung for z in p.funktionen][:2], ["Zeiterfassung", "Urlaub und Abwesenheit"])
@@ -126,7 +126,7 @@ class TestPlattformPflege(IntegrationTestCase):
 		p.save(ignore_permissions=True)
 		plattform.pakete_anlegen()
 		p = pakete()
-		self.assertEqual((len(p.grund), len(p.funktionen)), (19, 13))
+		self.assertEqual((len(p.grund), len(p.funktionen)), (20, 13))
 		smart = next(z for z in p.funktionen if z.funktion == "smart")
 		self.assertEqual((smart.basic, smart.premium, smart.ultra), (0, 0, 1))
 		self.assertEqual((p.uebergabe, p.premium_stand), ("", 0))
@@ -153,7 +153,7 @@ class TestPlattformPflege(IntegrationTestCase):
 		self.assertNotIn("templates", im_produkt["pakete"][1]["zusatzfunktionen"])
 		self.assertNotIn("smart", im_produkt["pakete"][2]["zusatzfunktionen"])
 		p = pakete()
-		self.assertEqual((p.uebergabe, len(p.grund), len(p.funktionen)), ("Im Produkt", 19, 13))
+		self.assertEqual((p.uebergabe, len(p.grund), len(p.funktionen)), ("Im Produkt", 20, 13))
 		# Zurück: Vorlagen wieder Grundfunktion
 		next(z for z in p.funktionen if z.funktion == "templates").fest = 1
 		next(z for z in p.grund if z.funktion == "smart").fest = 0

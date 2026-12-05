@@ -176,7 +176,7 @@ class SimTest(unittest.TestCase):
 	def test_grundfunktion_verschieben(self):
 		_c, u = self.ruf("GET", "/pakete")
 		grund = [f["schluessel"] for f in u["grundfunktionen"]]
-		self.assertEqual(len(grund), 19)
+		self.assertEqual(len(grund), 20)
 		# Vorlagen wird Zusatzfunktion (nur Ultra), Smart wird Grundfunktion
 		neu_grund = [f for f in grund if f != "templates"] + ["smart"]
 		ohne_smart = lambda p: [f for f in p["zusatzfunktionen"] if f != "smart"]

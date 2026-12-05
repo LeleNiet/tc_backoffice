@@ -106,7 +106,12 @@ doc_events = {
 			# BO-12: Ansprechpartner der Firma, Fälligkeit nach der Zahlungsbedingung des Kunden
 			"tc_backoffice.abrechnung.rechnung_vorbereiten",
 		],
-		"before_submit": ["tc_backoffice.abo.rechnung_vor_buchung", "tc_backoffice.nummern.endgueltige_nummer"],
+		# Rechnungskorrektur ab der Schwelle nur durch die Geschäftsführung (vor der Vergabe der Nummer)
+		"before_submit": [
+			"tc_backoffice.abo.rechnung_vor_buchung",
+			"tc_backoffice.gutschrift.vor_buchung",
+			"tc_backoffice.nummern.endgueltige_nummer",
+		],
 		# BO-24: gebuchte Rechnung als PDF ans Produkt
 		"on_submit": "tc_backoffice.rechnungsablage.rechnung_gebucht",
 		"after_einvoice_generation": "tc_backoffice.rechnung.zahlung.einvoice_ergaenzen",

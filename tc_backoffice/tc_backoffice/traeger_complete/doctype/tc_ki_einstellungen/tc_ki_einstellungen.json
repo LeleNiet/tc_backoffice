@@ -91,6 +91,7 @@
    "fieldname": "fachquellen",
    "fieldtype": "Small Text",
    "label": "Freigegebene Fachquellen",
+   "default": "gesetze-im-internet.de\narbeitsagentur.de\ndakks.de\nbmas.de\nbibb.de",
    "description": "Eine Adresse je Zeile, zum Beispiel arbeitsagentur.de. Nur hier sucht Smart im Internet."
   },
   {
@@ -283,7 +284,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 17:00:00",
+ "modified": "2026-12-05 17:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC KI Einstellungen",

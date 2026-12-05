@@ -104,6 +104,9 @@ class TestLohnbericht(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Report", "TC Lohnbericht"))
 
 	def test_versand_einmal_je_monat_und_nur_mit_schalter(self):
+		from tc_backoffice.einrichtung.test_mahnung import postausgang
+
+		postausgang()  # ohne ausgehendes Postfach lehnt Frappe den Versand ab (frische Site, Gesamtlauf)
 		frappe.db.set_single_value(
 			"TC Einstellungen",
 			{"lohnbericht_aktiv": 0, "lohnbericht_empfaenger": "stb@example.org", "lohnbericht_tag": 3, "lohnbericht_zuletzt": ""},

@@ -4,19 +4,49 @@ Die Regeln selbst (Pflichtfelder je Stufe, Preisrechner, Dubletten, Zuweisung) s
 tc_backoffice/vertrieb.py und tc_backoffice/support.py.
 """
 
+import json
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-# Stufen des Plans (1. Vertrieb). Lead-Stufen im Lead, ab „Termin“ ein Deal.
-LEAD_STUFEN = [("Neu", "Open", "gray"), ("Nicht erreicht", "On Hold", "pink"), ("Qualifiziert", "Ongoing", "blue")]
+# Stufen im Vertrieb (Plan, 1. Vertrieb; gekürzt nach Vorgabe vom 5.12.2026: „Angebot“ entfällt, weil die
+# Preise in der Preisliste stehen). Lead-Stufen im Lead, ab „Termin“ ein Deal. Es gibt nur diese Stufen:
+# Die englischen Standardstufen von Frappe CRM werden entfernt, sonst ließen sich die Pflichtfelder umgehen.
+# „Aussortiert“ schließt einen Lead ab (mit Grund), wie „Verloren“ den Deal.
+LEAD_STUFEN = [
+	("Neu", "Open", "gray"),
+	("Nicht erreicht", "On Hold", "pink"),
+	("Qualifiziert", "Ongoing", "blue"),
+	("Aussortiert", "Lost", "red"),
+]
 DEAL_STUFEN = [
 	("Termin", "Open", "gray", 20),
 	("Demo", "Ongoing", "blue", 40),
-	("Angebot", "Ongoing", "pink", 60),
-	("Vertrag", "Ongoing", "green", 80),
+	("Vertrag", "Ongoing", "orange", 80),
 	("Gewonnen", "Won", "green", 100),
 	("Verloren", "Lost", "red", 0),
 ]
+# Wohin Leads und Deals aus entfernten Stufen umziehen. „Won“ wird nicht „Gewonnen“: Nur der Wechsel auf
+# „Gewonnen“ prüft die Pflichtfelder und legt Kunde, Abo und Mandant an, den holt der Vertrieb nach.
+LEAD_UMZUG = {
+	"New": "Neu",
+	"Contacted": "Neu",
+	"Nurture": "Nicht erreicht",
+	"Qualified": "Qualifiziert",
+	"Converted": "Qualifiziert",
+	"Unqualified": "Aussortiert",
+	"Junk": "Aussortiert",
+}
+DEAL_UMZUG = {
+	"Qualification": "Termin",
+	"Demo/Making": "Demo",
+	"Proposal/Quotation": "Demo",
+	"Negotiation": "Demo",
+	"Angebot": "Demo",
+	"Ready to Close": "Vertrag",
+	"Won": "Vertrag",
+	"Lost": "Verloren",
+}
 QUELLEN = ["Webformular", "Empfehlung", "Messe", "Telefon", "E-Mail", "Bestandskunde AZAV Pilot"]
 VERLUSTGRUENDE = ["Preis", "Funktionsumfang", "Wettbewerber", "Kein Bedarf", "Zeitpunkt", "Keine Rückmeldung"]
 TICKETARTEN = [
@@ -31,7 +61,8 @@ PAKETE = "\nbasic\npremium\nultra"
 QUALI = [
 	dict(fieldname="tc_ansprechpartner_funktion", label="Funktion des Ansprechpartners", fieldtype="Data"),
 	dict(fieldname="tc_standorte", label="Zahl der Standorte", fieldtype="Int"),
-	dict(fieldname="tc_einwilligung_email", label="Einwilligung E-Mail", fieldtype="Check"),
+	# Ja oder Nein muss feststehen (Pflichtfeld des Plans); leer heißt: noch nicht gefragt
+	dict(fieldname="tc_einwilligung_email", label="Einwilligung E-Mail", fieldtype="Select", options="\nJa\nNein"),
 	dict(fieldname="tc_teilnehmer_ca", label="Teilnehmer (ungefähr)", fieldtype="Int"),
 	dict(fieldname="tc_azav_pilot", label="Heute AZAV Pilot", fieldtype="Select", options="\nJa\nNein"),
 	dict(fieldname="tc_entscheider", label="Entscheider", fieldtype="Data"),
@@ -76,6 +107,52 @@ TICKET = [
 	dict(fieldname="tc_erwartet", label="Erwartetes Ergebnis", fieldtype="Small Text", insert_after="tc_schritte"),
 ]
 
+# Masken der CRM-Oberfläche (/crm): Sie zeigt nur Felder, die in ihren Layouts stehen. Ohne diese
+# Abschnitte ließen sich die Pflichtfelder der Stufen dort nicht ausfüllen. (DocType, Art): Abschnitte.
+_TERMIN = ["tc_termin", "tc_termin_art", "tc_erwartung"]
+MASKEN = {
+	("CRM Lead", "Quick Entry"): [
+		("tc_lead_section", "Angaben zum Lead", ["source", "tc_ansprechpartner_funktion", "tc_standorte", "tc_einwilligung_email"]),
+	],
+	("CRM Lead", "Side Panel"): [
+		("tc_qualifizierung_section", "Qualifizierung", [f["fieldname"] for f in QUALI]),
+	],
+	("CRM Deal", "Quick Entry"): [("tc_termin_section", "Termin", _TERMIN)],
+	# Dialog „In Deal umwandeln“: Der neue Deal beginnt in der Stufe „Termin“
+	("CRM Deal", "Required Fields"): [("tc_termin_section", "Termin", _TERMIN)],
+	("CRM Deal", "Side Panel"): [
+		(
+			"tc_termin_section",
+			"Termin und Demo",
+			[*_TERMIN, "tc_einwaende", "tc_wettbewerber", "tc_entscheidungsweg", "tc_naechster_schritt_datum"],
+		),
+		(
+			"tc_preis_section",
+			"Preisrechner",
+			["tc_paket", "tc_laufzeit", "tc_teilnehmer", "tc_ue_je_teilnehmer", "tc_preis_ue", "tc_monatswert", "tc_monatswert_niedrig", "tc_monatswert_hoch"],
+		),
+		(
+			"tc_vertrag_section",
+			"Vertrag",
+			[
+				"tc_rechnungsempfaenger",
+				"tc_datenuebernahme",
+				"tc_unterzeichner_name",
+				"tc_unterzeichner_funktion",
+				"tc_unterzeichner_email",
+				"tc_vertretung_geprueft",
+				"tc_einrichtung_name",
+				"tc_einrichtung_email",
+				"tc_startdatum",
+				"tc_zahlungsweg",
+				"tc_kurzname",
+				"tc_weg",
+				"tc_wiedervorlage",
+			],
+		),
+	],
+}
+
 PROJEKTVORLAGEN = {
 	"Onboarding Start leer": [
 		"Einladung der Geschäftsführung prüfen",
@@ -115,6 +192,7 @@ def einrichten():
 	_waehrung()
 	_stufen()
 	_listen()
+	_masken()
 	_webformular()
 	_skript()
 	_projektvorlagen()
@@ -133,7 +211,16 @@ def _felder():
 	felder = {"CRM Lead": lead, "CRM Deal": deal}
 	if frappe.db.exists("DocType", "HD Ticket"):
 		felder["HD Ticket"] = TICKET
+	# „Einwilligung E-Mail“ war ein Haken. Frappe ändert den Typ eines Feldes nicht, deshalb wird das alte Feld
+	# entfernt und neu angelegt; die Spalte mit den Werten bleibt dabei stehen.
+	for doctype in ("CRM Lead", "CRM Deal"):
+		for name in frappe.get_all("Custom Field", filters={"dt": doctype, "fieldname": "tc_einwilligung_email", "fieldtype": "Check"}, pluck="name"):
+			frappe.delete_doc("Custom Field", name, ignore_permissions=True)
 	create_custom_fields(felder, update=True)
+	# Der gesetzte Haken wird „Ja“, der leere bleibt offen (nie „Nein“).
+	for doctype in ("CRM Lead", "CRM Deal"):
+		frappe.db.set_value(doctype, {"tc_einwilligung_email": "1"}, "tc_einwilligung_email", "Ja", update_modified=False)
+		frappe.db.set_value(doctype, {"tc_einwilligung_email": "0"}, "tc_einwilligung_email", "", update_modified=False)
 
 
 def _anlegen(doctype: str, name: str, werte: dict):
@@ -143,15 +230,67 @@ def _anlegen(doctype: str, name: str, werte: dict):
 
 def _waehrung():
 	"""Frappe CRM rechnet sonst in INR und fragt Wechselkurse im Netz ab."""
-	if frappe.db.exists("DocType", "FCRM Settings") and frappe.db.get_single_value("FCRM Settings", "currency") != "EUR":
+	if not frappe.db.exists("DocType", "FCRM Settings"):
+		return
+	if frappe.db.get_single_value("FCRM Settings", "currency") != "EUR":
 		frappe.db.set_single_value("FCRM Settings", "currency", "EUR")
+	# Der englische Einrichtungsassistent des CRM (Postfach verbinden, Beispieldaten) entfällt: eingerichtet wird hier
+	if frappe.get_meta("FCRM Settings").has_field("setup_completed") and not frappe.db.get_single_value("FCRM Settings", "setup_completed"):
+		frappe.db.set_single_value("FCRM Settings", "setup_completed", 1)
 
 
 def _stufen():
-	for i, (name, art, farbe) in enumerate(LEAD_STUFEN):
-		_anlegen("CRM Lead Status", name, {"lead_status": name, "type": art, "color": farbe, "position": 100 + i})
-	for i, (name, art, farbe, wahrsch) in enumerate(DEAL_STUFEN):
-		_anlegen("CRM Deal Status", name, {"deal_status": name, "type": art, "color": farbe, "position": 100 + i, "probability": wahrsch})
+	_stufen_setzen("CRM Lead Status", "lead_status", "CRM Lead", LEAD_STUFEN, LEAD_UMZUG)
+	_stufen_setzen("CRM Deal Status", "deal_status", "CRM Deal", DEAL_STUFEN, DEAL_UMZUG)
+
+
+def _stufen_setzen(doctype: str, feld: str, beleg: str, stufen: list, umzug: dict):
+	"""Legt genau die eigenen Stufen an, zieht Belege aus fremden Stufen um und entfernt diese."""
+	namen = [s[0] for s in stufen]
+	for i, (name, art, farbe, *rest) in enumerate(stufen):
+		werte = {feld: name, "type": art, "color": farbe, "position": i + 1}
+		if rest:
+			werte["probability"] = rest[0]
+		if frappe.db.exists(doctype, name):
+			frappe.db.set_value(doctype, name, {k: v for k, v in werte.items() if k != feld})
+		else:
+			frappe.get_doc({"doctype": doctype, **werte}).insert(ignore_permissions=True)
+	for fremd in frappe.get_all(doctype, filters={"name": ["not in", namen]}, pluck="name"):
+		ziel = umzug.get(fremd, namen[0])
+		for name in frappe.get_all(beleg, filters={"status": fremd}, pluck="name"):
+			frappe.db.set_value(beleg, name, "status", ziel, update_modified=False)
+			frappe.get_doc(beleg, name).add_comment(
+				"Info", f"Stufe „{fremd}“ gibt es nicht mehr, der Eintrag steht jetzt in „{ziel}“."
+			)
+		frappe.delete_doc(doctype, fremd, force=True, ignore_permissions=True)
+
+
+def _nur_eigene(doctype: str, namen: list):
+	"""Entfernt mitgelieferte Listeneinträge einer App, die nirgends verwendet sind (Auswahl nur auf Deutsch)."""
+	for fremd in frappe.get_all(doctype, filters={"name": ["not in", namen]}, pluck="name"):
+		frappe.db.savepoint("tc_loeschen")
+		try:
+			frappe.delete_doc(doctype, fremd, ignore_permissions=True)
+		except frappe.LinkExistsError:
+			frappe.db.rollback(save_point="tc_loeschen")
+			frappe.clear_messages()
+
+
+def _masken():
+	"""Ergänzt die Layouts der CRM-Oberfläche um die eigenen Abschnitte. Vorhandene Abschnitte bleiben, wie sie sind."""
+	for (doctype, art), abschnitte in MASKEN.items():
+		name = frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": art})
+		doc = frappe.get_doc("CRM Fields Layout", name) if name else frappe.new_doc("CRM Fields Layout")
+		layout = json.loads(doc.layout) if doc.get("layout") else []
+		# Quick Entry kennt beide Formen: Liste von Abschnitten oder Reiter mit Abschnitten
+		ziel = layout[0]["sections"] if layout and "sections" in layout[0] else layout
+		fehlend = [a for a in abschnitte if not any(s.get("name") == a[0] for s in ziel)]
+		if not fehlend:
+			continue
+		for kennung, titel, felder in fehlend:
+			ziel.append({"name": kennung, "label": titel, "opened": True, "columns": [{"name": f"{kennung}_spalte", "fields": felder}]})
+		doc.update({"dt": doctype, "type": art, "layout": json.dumps(layout)})
+		doc.save(ignore_permissions=True)
 
 
 def _listen():
@@ -159,11 +298,36 @@ def _listen():
 		_anlegen("CRM Lead Source", q, {"source_name": q})
 	for g in VERLUSTGRUENDE:
 		_anlegen("CRM Lost Reason", g, {"lost_reason": g})
+	_nur_eigene("CRM Lead Source", QUELLEN)
+	_nur_eigene("CRM Lost Reason", VERLUSTGRUENDE)
+
+
+WEBFORMULAR = [
+	{"fieldname": "organization", "fieldtype": "Data", "label": "Träger", "reqd": 1},
+	{"fieldname": "first_name", "fieldtype": "Data", "label": "Vorname", "reqd": 1},
+	{"fieldname": "last_name", "fieldtype": "Data", "label": "Nachname"},
+	# Funktion und Standorte sind Pflicht der Stufe „Neu“: Ohne sie nähme das CRM die Anfrage nicht an
+	{"fieldname": "tc_ansprechpartner_funktion", "fieldtype": "Data", "label": "Funktion", "reqd": 1},
+	{"fieldname": "email", "fieldtype": "Data", "label": "E-Mail", "options": "Email", "reqd": 1},
+	{"fieldname": "mobile_no", "fieldtype": "Data", "label": "Telefon"},
+	{"fieldname": "tc_standorte", "fieldtype": "Int", "label": "Zahl der Standorte", "reqd": 1},
+	# Haken im Formular; am Lead steht danach „Ja“ (vertrieb.lead_vor_anlage)
+	{"fieldname": "tc_einwilligung_email", "fieldtype": "Check", "label": "Ich bin mit Rückmeldung per E-Mail einverstanden", "reqd": 1},
+]
 
 
 def _webformular():
 	"""Webformular „Anfrage“ der Website: legt einen Lead an (Gäste, ohne Anmeldung)."""
-	if frappe.db.exists("Web Form", {"route": "anfrage"}):
+	name = frappe.db.exists("Web Form", {"route": "anfrage"})
+	if name:
+		# Pflichtangaben nachziehen; Texte und Reihenfolge darf die Website-Pflege ändern
+		pflicht = {f["fieldname"] for f in WEBFORMULAR if f.get("reqd")}
+		doc = frappe.get_doc("Web Form", name)
+		offen = [f for f in doc.web_form_fields if f.fieldname in pflicht and not f.reqd]
+		for f in offen:
+			f.reqd = 1
+		if offen:
+			doc.save(ignore_permissions=True)
 		return
 	frappe.get_doc(
 		{
@@ -179,16 +343,7 @@ def _webformular():
 			"allow_edit": 0,
 			"allow_multiple": 1,
 			"success_message": "Danke, wir melden uns.",
-			"web_form_fields": [
-				{"fieldname": "organization", "fieldtype": "Data", "label": "Träger", "reqd": 1},
-				{"fieldname": "first_name", "fieldtype": "Data", "label": "Vorname", "reqd": 1},
-				{"fieldname": "last_name", "fieldtype": "Data", "label": "Nachname"},
-				{"fieldname": "tc_ansprechpartner_funktion", "fieldtype": "Data", "label": "Funktion"},
-				{"fieldname": "email", "fieldtype": "Data", "label": "E-Mail", "options": "Email", "reqd": 1},
-				{"fieldname": "mobile_no", "fieldtype": "Data", "label": "Telefon"},
-				{"fieldname": "tc_standorte", "fieldtype": "Int", "label": "Zahl der Standorte"},
-				{"fieldname": "tc_einwilligung_email", "fieldtype": "Check", "label": "Ich bin mit Rückmeldung per E-Mail einverstanden", "reqd": 1},
-			],
+			"web_form_fields": WEBFORMULAR,
 		}
 	).insert(ignore_permissions=True, set_name="anfrage")
 
@@ -226,6 +381,9 @@ def _helpdesk():
 		if not frappe.db.exists("HD Ticket Type", name):
 			doc = frappe.get_doc({"doctype": "HD Ticket Type", "description": beschreibung})
 			doc.insert(ignore_permissions=True, set_name=name)
+	# Die mitgelieferten englischen Arten verschwinden, soweit kein Ticket sie trägt.
+	# „Unspecified“ bleibt: Helpdesk setzt es selbst als Rückfall ein.
+	_nur_eigene("HD Ticket Type", [t[0] for t in TICKETARTEN] + ["Unspecified"])
 	if frappe.get_meta("HD Settings").has_field("auto_set_customer_from_contact"):
 		frappe.db.set_single_value("HD Settings", "auto_set_customer_from_contact", 1)
 	from tc_backoffice.support import alle_kunden_abgleichen

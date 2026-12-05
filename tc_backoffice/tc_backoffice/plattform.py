@@ -71,9 +71,15 @@ GRUPPEN = {"personal": "Personal", "teilnehmende": "Teilnehmende", "vertrieb": "
 WEITERE = "Weitere Funktionen"
 
 
+def _erstanlage(doc) -> bool:
+	"""Die Installation speichert jede Einzelmaske einmal leer und ungeprüft. Das ist keine Pflege und geht
+	nicht ans Produkt (sonst lägen auf einer frischen Site zwei wartende Aufträge mit leerem Inhalt)."""
+	return bool(frappe.flags.in_install or doc.flags.ignore_validate)
+
+
 def pakete_gespeichert(doc):
 	"""TC Pakete.on_update: alle drei Pakete ans Produkt (der Vertrag verlangt immer alle drei)."""
-	if doc.flags.tc_abgleich:
+	if doc.flags.tc_abgleich or _erstanlage(doc):
 		return
 	frappe.db.set_single_value(PAKETE_DT, {"uebergabe": UEBERGEBEN, "letzter_fehler": ""})
 	return auftrag_anlegen("pakete", SCHLUESSEL_PAKETE, {"ab": AB.get(doc.gilt_ab, "monatserster"), "stand": _stand()})
@@ -188,7 +194,12 @@ def pakete_anlegen():
 	bis „Aus dem Produkt laden“ sie ersetzt."""
 	doc = frappe.get_single(PAKETE_DT)
 	if doc.get("grund") and all(doc.get(f"{p}_name") for p in PAKETE):
-		return
+		# Unberührte Vorgabe (nie gespeichert, nie aus dem Produkt gelesen) folgt einem gewachsenen Katalog
+		bekannt = {z.funktion for z in [*doc.grund, *(doc.get("funktionen") or [])]}
+		katalog = vorgabe()
+		neu = {f["schluessel"] for f in [*katalog["grundfunktionen"], *katalog["zusatzfunktionen"]]} - bekannt
+		if doc.uebergabe or not neu:
+			return
 	if dienst_aktiv("produkt"):
 		try:
 			if pakete_uebernehmen(aufruf("GET", "/pakete")[1] or {}, erzwingen=True) or frappe.get_single(PAKETE_DT).get("grund"):
@@ -245,7 +256,7 @@ def pakete_pruefen(doc):
 
 def ki_gespeichert(doc):
 	"""TC KI Einstellungen.on_update: Einstellungen samt Schalter in einem Aufruf ans Produkt."""
-	if doc.flags.tc_abgleich:
+	if doc.flags.tc_abgleich or _erstanlage(doc):
 		return
 	frappe.db.set_single_value(KI, {"uebergabe": UEBERGEBEN, "letzter_fehler": ""})
 	return auftrag_anlegen("ki", SCHLUESSEL_KI, {"stand": _stand()})

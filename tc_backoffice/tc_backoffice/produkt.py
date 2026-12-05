@@ -339,6 +339,9 @@ def gewonnen(deal):
 	abo = frappe.get_attr("tc_backoffice.abo.abo_anlegen") if _hat_abo_modul() else None
 	if abo:
 		abo(kunde, deal.get("tc_paket"), deal.get("tc_laufzeit") or "Monat", deal.get("tc_startdatum"))
+		if deal.get("tc_datenuebernahme"):
+			# eigene Rechnung mit Vertragsschluss, nicht im Monatslauf (Plan, Preise)
+			frappe.get_attr("tc_backoffice.abo.datenuebernahme_berechnen")(kunde)
 	weg = "azav_pilot" if (deal.get("tc_weg") == "AZAV Pilot" or deal.get("tc_datenuebernahme")) else "manuell"
 	mandant_anlegen(
 		kunde,

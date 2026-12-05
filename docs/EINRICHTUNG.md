@@ -10,7 +10,7 @@
 | Konten, Artikel, Preise, Steuer | Erlöskonten 4401–4403, UE Basic/Premium/Ultra, Grundgebühr, Datenübernahme, Preisliste, 19 % | `grunddaten` |
 | Rollen | eigene Rollen, Rollenprofile je Stelle (mit Insights, Learning, Urlaubs- und Auslagenfreigabe), Rechte, ausgeblendete Module. Der Vertrieb sieht Rechnungen, Zahlungen und Mahnungen nur seiner eigenen Kunden (Kundenbetreuer am Kunden, bei „Gewonnen“ der Besitzer des Deals; `eigene_kunden.py`) | `rechte` |
 | Abo, Rechnung, Zahlung, Mahnung | feste Abo-Einstellungen, Pläne, Druckvorlage „TC Rechnung“ mit GiroCode, E-Rechnung, Zahlungsarten und -bedingungen, Mahnarten | `abo`, `rechnung`, `mahnung` |
-| Vertrieb, Onboarding, Support | Felder und Stufen im CRM, Webformular, Projektvorlagen, Ticketarten | `vertrieb` |
+| Vertrieb, Onboarding, Support | Felder im CRM und ihre Abschnitte in den Masken der CRM-Oberfläche; genau die eigenen Stufen (Lead: Neu, Nicht erreicht, Qualifiziert, Aussortiert; Deal: Termin, Demo, Vertrag, Gewonnen, Verloren), fremde Stufen werden entfernt und ihre Einträge umgezogen; Quellen, Verlustgründe und Ticketarten nur auf Deutsch; Webformular, Projektvorlagen; ohne den Einrichtungsassistenten des CRM | `vertrieb` |
 | Kunde und Produkt | Knöpfe am Kunden: „Mandant öffnen“ (Adresse der Plattform in den TC Einstellungen, Vorgabe app.traeger-complete.de) und „Einladung neu senden“ an eine korrigierte Adresse, solange die Einladung offen ist | `produkt` |
 | Anmeldung | Zwei-Faktor für alle (außer lokal im Entwicklermodus); Passkeys nur als zweiter Faktor, ohne Code als Ersatz, strenge Zählerprüfung, keine Ersteinrichtung nach externer Anmeldung (Auflagen aus `APPS_PRUEFUNG.md`). Passkeys werden eingeschaltet, sobald die Site eine Domain hat (`host_name`) | `apps` |
 | Feiertage | Liste „Feiertage am Sitz“ (Wochenenden und gesetzliche Feiertage im Bundesland der TC Einstellungen, ab 2026 bis drei Jahre voraus), Standard der Firma und der SLA im Helpdesk | `apps` |
@@ -21,7 +21,7 @@
 | Belege per E-Mail | Anhänge (PDF, XML, sonst Fotos) jeder Mail an das gewählte Postfach werden Belege im Status „Neu“, danach der übliche Weg mit E-Rechnung, KI, Prüfung und Freigabe. Schalter und Postfach in den TC Einstellungen, Reiter Bank und Belege, ab Werk aus | `bank_belege/mail.py` |
 | PDF bei Buchung | archiviert die eigene App beim Versand (bei ZUGFeRD mit eingebetteter E-Rechnung); die App „PDF on Submit“ bleibt ohne Dokumentart, sonst läge ein zweites PDF als Original an der Rechnung | `rechnungslauf` |
 | Raven | Arbeitsbereich „Träger Complete“, Kanal `backoffice-alarme` für die Alarme der eigenen App | `apps` |
-| Helpdesk | interne Wissensdatenbank, kein Kundenportal, Standardart „Frage“, Beispielteams entfernt, Beispielartikel archiviert | `apps` |
+| Helpdesk | interne Wissensdatenbank, kein Kundenportal, Standardart „Frage“, Beispielteams entfernt, Beispielartikel archiviert, ohne Einrichtungsassistent; nach der Anmeldung beginnt jeder auf dem Schreibtisch statt im Helpdesk | `apps` |
 | Learning | kein Gastzugang, keine Selbstregistrierung, keine Stellenbörse, Kategorie „Träger Complete“, Beispielkurs und Beispielkonten entfernt | `apps` |
 | Insights | Datenquelle „Backoffice“ über ein eigenes Nur-Lese-Konto (`<db_name>_insights`, nur SELECT auf Kunden, Ausgangsrechnungen und Tagesstand), Abfragen „TC Kunden“, „TC Offene Posten“, „TC Nutzung …“, Dashboards „Kennzahlen“ und „Nutzung“ | `apps` |
 

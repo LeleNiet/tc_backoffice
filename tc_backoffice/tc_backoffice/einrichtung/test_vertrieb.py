@@ -6,6 +6,7 @@ from frappe.utils import add_days, nowdate
 
 from tc_backoffice import vertrieb
 from tc_backoffice.einrichtung import einrichten
+from tc_backoffice.einrichtung import vertrieb as ev
 from tc_backoffice.einrichtung.test_rechte import person
 
 
@@ -19,6 +20,7 @@ def lead(**werte):
 		"tc_ansprechpartner_funktion": "Geschäftsführung",
 		"source": "Empfehlung",
 		"tc_standorte": 3,
+		"tc_einwilligung_email": "Ja",
 		"status": "Neu",
 	}
 	doc.update(werte)
@@ -121,11 +123,10 @@ class TestVertrieb(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("CRM Task", {"reference_docname": d.name, "title": "Vorbereitung"}))
 		d.update({"status": "Demo", "tc_einwaende": "Umstieg", "tc_wettbewerber": "keiner", "tc_entscheidungsweg": "GF"})
 		d.save()
-		d.update({"status": "Angebot", "tc_paket": "basic", "tc_laufzeit": "Jahr", "tc_teilnehmer": 80, "tc_ue_je_teilnehmer": 10})
+		# Vorgabe 5.12.2026: nach der Demo folgt der Vertrag, eine Stufe „Angebot“ gibt es nicht mehr
+		d.update({"status": "Vertrag", **vertrag_felder(), "tc_teilnehmer": 80, "tc_ue_je_teilnehmer": 10})
 		d.save()
 		self.assertEqual(Decimal(str(d.tc_monatswert)), Decimal("128.00"))
-		d.update({"status": "Vertrag", **vertrag_felder()})
-		d.save()
 		self.assertEqual(d.tc_einrichtung_email, d.tc_unterzeichner_email)
 		d.status = "Gewonnen"
 		d.save()
@@ -139,6 +140,87 @@ class TestVertrieb(IntegrationTestCase):
 		doc.update({"status": "Verloren", "lost_reason": "Preis", "tc_wiedervorlage": add_days(nowdate(), 90)})
 		doc.save()
 		self.assertTrue(frappe.db.exists("CRM Task", {"reference_docname": doc.name, "title": "Wiedervorlage"}))
+
+	def test_nur_die_eigenen_stufen(self):
+		"""Vorgabe 5.12.2026: Pipeline deutsch und kurz. Die englischen Stufen von Frappe CRM sind weg."""
+		self.assertEqual(frappe.get_all("CRM Lead Status", order_by="position", pluck="name"), ["Neu", "Nicht erreicht", "Qualifiziert", "Aussortiert"])
+		self.assertEqual(frappe.get_all("CRM Deal Status", order_by="position", pluck="name"), ["Termin", "Demo", "Vertrag", "Gewonnen", "Verloren"])
+		self.assertEqual(set(vertrieb.DEAL_PFLICHT), {"Termin", "Demo", "Vertrag", "Gewonnen", "Verloren"})
+		for doctype, eigene in (("CRM Lost Reason", ev.VERLUSTGRUENDE), ("CRM Lead Source", ev.QUELLEN)):
+			fremd = set(frappe.get_all(doctype, pluck="name")) - set(eigene)
+			benutzt = {x for x in fremd if frappe.db.exists("CRM Lead", {"source": x}) or frappe.db.exists("CRM Deal", {"lost_reason": x})}
+			self.assertEqual(fremd - benutzt, set(), doctype)
+
+	def test_lead_ohne_stufe_beginnt_in_neu_mit_pflichtfeldern(self):
+		"""Ohne Angabe wählt das CRM die erste offene Stufe. Das ist „Neu“, und deren Pflichtfelder greifen."""
+		werte = {
+			"doctype": "CRM Lead",
+			"organization": "Testträger Stufe",
+			"first_name": "Erika",
+			"email": "stufe@traeger-stufe.invalid",
+			"tc_ansprechpartner_funktion": "Leitung",
+			"source": "Telefon",
+			"tc_standorte": 1,
+		}
+		self.assertRaises(frappe.ValidationError, frappe.get_doc(werte).insert, ignore_permissions=True)  # Einwilligung fehlt
+		doc = frappe.get_doc({**werte, "tc_einwilligung_email": "Nein"}).insert(ignore_permissions=True)
+		self.assertEqual(doc.status, "Neu")
+
+	def test_fremde_stufe_wird_abgewiesen(self):
+		"""Weder die alten englischen Stufen noch eine im CRM neu angelegte umgehen Pflichtfelder und „Gewonnen“."""
+		for name, typ in (("Won", "Won"), ("Zwischenstufe", "Ongoing")):
+			if not frappe.db.exists("CRM Deal Status", name):
+				frappe.get_doc({"doctype": "CRM Deal Status", "deal_status": name, "type": typ, "position": 99}).insert(ignore_permissions=True)
+			doc = deal(email=f"fremd-{typ.lower()}@traeger-nord.invalid")
+			doc.status = name
+			self.assertRaises(frappe.ValidationError, doc.save)
+			self.assertFalse(frappe.db.exists("Customer", {"tc_crm_deal": doc.name}))
+		self.assertRaises(frappe.ValidationError, lead, email="fremd@traeger-nord.invalid", status="New")
+		ev.einrichten()
+		self.assertFalse(frappe.db.exists("CRM Deal Status", "Won"))
+		self.assertFalse(frappe.db.exists("CRM Deal Status", "Zwischenstufe"))
+
+	def test_bestand_zieht_aus_entfernten_stufen_um(self):
+		"""Einträge in einer entfernten Stufe verschwinden nicht. „Won“ wird „Vertrag“: Kunde, Abo und Mandant entstehen
+		erst beim geprüften Wechsel auf „Gewonnen“."""
+		for name in ("Won", "Angebot"):
+			if not frappe.db.exists("CRM Deal Status", name):
+				frappe.get_doc({"doctype": "CRM Deal Status", "deal_status": name, "type": "Ongoing", "position": 98}).insert(ignore_permissions=True)
+		alt, angebot = deal(email="alt-won@traeger-nord.invalid"), deal(email="alt-angebot@traeger-nord.invalid")
+		frappe.db.set_value("CRM Deal", alt.name, "status", "Won")
+		frappe.db.set_value("CRM Deal", angebot.name, "status", "Angebot")
+		ev.einrichten()
+		self.assertEqual(frappe.db.get_value("CRM Deal", alt.name, "status"), "Vertrag")
+		self.assertEqual(frappe.db.get_value("CRM Deal", angebot.name, "status"), "Demo")
+		self.assertFalse(frappe.db.exists("Customer", {"tc_crm_deal": alt.name}))
+		self.assertTrue(frappe.db.exists("Comment", {"reference_doctype": "CRM Deal", "reference_name": alt.name, "content": ["like", "%Won%"]}))
+
+	def test_webformular_haken_wird_ja(self):
+		"""Der Haken des Webformulars steht am Lead als „Ja“; Funktion und Standorte sind dort Pflicht."""
+		doc = lead(email="web@traeger-web.invalid", organization="Testträger Web", tc_einwilligung_email=1)
+		self.assertEqual(doc.tc_einwilligung_email, "Ja")
+		pflicht = {f.fieldname for f in frappe.get_doc("Web Form", "anfrage").web_form_fields if f.reqd}
+		self.assertGreaterEqual(pflicht, {"organization", "first_name", "tc_ansprechpartner_funktion", "tc_standorte", "tc_einwilligung_email"})
+
+	def test_pflichtfelder_stehen_in_den_masken_des_crm(self):
+		"""Die CRM-Oberfläche zeigt nur Felder aus ihren Layouts. Jedes Pflichtfeld einer Stufe muss dort stehen."""
+		from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
+
+		def felder(doctype, art):
+			layout = frappe.parse_json(frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": art}, "layout") or "[]")
+			abschnitte = layout[0]["sections"] if layout and "sections" in layout[0] else layout
+			return {f for a in abschnitte for s in a.get("columns") or [] for f in s.get("fields") or []}
+
+		lead_seite = felder("CRM Lead", "Side Panel") | felder("CRM Lead", "Quick Entry")
+		for stufe, pflicht in vertrieb.LEAD_PFLICHT.items():
+			self.assertEqual(set(pflicht) - lead_seite, set(), f"Lead, {stufe}")
+		self.assertEqual(set(vertrieb.LEAD_PFLICHT["Neu"]) - felder("CRM Lead", "Quick Entry"), set(), "Lead anlegen")
+		deal_seite = felder("CRM Deal", "Side Panel") | {"lost_reason"}  # den Verlustgrund fragt das CRM selbst ab
+		for stufe, pflicht in vertrieb.DEAL_PFLICHT.items():
+			self.assertEqual(set(pflicht) - deal_seite, set(), f"Deal, {stufe}")
+		# „In Deal umwandeln“ fragt die Felder der ersten Stufe ab
+		umwandeln = {f["fieldname"] for t in get_fields_layout("CRM Deal", "Required Fields") for a in t["sections"] for s in a["columns"] for f in s["fields"]}
+		self.assertEqual(set(vertrieb.DEAL_PFLICHT["Termin"]) - umwandeln, set())
 
 	def test_helpdesk_kunde_und_kontakt(self):
 		kunde = frappe.get_doc({"doctype": "Customer", "customer_name": "Testträger Helpdesk", "customer_type": "Company"}).insert(ignore_permissions=True)

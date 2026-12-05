@@ -14,6 +14,7 @@
   "jahresvertrag_monate",
   "jahresvertrag_verlaengerung",
   "rechnung_obergrenze",
+  "gutschrift_freigabe_ab",
   "abweichung_vormonat",
   "column_break_abr",
   "versand_aktiv",
@@ -184,6 +185,13 @@
    "default": "10000",
    "reqd": 1,
    "description": "Vorschlag, Bestätigung offen. Höhere Rechnungen bleiben Entwurf."
+  },
+  {
+   "fieldname": "gutschrift_freigabe_ab",
+   "fieldtype": "Currency",
+   "label": "Rechnungskorrektur: Freigabe der Geschäftsführung ab (netto)",
+   "default": "500",
+   "description": "Vorschlag, Bestätigung offen. Ab diesem Betrag bucht eine Rechnungskorrektur (Gutschrift) nur die Geschäftsführung, im Monatslauf wartet sie auf deren Freigabe. 0: keine Schwelle."
   },
   {
    "fieldname": "abweichung_vormonat",
@@ -847,7 +855,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 16:30:00",
+ "modified": "2026-12-05 17:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
