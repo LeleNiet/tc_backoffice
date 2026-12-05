@@ -155,7 +155,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 09:00:00",
+ "modified": "2026-12-05 12:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Lastschrift",
@@ -198,6 +198,6 @@
  "states": [],
  "track_changes": 1,
  "description": "Einzug einer Rechnung per SEPA-Lastschrift über Revolut. Den Status setzt nur das System.",
- "autoname": "format:LS-{#####}",
+ "autoname": "format:LS-{YY}-{######}",
  "title_field": "rechnung"
 }

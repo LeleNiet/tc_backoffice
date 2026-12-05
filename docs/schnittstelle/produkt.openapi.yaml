@@ -265,7 +265,7 @@ components:
       required: [nummer, art, datum, betrag, sha256, abgelegt_am]
       properties:
         nummer: {type: string}
-        art: {type: string, enum: [rechnung, gutschrift]}
+        art: {type: string, enum: [rechnung, rechnungskorrektur]}
         datum: {type: string, format: date}
         faellig_am: {type: [string, 'null'], format: date}
         leistungsmonat: {type: [string, 'null'], pattern: '^\d{4}-\d{2}$'}
@@ -277,7 +277,7 @@ components:
       required: [nummer, art, datum, betrag, sha256, pdf]
       properties:
         nummer: {type: string}
-        art: {type: string, enum: [rechnung, gutschrift]}
+        art: {type: string, enum: [rechnung, rechnungskorrektur]}
         datum: {type: string, format: date}
         faellig_am: {type: [string, 'null'], format: date}
         leistungsmonat: {type: [string, 'null'], pattern: '^\d{4}-\d{2}$'}

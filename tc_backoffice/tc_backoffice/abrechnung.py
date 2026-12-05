@@ -250,7 +250,7 @@ def zeilen_anhaengen(rechnung: str) -> bool:
 				zeilenbetrag(menge, einzelpreis(liste, nachlass)),
 			)
 		)
-	# BO-12: Übersteigen die Stornos die Monatsrechnung, gehen sie je ursprünglicher Rechnung in eine Gutschrift
+	# BO-12: Übersteigen die Stornos die Monatsrechnung, gehen sie je ursprünglicher Rechnung in eine Rechnungskorrektur
 	gesamt = sum((cent(i.amount) for i in doc.items), Decimal(0)) + sum((b for _z, _d, b in neue), Decimal(0))
 	abspalten = [(z, d) for z, d, b in neue if gesamt < 0 and b < 0 and z.ursprungsrechnung]
 	for z, d, _b in neue:
