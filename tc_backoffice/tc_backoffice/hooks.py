@@ -7,13 +7,13 @@ app_license = "mit"
 
 required_apps = ["frappe/erpnext"]
 
-# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk. Der Workspace entsteht in BO-04.
+# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk; führt in den Workspace „Träger Complete“.
 add_to_apps_screen = [
 	{
 		"name": "tc_backoffice",
 		"logo": "/assets/tc_backoffice/images/marke/app-symbol.svg",
 		"title": "Träger Complete",
-		"route": "/app/traeger-complete",
+		"route": "/desk/traeger-complete",
 	}
 ]
 

@@ -1,0 +1,143 @@
+from decimal import Decimal
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from tc_backoffice.einrichtung import einrichten
+from tc_backoffice.einrichtung.grunddaten import PREISLISTE
+
+
+def person(kurz: str, *profile: str) -> str:
+	"""Testperson mit einem oder mehreren Rollenprofilen (erfundene Adressen)."""
+	mail = f"tc-test-{kurz}@beispiel.invalid"
+	user = frappe.get_doc("User", mail) if frappe.db.exists("User", mail) else frappe.new_doc("User")
+	user.update({"email": mail, "first_name": f"Test {kurz}", "send_welcome_email": 0, "user_type": "System User"})
+	user.set("role_profiles", [{"role_profile": p} for p in profile])
+	user.flags.ignore_permissions = True
+	user.save()
+	return mail
+
+
+def darf(user: str, doctype: str, art: str = "read") -> bool:
+	return bool(frappe.has_permission(doctype, art, user=user))
+
+
+class TestRechte(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		einrichten()
+		cls.vertrieb = person("ae", "TC Vertrieb (AE)")
+		cls.sdr = person("sdr", "TC SDR")
+		cls.beides = person("sdr-ae", "TC SDR", "TC Vertrieb (AE)")
+		cls.buchhaltung = person("buha", "TC Buchhaltung")
+		cls.support = person("support", "TC Onboarding und Support")
+		cls.gf1 = person("gf1", "TC Geschäftsführung")
+		cls.gf2 = person("gf2", "TC Geschäftsführung")
+		cls.stb = person("stb", "TC Steuerberater")
+		cls.hr = person("hr", "TC HR")
+		cls.ma = person("ma", "TC Mitarbeitende")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_profile_bringen_ihre_rollen(self):
+		self.assertIn("TC Vertrieb", frappe.get_roles(self.vertrieb))
+		self.assertIn("Sales User", frappe.get_roles(self.sdr))
+		self.assertNotIn("TC Vertrieb", frappe.get_roles(self.sdr))
+
+	def test_vertrieb_darf_preise_nicht_aendern(self):
+		self.assertTrue(darf(self.vertrieb, "Item Price", "read"))
+		self.assertFalse(darf(self.vertrieb, "Item Price", "write"))
+		self.assertFalse(darf(self.vertrieb, "Price List", "write"))
+		self.assertFalse(darf(self.vertrieb, "TC Preisaenderung", "create"))
+
+	def test_vertrieb_angebote_und_kunden_aber_keine_buchung(self):
+		self.assertTrue(darf(self.vertrieb, "Customer", "create"))
+		self.assertTrue(darf(self.vertrieb, "Quotation", "create"))
+		self.assertTrue(darf(self.vertrieb, "Sales Invoice", "read"))
+		self.assertFalse(darf(self.vertrieb, "Sales Invoice", "submit"))
+		self.assertFalse(darf(self.vertrieb, "Sales Invoice", "create"))
+
+	def test_kein_massenexport_fuer_vertrieb_und_sdr(self):
+		for user in (self.vertrieb, self.sdr, self.beides):
+			for doctype in ("Customer", "CRM Lead", "CRM Deal", "Contact", "Quotation"):
+				self.assertFalse(darf(user, doctype, "export"), f"{user} {doctype}")
+
+	def test_sdr(self):
+		self.assertTrue(darf(self.sdr, "CRM Lead", "create"))
+		self.assertTrue(darf(self.sdr, "CRM Lead", "read"))
+		self.assertTrue(darf(self.sdr, "Customer", "read"))
+		self.assertFalse(darf(self.sdr, "Customer", "write"))
+		self.assertFalse(darf(self.sdr, "Customer", "create"))
+		self.assertFalse(darf(self.sdr, "Quotation", "read"))
+		self.assertFalse(darf(self.sdr, "Sales Invoice", "read"))
+
+	def test_mehrere_rollen_addieren_sich(self):
+		"""Ein SDR, der auch AE ist, darf alles, was der AE darf."""
+		rollen = frappe.get_roles(self.beides)
+		self.assertIn("TC SDR", rollen)
+		self.assertIn("TC Vertrieb", rollen)
+		self.assertTrue(darf(self.beides, "Customer", "write"))
+		self.assertTrue(darf(self.beides, "Quotation", "create"))
+		self.assertFalse(darf(self.beides, "Item Price", "write"))
+
+	def test_buchhaltung(self):
+		self.assertTrue(darf(self.buchhaltung, "Sales Invoice", "submit"))
+		self.assertTrue(darf(self.buchhaltung, "Payment Entry", "create"))
+		self.assertFalse(darf(self.buchhaltung, "Item Price", "write"))
+		self.assertFalse(darf(self.buchhaltung, "Price List", "write"))
+
+	def test_onboarding_und_support(self):
+		self.assertTrue(darf(self.support, "Customer", "write"))
+		self.assertTrue(darf(self.support, "Project", "create"))
+		self.assertTrue(darf(self.support, "Subscription", "read"))
+		self.assertFalse(darf(self.support, "Subscription", "write"))
+		self.assertFalse(darf(self.support, "Sales Invoice", "create"))
+		self.assertFalse(darf(self.support, "Item Price", "write"))
+
+	def test_rabatt_am_abo_nur_geschaeftsfuehrung(self):
+		meta = frappe.get_meta("Subscription")
+		self.assertEqual(meta.get_field("additional_discount_percentage").permlevel, 1)
+		self.assertIn(1, meta.get_permlevel_access("write", user=self.gf1))
+		self.assertNotIn(1, meta.get_permlevel_access("write", user=self.buchhaltung))
+		self.assertIn(1, meta.get_permlevel_access("read", user=self.buchhaltung))
+
+	def test_preisaenderung_mit_zweiter_person(self):
+		antrag_von = self.gf1
+		frappe.set_user(antrag_von)
+		antrag = frappe.get_doc(
+			{"doctype": "TC Preisaenderung", "artikel": "UE-PREMIUM", "preisliste": PREISLISTE, "preis_neu": 0.255, "begruendung": "Test"}
+		).insert()
+		self.assertEqual(Decimal(str(antrag.preis_alt)), Decimal("0.30"))
+		self.assertRaises(frappe.ValidationError, antrag.submit)
+		frappe.set_user(self.gf2)
+		antrag = frappe.get_doc("TC Preisaenderung", antrag.name)
+		antrag.submit()
+		frappe.set_user("Administrator")
+		preis = frappe.db.get_value("Item Price", {"item_code": "UE-PREMIUM", "price_list": PREISLISTE}, "price_list_rate")
+		self.assertEqual(Decimal(str(preis)).quantize(Decimal("0.01")), Decimal("0.26"))
+		self.assertEqual(frappe.db.get_value("TC Preisaenderung", antrag.name, "freigegeben_von"), self.gf2)
+
+	def test_steuerberater_nur_lesen(self):
+		self.assertTrue(darf(self.stb, "GL Entry", "read"))
+		self.assertTrue(darf(self.stb, "Sales Invoice", "read"))
+		self.assertFalse(darf(self.stb, "Sales Invoice", "write"))
+		self.assertFalse(darf(self.stb, "Customer", "write"))
+		self.assertIn("TC Steuerberater", [r.role for r in frappe.get_doc("Report", "DATEV").roles])
+
+	def test_hr_und_mitarbeitende_ohne_buchhaltung(self):
+		self.assertTrue(darf(self.hr, "Employee", "write"))
+		for user in (self.hr, self.ma):
+			self.assertFalse(darf(user, "Sales Invoice", "read"))
+			self.assertFalse(darf(user, "Customer", "read"))
+
+	def test_einrichtung_wiederholbar(self):
+		vorher = frappe.db.count("Custom DocPerm")
+		einrichten()
+		self.assertEqual(frappe.db.count("Custom DocPerm"), vorher)
+
+	def test_oberflaeche(self):
+		self.assertEqual(frappe.db.get_single_value("Website Settings", "app_name"), "Träger Complete")
+		self.assertTrue(frappe.db.exists("Workspace", "Traeger Complete"))
+		self.assertTrue(frappe.db.exists("Module Profile", "TC Standard"))

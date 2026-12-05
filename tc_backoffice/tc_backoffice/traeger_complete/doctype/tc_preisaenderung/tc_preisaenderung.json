@@ -1,0 +1,111 @@
+{
+ "actions": [],
+ "autoname": "format:PA-{#####}",
+ "creation": "2026-12-05 03:30:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "artikel",
+  "preisliste",
+  "preis_alt",
+  "preis_neu",
+  "column_break_1",
+  "begruendung",
+  "freigegeben_von",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "artikel",
+   "fieldtype": "Link",
+   "label": "Artikel",
+   "options": "Item",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "preisliste",
+   "fieldtype": "Link",
+   "label": "Preisliste",
+   "options": "Price List",
+   "reqd": 1,
+   "default": "Standard Selling"
+  },
+  {
+   "fieldname": "preis_alt",
+   "fieldtype": "Currency",
+   "label": "Bisheriger Preis (netto)",
+   "read_only": 1,
+   "options": "EUR"
+  },
+  {
+   "fieldname": "preis_neu",
+   "fieldtype": "Currency",
+   "label": "Neuer Preis (netto)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "EUR"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "begruendung",
+   "fieldtype": "Small Text",
+   "label": "Begründung",
+   "reqd": 1
+  },
+  {
+   "fieldname": "freigegeben_von",
+   "fieldtype": "Link",
+   "label": "Freigegeben von",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "TC Preisaenderung",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-05 03:30:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Preisaenderung",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "artikel",
+ "track_changes": 1,
+ "description": "Preisliste ändern mit zweiter Person: eine Person der Geschäftsführung beantragt, eine andere bucht."
+}
