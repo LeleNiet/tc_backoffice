@@ -7,7 +7,7 @@ Für Leo und Simon: aufsetzen, sichern, wiederherstellen, überwachen. Wie ein n
 | Server | Zweck | Erreichbar |
 | --- | --- | --- |
 | office.traeger-complete.de | Produktion | aus dem Netz, HTTPS |
-| backoffice-test.traeger-complete.de | Testumgebung, nur bei Bedarf an (test-office gehört der Betreiber-Verwaltung des Testportals) | nur aus freigegebenen Netzen (`TC_ERLAUBTE_NETZE`), rotes Band „TEST“ |
+| test-office.traeger-complete.de | Testumgebung, nur bei Bedarf an | nur aus freigegebenen Netzen (`TC_ERLAUBTE_NETZE`), rotes Band „TEST“ |
 | Überwachungsserver (anderer Hetzner-Standort) | Uptime Kuma, zweite Kopie der Sicherung | Uptime Kuma per HTTPS mit Anmeldung, rest-server nur vom Backoffice-Server |
 
 Dateien im Repository:

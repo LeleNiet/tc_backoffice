@@ -1,5 +1,5 @@
-# BO-22: Vorderseite von office und backoffice-test. TLS mit Let's Encrypt, HSTS, noindex,
-# Zugriff auf backoffice-test nur aus freigegebenen Netzen (TC_ERLAUBTE_NETZE, auf office alle).
+# BO-22: Vorderseite von office und test-office. TLS mit Let's Encrypt, HSTS, noindex,
+# Zugriff auf test-office nur aus freigegebenen Netzen (TC_ERLAUBTE_NETZE, auf office alle).
 # TC_WEITERE_ADRESSEN (frei lassbar): weitere Namen derselben Seite, etwa eine Übergangsadresse
 # <ip-mit-strichen>.sslip.io, solange der DNS-Eintrag noch fehlt. www.<TC_DOMAIN> leitet auf TC_DOMAIN.
 {
