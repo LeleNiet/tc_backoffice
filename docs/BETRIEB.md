@@ -65,7 +65,7 @@ Braucht Simons Ja je Server.
    ```
 
 6. Nur test-office: `$TC_COMPOSE exec backend bench --site "$TC_SITE" set-config tc_umgebung test`.
-7. `bench migrate`, dann `bench execute tc_backoffice.einrichtung.einrichten`. In den TC Einstellungen Produkt-Adresse eintragen (test-office: `https://test.traeger-complete.de/...`, nie das echte Produkt) und die Push-Adresse von Uptime Kuma.
+7. `bench migrate`, dann das Nur-Lese-Konto der Auswertungen: `bench execute tc_backoffice.einrichtung.apps.insights_konto --kwargs "{\"root_passwort\": \"$(cat /etc/tc-backoffice/geheimnisse/db_root_passwort)\"}"` (auch nach jeder Wiederherstellung, Datenbankkonten sind nicht in der Sicherung), dann `bench execute tc_backoffice.einrichtung.einrichten`. In den TC Einstellungen Produkt-Adresse eintragen (test-office: `https://test.traeger-complete.de/...`, nie das echte Produkt) und die Push-Adresse von Uptime Kuma.
 8. Zwei-Faktor für alle Konten: System Settings, „Enable Two Factor Auth“.
 9. Erste Sicherung von Hand: `systemctl start tc-sicherung@dateien.service`, dann Wiederherstellung üben (unten).
 
