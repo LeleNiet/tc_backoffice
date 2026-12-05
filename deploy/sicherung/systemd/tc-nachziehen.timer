@@ -1,0 +1,11 @@
+# BO-22: nachts nach der Sicherung (2:30) und nach dem Lauf der CI (2:17)
+[Unit]
+Description=Backoffice: geprüftes Image nachts nachziehen
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Berlin
+Persistent=false
+Unit=tc-nachziehen.service
+
+[Install]
+WantedBy=timers.target

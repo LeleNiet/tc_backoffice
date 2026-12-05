@@ -1,0 +1,12 @@
+# BO-22: geprüftes Image nachziehen (deploy/server/nachziehen.sh, scripts/ausrollen.sh aus BO-21)
+[Unit]
+Description=Backoffice: geprüftes Image nachziehen
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/tc-backoffice/sicherung.env
+EnvironmentFile=/etc/tc-backoffice/server.env
+WorkingDirectory=/opt/tc_backoffice
+ExecStart=/opt/tc_backoffice/deploy/server/nachziehen.sh

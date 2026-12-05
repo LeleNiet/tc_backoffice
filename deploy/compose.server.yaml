@@ -2,7 +2,8 @@
 # Das Image ist genau das in der CI geprüfte (TC_IMAGE, etwa ghcr.io/leleniet/tc_backoffice@sha256:…).
 # Geheimnisse liegen als Dateien unter /etc/tc-backoffice/geheimnisse (nur root lesbar, nie im Repository,
 # nie in der Sicherung der Dateien); Ablauf docs/BETRIEB.md.
-# Aufruf auf dem Server: TC_COMPOSE="docker compose -f /opt/tc_backoffice/deploy/compose.server.yaml --env-file /etc/tc-backoffice/server.env"
+# Aufruf auf dem Server: TC_COMPOSE="docker compose -f /opt/tc_backoffice/deploy/compose.server.yaml --env-file /etc/tc-backoffice/server.env --env-file /etc/tc-backoffice/image.env"
+# image.env (TC_IMAGE=…@sha256:…) schreibt scripts/ausrollen.sh (TC_IMAGE_DATEI); die spätere Datei gewinnt.
 name: tc-backoffice
 
 x-frappe: &frappe

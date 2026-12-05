@@ -1,6 +1,6 @@
 # Betriebshandbuch Backoffice
 
-Für Leo und Simon: aufsetzen, sichern, wiederherstellen, überwachen. Das Einspielen neuer Stände steht in `docs/AKTUALISIERUNG.md` (BO-21). Auf den Servern wird nichts von Hand im Desk eingerichtet; alles kommt aus dem Image und aus `tc_backoffice.einrichtung.einrichten`.
+Für Leo und Simon: aufsetzen, sichern, wiederherstellen, überwachen. Wie ein neuer Stand entsteht und ausgeliefert wird, steht in `docs/AKTUALISIERUNG.md` (BO-21); wie die Server ihn nachts holen, unten unter „Nächtliche Aktualisierung“. Auf den Servern wird nichts von Hand im Desk eingerichtet; alles kommt aus dem Image und aus `tc_backoffice.einrichtung.einrichten`.
 
 ## Übersicht
 
@@ -32,7 +32,8 @@ Alle Geheimnisse liegen in 1Password (Tresor „Backoffice“) und auf dem Serve
 | `/etc/tc-backoffice/geheimnisse/documenso_schluessel`, `documenso_geheimnis` | Documenso |
 | `/etc/tc-backoffice/geheimnisse/sipgate_geheimnis`, `graph_geheimnis` | sipgate, Microsoft Graph |
 | `/etc/tc-backoffice/sicherung.env` | `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE`, `TC_RESTIC_ZWEITE`, `TC_RESTIC_ZWEITE_PASSWORT_DATEI`, `TC_SICHERUNG_PUSH_URL`, `TC_SITE`, `TC_COMPOSE` |
-| `/etc/tc-backoffice/server.env` | `TC_IMAGE`, `TC_SITE`, `TC_DOMAIN`, `TC_ACME_MAIL`, `TC_ERLAUBTE_NETZE` |
+| `/etc/tc-backoffice/server.env` | `TC_SITE`, `TC_DOMAIN`, `TC_ACME_MAIL`, `TC_ERLAUBTE_NETZE`, `TC_IMAGE_DATEI=/etc/tc-backoffice/image.env`, `TC_RAUCHTEST_BENUTZER`, `TC_RAUCHTEST_PASSWORT` (Produktion: Konto ohne Rechte) |
+| `/etc/tc-backoffice/image.env` | `TC_IMAGE=ghcr.io/leleniet/tc_backoffice@sha256:…`, das laufende Image; schreibt `scripts/ausrollen.sh` |
 
 Zusätzlich offline (ausgedruckt im Tresor der Firma): das Passwort beider restic-Ablagen und der `encryption_key` aus `site_config.json`. Ohne den `encryption_key` sind nach einer Wiederherstellung alle in Frappe gespeicherten Passwörter und Schlüssel unlesbar; ohne das restic-Passwort ist die Sicherung wertlos.
 
@@ -53,7 +54,8 @@ Braucht Simons Ja je Server.
 
    ```bash
    cd /opt/tc_backoffice
-   export TC_COMPOSE="docker compose -f deploy/compose.server.yaml --env-file /etc/tc-backoffice/server.env"
+   echo "TC_IMAGE=$(docker image inspect -f '{{index .RepoDigests 0}}' "$(docker pull -q ghcr.io/leleniet/tc_backoffice:main)")" > /etc/tc-backoffice/image.env
+   export TC_COMPOSE="docker compose -f deploy/compose.server.yaml --env-file /etc/tc-backoffice/server.env --env-file /etc/tc-backoffice/image.env"
    $TC_COMPOSE up -d --wait
    $TC_COMPOSE exec backend bench new-site "$TC_SITE" --mariadb-user-host-login-scope='%' \
      --db-root-username root --db-root-password "$(cat /etc/tc-backoffice/geheimnisse/db_root_passwort)" \
@@ -102,6 +104,18 @@ Vierteljährlich üben und unten festhalten.
 | 5.12.2026, 5:00 | Entwicklungsumgebung (Cloud), restic 0.16 mit lokaler erster Ablage und rest-server 0.14 im Nur-Anhängen-Modus als zweiter | `dateien` von 4:59, 4,7 MiB | Wiederhergestellt in eine neue Site in 39 Sekunden. Probenotiz und private Probedatei, die nach der Sicherung gelöscht wurden, waren wieder da; 4 Rechnungen, 53 Kunden, 18 Abos, 26 Produktaufträge wie in der Quelle; `encryption_key` gleich. Löschen in der zweiten Ablage vom Backoffice aus wurde abgelehnt. |
 
 Die erste Übung auf test-office folgt, sobald der Server steht.
+
+## Nächtliche Aktualisierung
+
+Die CI baut nachts einen neuen Stand, prüft ihn gegen eine Kopie der Site und legt ihn nach grünem Lauf als `ghcr.io/leleniet/tc_backoffice:main` ab (BO-21). Die Server holen ihn selbst; die CI braucht keinen Zugang zu den Servern.
+
+- `deploy/server/nachziehen.sh`, Timer `tc-nachziehen.timer` um 3:30, nach der Sicherung von 2:30.
+- **test-office** liefert den neuesten Stand von `:main` aus: `scripts/ausrollen.sh <Image@sha256> --schreiben` (Sicherung, migrate, Rauchtest mit Anlegen und Zurücknehmen, bei Fehler zurück auf das alte Image und die Sicherung, Meldung in Raven).
+- **office** merkt einen neuen Stand vor und liefert ihn erst aus, wenn er seit 20 Stunden unverändert auf `:main` liegt (`TC_WARTEZEIT_STUNDEN`), test-office ihn also eine Nacht lang hatte. Der Rauchtest liest nur, damit keine Rechnungsnummer verbraucht wird.
+- Beide Server liefern immer mit Prüfsumme aus (`…@sha256:…`), fahren also genau dasselbe Image.
+- **Sperre:** Solange `/etc/tc-backoffice/ausrollen-gesperrt` besteht, liefert der Server nichts aus; in die Datei gehört der Grund. Nach einer roten Meldung von test-office legt sie, wer die Meldung liest, auf office an (`echo "<Grund>" > /etc/tc-backoffice/ausrollen-gesperrt`) und löscht sie nach der Klärung.
+- Aktualisierungstest mit den Daten des Vortags: `make aktualisierungstest ALT=<läuft> NEU=<neu> SICHERUNG=<Ordner>`; den Ordner füllt `restic restore latest --tag dateien --target <Ordner>`.
+- Sicherungen vor dem Ausrollen liegen unter `sites/<site>/private/vor-ausrollen/` (die letzten drei) und sind damit in der täglichen Sicherung der Dateien enthalten.
 
 ## Bestandsträger übernehmen
 
@@ -157,5 +171,6 @@ Alarmwege: Raven (über den Webhook der App) und zusätzlich E-Mail und Mitteilu
 ## Vorschläge, Bestätigung offen
 
 - Überwachungsserver mit rest-server als zweiter, vom Backoffice-Server nicht löschbarer Kopie (statt einer zweiten Storage Box, die kein Nur-Anhängen kennt).
-- Zeiten: Datenbank zu jeder vierten Stunde um :15, Dateien 2:30, Prüfung sonntags 5:00.
+- Zeiten: Datenbank zu jeder vierten Stunde um :15, Dateien 2:30, Nachziehen 3:30, Prüfung sonntags 5:00.
+- office wartet 20 Stunden statt auf eine ausdrückliche Meldung von test-office. Eine rote Nacht auf test-office hält office nur über die Sperrdatei an. Eine automatische Sperre bräuchte einen Weg von test-office zu office (etwa ein eigenes Kennzeichen im Registry); das ist offen.
 - Sperre fail2ban: zehn Versuche in zehn Minuten, eine Stunde.
