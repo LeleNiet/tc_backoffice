@@ -1,0 +1,118 @@
+# Lokale Entwicklungsumgebung für das Backoffice (BO-00).
+# Grundlage: pwd.yml aus frappe/frappe_docker, ergänzt um Entwicklermodus und feste Namen.
+# Nur für Wegwerf-Umgebungen: Die Passwörter sind Platzhalter und gelten nie auf einem Server.
+name: tc-backoffice
+
+x-frappe: &frappe
+  image: ${TC_IMAGE:-frappe/erpnext:v16.62.0}
+  networks: [tc]
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+  environment:
+    FRAPPE_REDIS_CACHE: redis://redis-cache:6379
+    FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
+  restart: on-failure
+
+x-after-config: &after-config
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+    redis-cache:
+      condition: service_started
+    redis-queue:
+      condition: service_started
+
+services:
+  configurator:
+    <<: *frappe
+    restart: "no"
+    entrypoint: [bash, -c]
+    command:
+      - >
+        set -e;
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache redis://redis-cache:6379;
+        bench set-config -g redis_queue redis://redis-queue:6379;
+        bench set-config -g redis_socketio redis://redis-queue:6379;
+        bench set-config -gp socketio_port 9000;
+        bench set-config -gp developer_mode 1;
+        bench set-config -gp allow_tests 1;
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: [*frappe, *after-config]
+
+  websocket:
+    <<: [*frappe, *after-config]
+    command: [node, /home/frappe/frappe-bench/apps/frappe/socketio.js]
+
+  queue:
+    <<: [*frappe, *after-config]
+    command: [bench, worker, --queue, "long,default,short"]
+
+  scheduler:
+    <<: [*frappe, *after-config]
+    command: [bench, schedule]
+
+  frontend:
+    <<: *frappe
+    command: [nginx-entrypoint.sh]
+    stop_signal: SIGQUIT
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: ${TC_SITE:-tc.localhost}
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "127.0.0.1:${TC_PORT:-8080}:8080"
+    depends_on: [backend, websocket]
+
+  db:
+    image: mariadb:11.8
+    networks: [tc]
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --innodb-snapshot-isolation=OFF
+    environment:
+      MARIADB_ROOT_PASSWORD: ${TC_DB_ROOT_PASSWORD:-admin}
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - db-data:/var/lib/mysql
+    restart: on-failure
+
+  redis-cache:
+    image: redis:6.2-alpine
+    networks: [tc]
+    restart: on-failure
+
+  redis-queue:
+    image: redis:6.2-alpine
+    networks: [tc]
+    volumes:
+      - redis-queue-data:/data
+    restart: on-failure
+
+volumes:
+  db-data:
+  redis-queue-data:
+  sites:
+  logs:
+
+networks:
+  tc:
