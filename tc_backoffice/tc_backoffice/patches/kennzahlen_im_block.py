@@ -1,5 +1,5 @@
-"""Die Kennzahlen der Startseite kommen jetzt aus kennzahlen.werte im Übersichtsblock; die alten Number Cards
-von App Control (eigenes Modul) werden entfernt."""
+"""Die Startseite von App Control zeigt keine Kennzahlen mehr (Wunsch Nutzer 5.12.2026); die alten Number Cards
+des eigenen Moduls werden entfernt."""
 
 import frappe
 
