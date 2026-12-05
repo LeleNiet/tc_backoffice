@@ -32,7 +32,7 @@ KACHELN = {
 }
 SYMBOL = "/assets/tc_backoffice/images/marke/favicon.svg"
 # Ladebild beim Öffnen des Desks (Feld splash_image der Website Settings, sonst Frappe-Logo)
-LADEBILD = MARKE + "app-kachel.svg"
+LADEBILD = MARKE + "logo-gestapelt-hell.svg"
 
 
 TEST_BAND = "<b>TEST</b>: Testumgebung, nur mit Testdaten und der Testinstanz des Produkts verbunden."
