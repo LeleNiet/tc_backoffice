@@ -23,9 +23,11 @@ Danach im Browser `http://localhost:8080` öffnen, Anmeldung als `Administrator`
 | `make down` | anhalten, Daten bleiben |
 | `make reset` | alles verwerfen: Container, Datenbank, Sites |
 
-Einstellbar über Umgebungsvariablen: `TC_IMAGE` (Image, Standard `frappe/erpnext:v16.62.0`), `TC_PORT` (Standard 8080), `SITE`.
+Einstellbar über Umgebungsvariablen: `TC_IMAGE` (Image, Standard `frappe/erpnext:v16.62.0`), `TC_PORT` (Standard 8080), `TC_SITE` (Standard `tc.localhost`), `TC_DB_ROOT_PASSWORD`, `ADMIN_PASSWORD`.
 
 Mehrere Arbeitskopien gleichzeitig: je Kopie einen eigenen Projektnamen und Port wählen, zum Beispiel `COMPOSE_PROJECT_NAME=tc-bo03 TC_PORT=8083 make site`.
+
+Bricht `make site` mittendrin ab, bleibt eine halbe Site zurück. Dann `make reset` und `make site` erneut ausführen.
 
 ## Aufbau
 
