@@ -159,6 +159,7 @@ class TestRechte(IntegrationTestCase):
 		self.assertEqual(titel["hrms"], "Personalwesen")
 		self.assertEqual(titel["frappe"], "System")
 		self.assertEqual(titel["tc_backoffice"], "App Control")
+		self.assertEqual(titel["raven"], "Raven")
 		self.assertEqual(frappe.db.get_value("Workspace", "Traeger Complete", "title"), "App Control")
 		self.assertFalse([t for t in titel.values() if "Frappe" in t or "ERPNext" in t])
 		# der Desk übersetzt die Namen noch einmal: sie müssen auf Deutsch gleich bleiben
