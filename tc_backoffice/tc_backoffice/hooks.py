@@ -36,7 +36,8 @@ def _mit_stand(datei: str) -> str:
 
 app_include_css = [_mit_stand("kopfzeile.css"), _mit_stand("app_control.css"), _mit_stand("plattform.css")]
 # Seiten der Plattform-Steuerung (Nutzung, KI mit Übersicht, Einstellungen, Meldungen, Rückmeldungen)
-app_include_js = [_mit_stand("plattform_ui.js")]
+# farbschema.js: Die Wahl Hell/Dunkel im Desk gilt auch für CRM, Helpdesk und Lernen
+app_include_js = [_mit_stand("plattform_ui.js"), _mit_stand("farbschema.js")]
 
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"

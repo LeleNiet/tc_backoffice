@@ -120,3 +120,21 @@ class TestApps(IntegrationTestCase):
 					c.execute("UPDATE `tabCustomer` SET customer_name = customer_name WHERE 1 = 0")
 		finally:
 			verbindung.close()
+
+	def test_hell_dunkel_im_desk_gilt_fuer_crm_helpdesk_und_lernen(self):
+		"""Meldung 6.12.2026: Das CRM erschien dunkel, obwohl im Desk „Hell“ gewählt war. CRM, Helpdesk und Lernen merken
+		sich Hell/Dunkel im Browser und folgen sonst dem Betriebssystem. Der Desk schreibt seine Wahl in deren Schlüssel."""
+		import os
+
+		eingebunden = [pfad for pfad in frappe.get_hooks("app_include_js") if "/tc_backoffice/js/farbschema.js" in pfad]
+		self.assertEqual(len(eingebunden), 1)
+		self.assertIn("?v=", eingebunden[0])  # neuer Stand der Datei, neue Adresse: kein alter Stand aus dem Zwischenspeicher
+		skript = open(os.path.join(frappe.get_app_path("tc_backoffice"), "public", "js", "farbschema.js"), encoding="utf-8").read()
+		# die drei Einstellungen des Benutzers (User.desk_theme) in den Werten der anderen Oberflächen
+		wahl = [w.lower() for w in frappe.get_meta("User").get_field("desk_theme").options.split("\n") if w]
+		self.assertEqual(sorted(wahl), ["automatic", "dark", "light"])
+		for desk, andere in (("light", "light"), ("dark", "dark"), ("automatic", "system")):
+			self.assertIn(f'{desk}: "{andere}"', skript)
+		for schluessel in ("theme", "themePreference"):
+			self.assertIn(f'"{schluessel}"', skript)
+		self.assertIn("data-theme-mode", skript)
