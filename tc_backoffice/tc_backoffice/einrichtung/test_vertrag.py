@@ -437,7 +437,7 @@ class TestVertrag(IntegrationTestCase):
 			self.assertRaises(vertrag.DocumensoFehler, vertrag.schluessel)
 		meta = frappe.get_meta("TC Einstellungen")
 		self.assertFalse(
-			[f for f in meta.fields if "schluessel" in f.fieldname or "geheimnis" in f.fieldname]
+			[f for f in meta.fields if f.fieldname.startswith("documenso") and f.fieldtype == "Password"]
 		)
 
 	def test_protokoll_ohne_personendaten(self):
