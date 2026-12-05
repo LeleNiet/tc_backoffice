@@ -66,13 +66,16 @@ jobs:
             docker tag "$bild" tc-backoffice:alt
           else
             echo "Kein Image auf main gefunden, baue den bisherigen Stand"
-            git stash push -- deploy/apps.json deploy/Containerfile
+            git stash push -- deploy/apps.json deploy/Containerfile deploy/python-pakete.txt
             make image-produktion PROD_IMAGE=tc-backoffice:alt
             git stash pop
           fi
       - name: Neues Image bauen
         if: steps.suchen.outputs.geaendert == 'ja'
-        run: make image-produktion PROD_IMAGE=tc-backoffice:neu
+        # Python-Pakete frei auflösen (neue Apps können neuere brauchen), danach als neuen festen Stand ablegen.
+        run: |
+          make image-produktion PROD_IMAGE=tc-backoffice:neu PYTHON_STAND=frei
+          scripts/python_stand.sh tc-backoffice:neu
       - name: Aktualisierungstest auf Kopie der Site
         if: steps.suchen.outputs.geaendert == 'ja'
         run: scripts/aktualisierungstest.sh tc-backoffice:alt tc-backoffice:neu
@@ -85,6 +88,7 @@ jobs:
           git switch -c "$zweig"
           git add deploy/apps.json
           git add deploy/Containerfile
+          git add deploy/python-pakete.txt
           git commit -m "Nächtliche Aktualisierung: $(cat .local/anhebung.txt)" \
             -m "Aktualisierungstest grün: bench migrate, Tests von tc_backoffice und Rauchtest auf einer Kopie der Site."
           git push -u origin "$zweig"

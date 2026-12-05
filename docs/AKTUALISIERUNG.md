@@ -20,7 +20,9 @@ Alle fremden Apps (Frappe, ERPNext, CRM, Helpdesk, HR und die übrigen) bleiben 
 
 Jede App steht in `deploy/apps.json` mit genauem Commit, das Basis-Image `frappe/erpnext` im `deploy/Containerfile` mit Tag und Digest. `app-revisions.json` im Image nennt alle Commits einschließlich `tc_backoffice`. Die Prüfung `verify` baut bei jedem PR beide Stufen, prüft das Produktions-Image auf derselben Site (Tests und Rauchtest) und legt es auf `main` als `ghcr.io/leleniet/tc_backoffice:main` und `:<commit>` ab.
 
-Gleicher Bau, gleiches Image: `make fingerabdruck IMAGE=…` bildet eine Prüfsumme über Commits, Python-Pakete, Quellen und gebaute Oberflächen. Zwei Bauten desselben Stands haben denselben Fingerabdruck; Zeitstempel und Bytecode zählen nicht.
+Gleicher Bau, gleiches Image: Auch die Python-Pakete stehen fest, in `deploy/python-pakete.txt` (Vorgabe für pip und uv beim Bau). Sonst zieht ein zweiter Bau ein Paket, das zwischendurch neu erschienen ist. Die Datei schreibt `scripts/python_stand.sh` (`make python-stand IMAGE=…`); angehoben wird sie nur zusammen mit neuen App-Ständen im nächtlichen Lauf (Bau mit `PYTHON_STAND=frei`).
+
+`make fingerabdruck IMAGE=…` bildet eine Prüfsumme über Commits, Python-Pakete, Quellen und gebaute Oberflächen. Zwei Bauten desselben Stands haben denselben Fingerabdruck. Nicht mitgezählt wird, was jeder Bau zufällig anders schreibt: Bytecode, Quellkarten (`*.map` nennen zufällige Bauordner) und der daraus folgende Prüfwert im Dateinamen gebauter Dateien.
 
 ## Nächtlicher Lauf
 
@@ -28,8 +30,8 @@ Workflow `naechtlich` jede Nacht um 2:17 Uhr (Winterzeit):
 
 1. `scripts/pin_apps.py` hebt jede App ohne `"fest": true` auf den Stand ihres Zweigs, `--basis` hebt das Basis-Image auf den neuesten Tag `v16.x.y` und übernimmt die Commits von Frappe und ERPNext daraus. Nie angehoben werden die Hauptversion (v17), Raven, Insights und Telephony: das geschieht von Hand.
 2. Gibt es nichts Neues, endet der Lauf.
-3. Sonst wird das neue Produktions-Image gebaut und mit `scripts/aktualisierungstest.sh` gegen eine Kopie der Site geprüft: Site auf dem alten Image (`:main`) mit Einrichtung und Beispieldaten, Wechsel auf das neue Image, `bench migrate`, alle Tests von `tc_backoffice`, Rauchtest mit Anmeldung, Rechnung und Ticket.
-4. Grün: Der neue Stand kommt als PR `nacht/anheben-…` mit Auto-Merge nach `main`; `verify` baut und legt das Image ab.
+3. Sonst wird das neue Produktions-Image gebaut (Python-Pakete frei aufgelöst und danach in `deploy/python-pakete.txt` festgehalten) und mit `scripts/aktualisierungstest.sh` gegen eine Kopie der Site geprüft: Site auf dem alten Image (`:main`) mit Einrichtung und Beispieldaten, Wechsel auf das neue Image, `bench migrate`, alle Tests von `tc_backoffice`, Rauchtest mit Anmeldung, Rechnung und Ticket.
+4. Grün: Der neue Stand (`apps.json`, `Containerfile`, `python-pakete.txt`) kommt als PR `nacht/anheben-…` mit Auto-Merge nach `main`; `verify` baut und legt das Image ab.
 5. Rot: `main` bleibt unverändert, Raven meldet die angehobenen Apps und den roten Schritt.
 
 Mit Daten des Vortags: `make aktualisierungstest ALT=<Image> NEU=<Image> SICHERUNG=<Ordner>` spielt eine Sicherung von test-office (`*-database.sql.gz`, `*-files.tar`, `*-private-files.tar`) auf dem alten Image ein und prüft dann wie oben. Der Lauf auf test-office mit der Sicherung des Vortags gehört zum Server (BO-22).

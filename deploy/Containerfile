@@ -16,7 +16,12 @@ COPY deploy/resources/mit-ca.sh /usr/local/bin/mit-ca
 COPY deploy/resources/quellen.sh /usr/local/bin/tc-quellen
 USER frappe
 COPY --chown=frappe:0 deploy/apps.json /tmp/apps.json
+# Python-Pakete fest nach deploy/python-pakete.txt (BO-21, gleicher Bau gibt gleiches Image);
+# PYTHON_STAND=frei nur im nächtlichen Lauf, der die Datei danach neu schreibt.
+ARG PYTHON_STAND=fest
+COPY --chown=frappe:0 deploy/python-pakete.txt /tmp/python-pakete.txt
 RUN --mount=type=secret,id=ca,required=false,uid=1000 set -eu; \
+    if [ "$PYTHON_STAND" = fest ]; then export PIP_CONSTRAINT=/tmp/python-pakete.txt; fi; \
     jq '[.[] | select(.name != "frappe" and .name != "erpnext")]' /tmp/apps.json > /tmp/weitere.json; \
     mit-ca sh /usr/local/bin/tc-quellen /tmp/weitere.json /home/frappe/src; \
     mkdir -p /home/frappe/wheels; \
@@ -32,6 +37,8 @@ COPY deploy/resources/mit-ca.sh /usr/local/bin/mit-ca
 USER frappe
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 deploy/apps.json /home/frappe/frappe-bench/apps.json
+ARG PYTHON_STAND=fest
+COPY --chown=frappe:0 deploy/python-pakete.txt /tmp/python-pakete.txt
 
 # Frappe und ERPNext des Basis-Images müssen genau den Commits in apps.json entsprechen.
 RUN set -eu; for app in frappe erpnext; do \
@@ -47,6 +54,7 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
     --mount=type=bind,from=quellen,source=/home/frappe/wheels,target=/home/frappe/wheels \
     set -eu; \
     export UV_FIND_LINKS=/home/frappe/wheels PIP_FIND_LINKS=/home/frappe/wheels; \
+    if [ "$PYTHON_STAND" = fest ]; then export PIP_CONSTRAINT=/tmp/python-pakete.txt UV_CONSTRAINT=/tmp/python-pakete.txt; fi; \
     ln -s ../assets sites/assets; \
     for app in $(jq -r '.[].name' /home/frappe/src/weitere.json); do \
       mit-ca bench get-app --skip-assets --branch fest "file:///home/frappe/src/$app"; \
