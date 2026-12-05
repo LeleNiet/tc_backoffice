@@ -35,7 +35,7 @@ def _mit_stand(datei: str) -> str:
 
 
 app_include_css = [_mit_stand("kopfzeile.css"), _mit_stand("app_control.css"), _mit_stand("plattform.css")]
-# Seiten der Plattform-Verwaltung (Träger, Nutzung, KI, Löschprobelauf, Betreiberkonten) im Aussehen der Plattform
+# Seiten der Plattform-Steuerung (Nutzung, KI mit Übersicht, Einstellungen, Meldungen, Rückmeldungen)
 app_include_js = [_mit_stand("plattform_ui.js")]
 
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
@@ -46,6 +46,8 @@ after_migrate = [
 	"tc_backoffice.einrichtung.navigation.einrichten",
 	# BO-19: Eintrag „Ein- und Austritt“ in der Leiste von Personalwesen
 	"tc_backoffice.einrichtung.team.personalwesen",
+	# Startseite von App Control aus den Dateien (einrichtung/startseite/), damit entfernte Seiten auch dort verschwinden
+	"tc_backoffice.einrichtung.oberflaeche.startseite",
 ]
 
 # Vertrieb liest Rechnungen, Zahlungen und Mahnungen nur eigener Kunden (eigene_kunden.py)

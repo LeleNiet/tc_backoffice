@@ -79,3 +79,42 @@ class TestNavigation(IntegrationTestCase):
 		self.assertNotIn("Projects", leiste("erpnext"))
 		navigation.einrichten()
 		self.assertEqual(leiste("erpnext")["Projects"], 0)
+
+
+class TestLeistenEinlesen(IntegrationTestCase):
+	"""Bestehende Site wie auf dem Mac (5.12.2026): Die Leiste von App Control fehlte in der Datenbank oder war veraltet
+	und trug einen jüngeren Zeitstempel als die Datei, deshalb las `bench migrate` sie nicht ein."""
+
+	def tearDown(self):
+		navigation.einrichten()  # liest die Leisten ein und hängt sie wieder in die Leiste von ERPNext
+
+	def ziele(self):
+		return [i.link_to for i in frappe.get_doc("Sidebar", "Traeger Complete").items]
+
+	def test_zweiter_lauf_aendert_nichts(self):
+		navigation.leisten_einlesen()
+		self.assertEqual(navigation.leisten_einlesen(), [])
+
+	def test_veraltete_leiste_mit_juengerem_zeitstempel(self):
+		navigation.leisten_einlesen()
+		soll = self.ziele()
+		zeile = frappe.get_doc("Sidebar", "Traeger Complete").items[2]
+		frappe.db.set_value(zeile.doctype, zeile.name, {"label": "Träger", "link_type": "Page", "link_to": "tc-traeger"}, update_modified=False)
+		frappe.db.set_value("Sidebar", "Traeger Complete", "modified", "2030-01-01 00:00:00", update_modified=False)
+		self.assertNotEqual(self.ziele(), soll)
+		self.assertIn("Sidebar Traeger Complete", navigation.leisten_einlesen())
+		self.assertEqual(self.ziele(), soll)
+
+	def test_fehlende_leiste(self):
+		navigation.leisten_einlesen()
+		soll = self.ziele()
+		frappe.delete_doc("Sidebar", "Traeger Complete", force=True, ignore_permissions=True)
+		self.assertFalse(frappe.db.exists("Sidebar", "Traeger Complete"))
+		self.assertIn("Sidebar Traeger Complete", navigation.leisten_einlesen())
+		self.assertEqual(self.ziele(), soll)
+		self.assertNotIn("tc-traeger", soll)
+
+	def test_alle_eigenen_dateien(self):
+		namen = {p.split("/")[-1] for p in navigation._eigene_dateien()}
+		self.assertTrue({"traeger_complete.json", "vertraege_und_abrechnung.json", "bank_und_belege.json", "ein-_und_austritt.json"} <= namen)
+		self.assertEqual(len(navigation._eigene_dateien()), 5)

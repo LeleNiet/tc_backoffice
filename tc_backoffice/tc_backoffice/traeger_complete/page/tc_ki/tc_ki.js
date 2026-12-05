@@ -77,7 +77,7 @@ function tckUebersicht(s) {
 			suchtext: __("Träger suchen"),
 			leer: __("Es gibt noch keine Träger."),
 			einheit: [__("Träger"), __("Träger")],
-			menue: (z) => [{ text: __("Trägerakte öffnen"), aktion: () => frappe.set_route("tc-traeger", z.kundennummer) }],
+			menue: (z) => (z.kunde ? [{ text: __("Kunde öffnen"), aktion: () => frappe.set_route("Form", "Customer", z.kunde) }] : []),
 		});
 		const breiten = () => s.$teil.find("[data-breite]").each((_, el) => el.style.setProperty("width", `${$(el).data("breite")}%`));
 		breiten();

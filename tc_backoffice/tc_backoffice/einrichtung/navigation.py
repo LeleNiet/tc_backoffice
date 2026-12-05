@@ -11,6 +11,8 @@ auch nach einer Aktualisierung gilt. Was ein Workspace Manager im Desk zusätzli
 oder umsortiert hat, bleibt stehen; neue Einträge einer App kommen sichtbar ans Ende.
 """
 
+import json
+
 import frappe
 
 # App -> Einträge der Leiste (Name des Sidebars), die für alle ausgeblendet sind.
@@ -43,7 +45,13 @@ EINGEHAENGT = {
 }
 
 
+# Leisten und Workspace aus den Dateien der App, die nach jeder Aktualisierung genau so in der Datenbank stehen müssen.
+EIGENE_DATEIEN = ("sidebar", "workspace")
+NICHT_VERGLEICHEN = {"name", "creation", "modified", "modified_by", "owner", "parent", "parentfield", "parenttype", "doctype", "idx", "docstatus"}
+
+
 def einrichten():
+	leisten_einlesen()
 	if not frappe.db.exists("DocType", "Dock"):
 		return
 	for app, eintraege in AUSGEBLENDET.items():
@@ -95,3 +103,68 @@ def _app(app: str, ausblenden: set[str]):
 
 	if stand(zeilen) != stand(vorher):
 		save_site_dock(app, zeilen)
+
+
+def leisten_einlesen() -> list[str]:
+	"""Eigene Leisten und Workspaces genau wie in den Dateien der App in die Datenbank bringen.
+
+	`bench migrate` liest eine Datei nur, wenn ihr Zeitstempel `modified` neuer ist als der Eintrag in der Datenbank.
+	Auf dem Mac des Nutzers fehlte deshalb die Leiste „Traeger Complete“, und der Desk baute sie aus den alten
+	Kurzbefehlen (5.12.2026). Hier wird jede Datei mit der Datenbank verglichen und bei einer Abweichung neu
+	eingelesen, egal welcher Zeitstempel neuer ist. Gibt die Namen der neu eingelesenen Dokumente zurück."""
+	if not frappe.db.exists("DocType", "Sidebar"):
+		return []
+	from frappe.modules.import_file import import_file_by_path, read_doc_from_file
+
+	eingelesen = []
+	for pfad in _eigene_dateien():
+		soll = read_doc_from_file(pfad)
+		ist = frappe.get_doc(soll["doctype"], soll["name"]).as_dict() if frappe.db.exists(soll["doctype"], soll["name"]) else None
+		if ist is not None and _abdruck(soll, ist) == _abdruck(soll, soll):
+			continue
+		import_file_by_path(pfad, force=True, ignore_version=True)
+		eingelesen.append(f"{soll['doctype']} {soll['name']}")
+	if eingelesen:
+		frappe.db.commit()
+		frappe.clear_cache()
+	return eingelesen
+
+
+def _eigene_dateien() -> list[str]:
+	import glob
+	import os
+
+	app = frappe.get_app_path("tc_backoffice")
+	dateien = []
+	for art in EIGENE_DATEIEN:
+		dateien += glob.glob(os.path.join(app, "*", art, "*", "*.json")) + glob.glob(os.path.join(app, art, "*", "*.json"))
+	return sorted(p for p in dateien if os.path.basename(os.path.dirname(p)) + ".json" == os.path.basename(p))
+
+
+def _abdruck(soll: dict, doc: dict) -> dict:
+	"""Was die Datei festlegt, in vergleichbarer Form (nur die Felder der Datei, Zahlen und leere Werte vereinheitlicht)."""
+
+	def wert(v):
+		# Leer, 0 und None gelten gleich (Frappe speichert eine leere Zahl als 0 oder gar nicht)
+		if v in (None, "", 0):
+			return ""
+		if isinstance(v, bool | int | float):
+			return float(v)
+		v = str(v)
+		if v[:1] in "[{":
+			try:  # JSON-Felder (Inhalt des Workspace) inhaltlich vergleichen, nicht nach Schreibweise
+				return json.dumps(json.loads(v), sort_keys=True, ensure_ascii=False)
+			except ValueError:
+				pass
+		return v
+
+	abdruck = {}
+	for feld, v in soll.items():
+		if feld in NICHT_VERGLEICHEN:
+			continue
+		if isinstance(v, list):
+			spalten = sorted({k for zeile in v for k in zeile} - NICHT_VERGLEICHEN)
+			abdruck[feld] = [tuple(wert(dict(z).get(k)) for k in spalten) for z in doc.get(feld) or []]
+		else:
+			abdruck[feld] = wert(doc.get(feld))
+	return abdruck

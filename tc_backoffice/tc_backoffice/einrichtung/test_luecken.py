@@ -34,10 +34,12 @@ def rechnung(kunde_name: str) -> str:
 
 class TestWorkspace(IntegrationTestCase):
 	def test_kacheln_aus_dem_plan(self):
-		ziele = {s.link_to for s in frappe.get_doc("Workspace", "Traeger Complete").shortcuts}
-		# App Control nur Steuerung des Produkts (Nutzer 5.12.); Kunden, Abos, Abrechnung im ERP, siehe test_leiste
-		for doctype in ("TC Pakete", "TC KI Einstellungen", "TC Mandantenstatus", "TC Neuigkeit", "TC Einstellungen"):
-			self.assertIn(doctype, ziele)
+		ziele = [s.link_to for s in frappe.get_doc("Workspace", "Traeger Complete").shortcuts]
+		# Kurzbefehle wie die Leiste: Fehlt die Leiste in der Datenbank, baut Frappe sie aus den Kurzbefehlen (Mac 5.12.)
+		leiste = [i.link_to for i in frappe.get_doc("Sidebar", "Traeger Complete").items if i.type == "Link" and i.link_type != "Workspace"]
+		self.assertEqual(ziele, leiste)
+		# App Control nur Steuerung des Produkts (Nutzer 5.12. 22:26); Träger, Löschprobelauf, Betreiberkonten nicht mehr
+		self.assertEqual(ziele[:6], ["TC Pakete", "tc-nutzung", "TC Neuigkeit", "TC Aktualisierung", "tc-ki", "TC Plattform Einstellungen"])
 
 
 class TestEinladungUndPlattform(IntegrationTestCase):

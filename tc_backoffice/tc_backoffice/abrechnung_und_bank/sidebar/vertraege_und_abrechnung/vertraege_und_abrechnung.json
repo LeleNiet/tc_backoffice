@@ -5,7 +5,7 @@
  "doctype": "Sidebar",
  "header_icon": "receipt-text",
  "idx": 0,
- "modified": "2026-12-05 19:40:00.000000",
+ "modified": "2026-12-06 08:00:00.000000",
  "modified_by": "Administrator",
  "module": "Abrechnung und Bank",
  "name": "Verträge und Abrechnung",
@@ -61,6 +61,22 @@
    "show_arrow": 0,
    "type": "Link",
    "icon": "repeat"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Preisänderungen",
+   "link_to": "TC Preisaenderung",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link",
+   "icon": "tag"
   },
   {
    "added": 0,
