@@ -91,6 +91,9 @@ REGELN = {
 	("Call Log", "TC Vertrieb", 0): LESEN,
 	("Call Log", "TC SDR", 0): LESEN,
 	("Call Log", "TC Geschäftsführung", 0): LESEN,
+	# BO-15: Mahnungen bucht die Buchhaltung (Accounts User); Support liest sie für den Anruf
+	("Dunning", "TC Onboarding Support", 0): LESEN,
+	("Dunning", "TC Vertrieb", 0): LESEN,
 }
 
 # Felder des Abos, die nur die Geschäftsführung setzt (Rechtestufe 1)

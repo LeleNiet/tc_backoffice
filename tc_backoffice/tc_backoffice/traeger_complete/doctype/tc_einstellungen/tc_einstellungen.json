@@ -84,7 +84,15 @@
   "eintritt_vorlauf_werktage",
   "eintritt_willkommensmail",
   "column_break_team",
-  "austritt_sperre_tage"
+  "austritt_sperre_tage",
+  "mahnung_tab",
+  "mahnung_aktiv",
+  "mahnung_erinnerung_tage",
+  "mahnung_abstand_tage",
+  "mahnung_vorschlag_tage",
+  "column_break_mahnung",
+  "mahnung_versenden",
+  "mahnung_anruf_pflicht"
  ],
  "fields": [
   {
@@ -591,11 +599,65 @@
    "label": "Frappe-Konto sperren (Tage nach dem Austrittsdatum)",
    "default": "0",
    "description": "Plan: am Stichtag (0). Der Lauf um 0:05 Uhr sperrt ab diesem Tag."
+  },
+  {
+   "fieldname": "mahnung_tab",
+   "fieldtype": "Tab Break",
+   "label": "Mahnung"
+  },
+  {
+   "fieldname": "mahnung_aktiv",
+   "fieldtype": "Check",
+   "label": "Mahnlauf aktiv",
+   "default": "1",
+   "description": "Täglicher Lauf: legt Zahlungserinnerung, 1. und 2. Mahnung an (ERPNext-Mahnwesen) und danach den Vorschlag „nur lesen“."
+  },
+  {
+   "fieldname": "mahnung_erinnerung_tage",
+   "fieldtype": "Int",
+   "label": "Zahlungserinnerung (Tage nach Fälligkeit)",
+   "default": "1",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung offen: am ersten Tag nach der Fälligkeit."
+  },
+  {
+   "fieldname": "mahnung_abstand_tage",
+   "fieldtype": "Int",
+   "label": "Abstand der Mahnstufen (Tage)",
+   "default": "14",
+   "reqd": 1,
+   "description": "Plan: 1. und 2. Mahnung im Abstand von je 14 Tagen."
+  },
+  {
+   "fieldname": "mahnung_vorschlag_tage",
+   "fieldtype": "Int",
+   "label": "Vorschlag „nur lesen“ (Tage nach der 2. Mahnung)",
+   "default": "14",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung offen. Bis dahin Anruf beim Kunden und Ankündigung der Einschränkung."
+  },
+  {
+   "fieldname": "column_break_mahnung",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mahnung_versenden",
+   "fieldtype": "Check",
+   "label": "Mahnungen selbst buchen und per E-Mail senden",
+   "default": "0",
+   "description": "Vorschlag: aus. Dann bleiben die Mahnungen Entwurf; die Buchhaltung prüft, bucht und sendet sie in ERPNext."
+  },
+  {
+   "fieldname": "mahnung_anruf_pflicht",
+   "fieldtype": "Check",
+   "label": "Freigabe nur nach vermerktem Anruf",
+   "default": "1",
+   "description": "Plan: nach der 2. Mahnung Anruf beim Kunden, dann Freigabe durch einen Gründer."
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 07:00:00",
+ "modified": "2026-12-05 08:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
