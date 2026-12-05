@@ -28,8 +28,12 @@ class TestBestand(IntegrationTestCase):
 		doc.produkt_aktiv = 1
 		doc.produkt_url = SIM + "/api/betreiber/v1"
 		doc.save()
-		# Jeder Lauf mit frischen Nummern: Kunden früherer Läufe bleiben in der Test-Site
-		self.ab = random.randrange(60000, 69000, 10)
+		# Jeder Lauf mit frischen Nummern: Kunden früherer Läufe bleiben in der Test-Site. Andere Tests legen
+		# Kunden mit zufälliger Nummer an; trifft eine davon die gewürfelten Nummern, wird neu gewürfelt.
+		while True:
+			self.ab = random.randrange(60000, 69000, 10)
+			if not any(bestand.kunde_zur_nummer(n) for n in self.nummern()):
+				break
 		sim("/sim/zuruecksetzen", {"anzahl": 3, "nummer_ab": self.ab})
 		frappe.db.set_default(abgleich.ZEIGER, "")
 		abgleich.abgleichen()
