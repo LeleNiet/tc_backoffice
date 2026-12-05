@@ -87,13 +87,21 @@ class TestPlattformEinstellungen(IntegrationTestCase):
 		self.assertEqual(produkt("GET", "/einstellungen/mail.blocked_domains")["wert"], ["azav-pilot.de", "beispiel.de"])
 		self.assertEqual(produkt("GET", "/einstellungen/startseite.wetter")["stand"], 0)
 
+	def test_lesen_ohne_neues_laesst_die_maske_unberuehrt(self):
+		plattform_einstellungen.abholen()
+		vorher = maske().modified
+		self.assertFalse(plattform_einstellungen.abholen())
+		self.assertEqual(maske().modified, vorher)
+
 	def test_domain_pruefen(self):
 		m = maske()
 		m.append("domains", {"domain": "keine-domain"})
-		self.assertRaises(frappe.ValidationError, m.save)
+		with self.assertRaisesRegex(frappe.ValidationError, "Bitte eine Domain wie „beispiel.de“ angeben."):
+			m.save()
 		m = maske()
 		m.append("domains", {"domain": "AZAV-pilot.de"})
-		self.assertRaises(frappe.ValidationError, m.save)
+		with self.assertRaisesRegex(frappe.ValidationError, "Diese Domain ist schon gesperrt."):
+			m.save()
 		m = maske()
 		m.set("domains", [{"domain": f"d{i}.de"} for i in range(51)])
 		self.assertRaises(frappe.ValidationError, m.save)

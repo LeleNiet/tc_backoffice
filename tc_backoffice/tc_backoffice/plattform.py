@@ -51,6 +51,10 @@ KI_FEHLERTEXTE = {
 }
 # Wie „Beratung und Aufwand“ der Plattform bei einer zwischenzeitlichen Änderung (ki.technik.veraltet)
 KI_VERALTET = "Jemand hat die Einstellung inzwischen geändert. Die Ansicht zeigt jetzt den neuen Stand."
+# Wie die Seite „Pakete“ der Plattform (plans.fixed.stale): die eigenen Haken sind verworfen, die Maske zeigt den neuen Stand
+PAKETE_VERALTET = "Jemand hat die Pakete inzwischen geändert. Die Seite zeigt jetzt den neuen Stand."
+# Namen ohne E-Mail-Adresse wie im Produkt (plans.ts planName)
+EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 
 rueckwaerts = lambda tabelle, wert: next((k for k, v in tabelle.items() if v == wert), None)
 
@@ -151,6 +155,13 @@ def _verteilen(doc, zeilen: list[dict]):
 	doc.set("funktionen", [{k: z.get(k) for k in SPALTEN} for z in zeilen if not z["fest"]])
 
 
+def _nur_abgeglichen(doctype: str) -> bool:
+	"""Nichts Neues im Produkt: nur den Zeitpunkt vermerken, ohne die Maske zu speichern. Sonst ändert jedes Lesen beim
+	Öffnen den Zeitstempel, und wer danach speichert, bekommt „inzwischen geändert“."""
+	frappe.db.set_single_value(doctype, "abgeglichen_am", now_datetime(), update_modified=False)
+	return False
+
+
 def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	"""Übersicht des Produkts in die Maske schreiben. Gibt zurück, ob sich etwas geändert hat."""
 	if not erzwingen and _offen("pakete", SCHLUESSEL_PAKETE):
@@ -168,6 +179,8 @@ def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 		if e.get("geplant"):
 			geplant.append(_("{0} ab {1}").format(e.get("name") or p, frappe.format(e["geplant"]["ab"], "Date")))
 	werte["geplant"] = ", ".join(geplant)
+	# Träger mit bisherigem Paket oder Sonderfunktionen (Hinweis über der Tabelle wie in der Plattform)
+	werte["altbestand"] = int(antwort.get("altbestand") or 0)
 	# Wie in der Plattform: zuerst die Grundfunktionen (fest in jedem Paket), dann die Zusatzfunktionen je Bereich
 	# Geplante Grundfunktionen gehen vor (wie bei den Paketen: angezeigt wird der zuletzt gespeicherte Inhalt)
 	alle = {f["schluessel"]: f for f in [*(antwort.get("grundfunktionen") or []), *(antwort.get("zusatzfunktionen") or [])]}
@@ -181,6 +194,8 @@ def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	])
 	doc = frappe.get_single(PAKETE_DT)
 	geaendert = any(_ungleich(doc.get(k), v) for k, v in werte.items()) or _zeilen(doc) != [{k: z.get(k) for k in SPALTEN} for z in zeilen] or doc.uebergabe != IM_PRODUKT
+	if not geaendert and doc.gilt_ab == "Ab dem nächsten Monatsersten":
+		return _nur_abgeglichen(PAKETE_DT)
 	doc.update(werte)
 	_verteilen(doc, zeilen)
 	# Die Wahl „gilt ab“ gilt nur für die eine Änderung; danach wieder die Vorgabe der Plattform
@@ -242,7 +257,30 @@ def pakete_bestaetigt(auftrag, antwort):
 
 
 def pakete_fehler(auftrag):
-	frappe.db.set_single_value(PAKETE_DT, {"uebergabe": FEHLER, "letzter_fehler": auftrag.letzter_fehler})
+	text = fehlertext(auftrag.letzter_fehler)
+	if fehlerkennung(auftrag.letzter_fehler) == "stand_veraltet":
+		# Wie in der Plattform: eigene Haken verworfen, neuer Stand sichtbar
+		try:
+			pakete_uebernehmen(aufruf("GET", "/pakete")[1] or {}, erzwingen=True)
+		except ProduktFehler:
+			pass
+		text = _(PAKETE_VERALTET)
+	frappe.db.set_single_value(PAKETE_DT, {"uebergabe": FEHLER, "letzter_fehler": text})
+
+
+@frappe.whitelist(methods=["POST"])
+def paket_umbenennen(paket: str, name: str, beschreibung: str | None = None) -> str:
+	"""„Name ändern“ wie in der Plattform: Name und Beschreibung eines Pakets, gilt sofort. Die Haken gehen im gespeicherten
+	Stand mit (geplante Haken bleiben geplant); ungespeicherte Haken der Maske sind nicht dabei."""
+	frappe.has_permission(PAKETE_DT, "write", throw=True)
+	if paket not in PAKETE:
+		frappe.throw(_("Unbekanntes Paket."))
+	doc = frappe.get_single(PAKETE_DT)
+	doc.set(f"{paket}_name", name)
+	doc.set(f"{paket}_beschreibung", (beschreibung or "").strip())
+	doc.gilt_ab = "Ab dem nächsten Monatsersten"
+	doc.save()
+	return doc.get(f"{paket}_name")
 
 
 def pakete_pruefen(doc):
@@ -254,6 +292,8 @@ def pakete_pruefen(doc):
 			frappe.throw(_("Der Name jedes Pakets ist Pflicht und hat höchstens 80 Zeichen."))
 		if len(doc.get(f"{p}_beschreibung") or "") > 500:
 			frappe.throw(_("Die Beschreibung hat höchstens 500 Zeichen."))
+		if EMAIL.search(name) or EMAIL.search(doc.get(f"{p}_beschreibung") or ""):
+			frappe.throw(_("Name und Beschreibung enthalten keine E-Mail-Adresse."))
 	if doc.flags.tc_abgleich:
 		return
 	zeilen = _zeilen(doc)
@@ -375,6 +415,8 @@ def ki_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	}
 	doc = frappe.get_single(KI)
 	geaendert = any(_ungleich(doc.get(k), v) for k, v in werte.items()) or doc.uebergabe != IM_PRODUKT
+	if not geaendert and not doc.letzter_fehler:
+		return _nur_abgeglichen(KI)
 	doc.update(werte)
 	doc.uebergabe, doc.letzter_fehler, doc.abgeglichen_am = IM_PRODUKT, "", now_datetime()
 	doc.flags.tc_abgleich = True

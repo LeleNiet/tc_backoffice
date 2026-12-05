@@ -273,7 +273,7 @@ def nutzung() -> dict:
 		order_by="mitarbeitende desc",
 	)
 	for z in zeilen:
-		z["traeger"] = z.traeger_name or (frappe.db.get_value("Customer", z.kunde, "customer_name") if z.kunde else None) or z.kurzname or z.name
+		z["traeger"] = z.traeger_name or (frappe.db.get_value("Customer", z.kunde, "customer_name") if z.kunde else None) or z.kurzname or _("Unbekannter Träger")
 	summe = {k: sum(int(z.get(k) or 0) for z in zeilen) for k in ("mitarbeitende", "teilnehmende", "standorte_anzahl")}
 	summe["traeger"] = len(zeilen)
 	return {"zeilen": zeilen, "summe": summe}

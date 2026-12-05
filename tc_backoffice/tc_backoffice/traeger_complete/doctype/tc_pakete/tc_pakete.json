@@ -31,11 +31,13 @@
   "grund",
   "tabelle_section",
   "funktionen",
+  "speicherstand",
   "abgleich_section",
   "uebergabe",
   "abgeglichen_am",
   "abgleich_spalte",
-  "letzter_fehler"
+  "letzter_fehler",
+  "altbestand"
  ],
  "fields": [
   {
@@ -54,12 +56,14 @@
    "fieldtype": "Data",
    "label": "Name",
    "reqd": 1,
-   "length": 80
+   "length": 80,
+   "read_only": 1
   },
   {
    "fieldname": "basic_beschreibung",
    "fieldtype": "Small Text",
-   "label": "Beschreibung"
+   "label": "Beschreibung",
+   "read_only": 1
   },
   {
    "fieldname": "basic_traeger",
@@ -93,12 +97,14 @@
    "fieldtype": "Data",
    "label": "Name",
    "reqd": 1,
-   "length": 80
+   "length": 80,
+   "read_only": 1
   },
   {
    "fieldname": "premium_beschreibung",
    "fieldtype": "Small Text",
-   "label": "Beschreibung"
+   "label": "Beschreibung",
+   "read_only": 1
   },
   {
    "fieldname": "premium_traeger",
@@ -132,12 +138,14 @@
    "fieldtype": "Data",
    "label": "Name",
    "reqd": 1,
-   "length": 80
+   "length": 80,
+   "read_only": 1
   },
   {
    "fieldname": "ultra_beschreibung",
    "fieldtype": "Small Text",
-   "label": "Beschreibung"
+   "label": "Beschreibung",
+   "read_only": 1
   },
   {
    "fieldname": "ultra_traeger",
@@ -173,7 +181,8 @@
    "label": "Geänderte Haken gelten",
    "options": "Ab dem nächsten Monatsersten\nSofort",
    "default": "Ab dem nächsten Monatsersten",
-   "no_copy": 1
+   "no_copy": 1,
+   "hidden": 1
   },
   {
    "fieldname": "funktionen_spalte",
@@ -211,6 +220,11 @@
    "options": "TC Paket Funktion"
   },
   {
+   "fieldname": "speicherstand",
+   "fieldtype": "HTML",
+   "label": "Stand"
+  },
+  {
    "fieldname": "abgleich_section",
    "fieldtype": "Section Break",
    "label": "Abgleich mit dem Produkt",
@@ -241,10 +255,17 @@
    "label": "Letzter Fehler",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "altbestand",
+   "fieldtype": "Int",
+   "label": "Träger mit bisherigem Paket",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "links": [],
- "modified": "2026-12-05 17:10:00",
+ "modified": "2026-12-06 11:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Pakete",

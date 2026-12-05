@@ -251,6 +251,7 @@ def pakete_uebersicht() -> dict:
 	zahl_je_paket = {k: sum(1 for m in zustand["mandanten"].values() if m["paket"]["aktuell"] == k) for k in PAKETE}
 	grund = zustand["grund"]["liste"]
 	return {
+		"altbestand": zustand.get("altbestand", 0),
 		"grundfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": HEIMAT[f]} for f in grund],
 		"zusatzfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": HEIMAT[f]} for f in FUNKTIONSNAMEN if f not in grund],
 		"grundfunktionen_geplant": zustand["grund"]["geplant"],
@@ -604,10 +605,21 @@ class Handler(BaseHTTPRequestHandler):
 			and sorted(ziel_funktionen(k)) == sorted(neu[k]["zusatzfunktionen"])
 		)
 		grund_gleich = grund == sorted(ziel_grund())
-		if grund_gleich and all(gleich(k) for k in PAKETE):
+		unveraendert = grund_gleich and all(gleich(k) for k in PAKETE)
+		vorziehen = d["ab"] == "sofort" and (zustand["grund"]["geplant"] or any(zustand["pakete"][k]["geplant"] for k in PAKETE))
+		if unveraendert and not vorziehen:
 			return self.antwort(200, pakete_uebersicht())
 		if any(zustand["pakete"][k]["stand"] != neu[k]["stand"] for k in PAKETE):
 			return self.fehler(409, "stand_veraltet", "Die Pakete wurden inzwischen geändert")
+		if unveraendert:
+			# „Gilt ab: Sofort“ ohne andere Haken: geplante Inhalte gelten ab heute
+			if zustand["grund"]["geplant"]:
+				zustand["grund"].update({"liste": zustand["grund"]["geplant"]["liste"], "geplant": None})
+			for k in PAKETE:
+				p = zustand["pakete"][k]
+				if p["geplant"]:
+					p.update({"zusatzfunktionen": p["geplant"]["zusatzfunktionen"], "geplant": None, "stand": p["stand"] + 1})
+			return self.antwort(200, pakete_uebersicht())
 		if not grund_gleich:
 			# Andere Grundfunktionen ändern alle drei Pakete
 			if d["ab"] == "sofort":

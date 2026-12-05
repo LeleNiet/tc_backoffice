@@ -148,6 +148,7 @@ button.tcp-kennzahl { cursor: pointer; }
 .tcp-tabelle th { text-align: left; font-weight: 500; font-size: 14px; padding: 12px 14px; background: color-mix(in srgb, var(--tcp-bereich) 45%, var(--tcp-flaeche)); color: var(--tcp-text); }
 .tcp-tabelle td { padding: 14px; border-top: 1px solid var(--tcp-linie); vertical-align: middle; }
 .tcp-tabelle td.tcp-haupt { font-weight: 500; }
+.tcp-tabelle tfoot td { font-weight: 600; border-top: 2px solid var(--tcp-linie); }
 .tcp-tabelle .tcp-zahl { text-align: right; font-variant-numeric: tabular-nums; }
 .tcp-tabelle tr.tcp-klickbar { cursor: pointer; }
 .tcp-tabelle tr.tcp-klickbar:hover td { background: color-mix(in srgb, var(--tcp-bereich) 35%, var(--tcp-flaeche)); }

@@ -28,6 +28,8 @@ frappe.pages["tc-nutzung"].on_page_show = function (wrapper) {
 			suche: (z, q) => `${z.traeger} ${z.kurzname || ""}`.toLocaleLowerCase("de").includes(q),
 			suchtext: __("Suchen"),
 			leer: __("Noch keine Träger vorhanden."),
+			beschriftung: __("Nutzung je Träger"),
+			summe: { titel: __("Summe aller Träger"), zeile: s },
 			zeilenklick: (z) => (z.kunde ? frappe.set_route("Form", "Customer", z.kunde) : frappe.set_route("Form", "TC Mandantenstatus", z.name)),
 		});
 	}, (e) => tcp.fehler($inhalt, e));

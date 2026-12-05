@@ -209,6 +209,11 @@ class SimTest(unittest.TestCase):
 		self.assertIn("surveys", u["pakete"][1]["zusatzfunktionen"])  # gilt erst ab dem Monatsersten
 		self.assertEqual(u["pakete"][1]["geplant"]["zusatzfunktionen"], ["leave", "time_tracking"])
 		self.assertTrue(u["pakete"][1]["geplant"]["ab"].endswith("-01"))
+		self.assertEqual(u["altbestand"], 0)
+		# „Gilt ab: Sofort“ ohne andere Haken zieht die geplanten Haken vor (wie die Plattform)
+		code, u = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": self._pakete(premium={"zusatzfunktionen": ["leave", "time_tracking"]})})
+		self.assertEqual(code, 200)
+		self.assertEqual((u["pakete"][1]["zusatzfunktionen"], u["pakete"][1]["geplant"]), (["leave", "time_tracking"], None))
 
 	def test_ki_einstellungen(self):
 		code, k = self.ruf("GET", "/ki")

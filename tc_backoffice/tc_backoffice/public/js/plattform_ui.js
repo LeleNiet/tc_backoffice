@@ -103,7 +103,8 @@
 
 	// Tabelle wie die Listen der Plattform: weiße Fläche, Kopfzeile, Zeilen mit „…“, Fußzeile mit Anzahl.
 	// spalten: [{id, titel, breite, zahl, zelle(row) -> html}], optionen: {suche, suchtext, leer, einheit:[eins, mehr], seite, zeilenklick,
-	// menue(row)->[{text, aktion, gefahr, deaktiviert}], werkzeuge, beschriftung (Name der Tabelle für Vorleseprogramme)}
+	// menue(row)->[{text, aktion, gefahr, deaktiviert}], werkzeuge, beschriftung (Name der Tabelle für Vorleseprogramme),
+	// summe: {titel, zeile} Summenzeile unter der Tabelle; die Hauptspalte zeigt den Titel, die übrigen ihre Zelle der Summe}
 	function tabelle(ziel, zeilen, spalten, optionen = {}) {
 		const $ziel = $(ziel);
 		let suche = "";
@@ -132,7 +133,10 @@
 				? `<span class="tcp-blaettern"><button type="button" data-seite="-1" ${seite === 0 ? "disabled" : ""}>‹</button>${seite + 1} / ${seiten}<button type="button" data-seite="1" ${seite >= seiten - 1 ? "disabled" : ""}>›</button></span>`
 				: "";
 			const name = optionen.beschriftung ? ` aria-label="${esc(optionen.beschriftung)}"` : "";
-			$ziel.find(".tcp-tabelle-rahmen").html(`<table class="tcp-tabelle"${name}><thead><tr>${kopfzeile}${menue}</tr></thead><tbody>${koerper}</tbody></table>
+			const summe = optionen.summe && zeilen.length
+				? `<tfoot><tr>${spalten.map((s) => `<td class="${s.zahl ? "tcp-zahl" : ""}${s.haupt ? " tcp-haupt" : ""}">${s.haupt ? esc(optionen.summe.titel) : s.zelle(optionen.summe.zeile)}</td>`).join("")}${optionen.menue ? "<td></td>" : ""}</tr></tfoot>`
+				: "";
+			$ziel.find(".tcp-tabelle-rahmen").html(`<table class="tcp-tabelle"${name}><thead><tr>${kopfzeile}${menue}</tr></thead><tbody>${koerper}</tbody>${summe}</table>
 				<div class="tcp-tabelle-fuss"><span>${anzahl} ${esc(anzahl === 1 ? einheit[0] : einheit[1])}</span>${blaettern}</div>`);
 		};
 		const werkzeuge = optionen.suche || optionen.werkzeuge
@@ -205,5 +209,23 @@
 		return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 	};
 
-	window.tcp = { esc, symbol, kapsel, knopf, kopf, kennzahlen, karte, angaben, hinweis, reiter, tabelle, menueOeffnen, seite, laden, fehler, zahl, dollar, datum, zeitpunkt };
+	// Nach dem Speichern einer Maske: warten, bis der Auftrag im Produkt ist (höchstens 15 Sekunden), dann Meldung wie in
+	// der Plattform oder den Fehler des Produkts zeigen und die Maske neu laden.
+	function uebergabeAbwarten(frm, meldung) {
+		let versuche = 0;
+		const fragen = () =>
+			frappe.db.get_value(frm.doctype, frm.doctype, ["uebergabe", "letzter_fehler"]).then((r) => {
+				const stand = r.message || {};
+				if (stand.uebergabe === "Wird übergeben" && versuche++ < 15) {
+					setTimeout(fragen, 1000);
+					return;
+				}
+				if (stand.uebergabe === "Fehler") frappe.msgprint({ title: __("Nicht ausgeführt"), message: esc(stand.letzter_fehler), indicator: "red" });
+				else if (meldung && stand.uebergabe !== "Wird übergeben") frappe.show_alert({ message: meldung, indicator: "green" });
+				if (stand.uebergabe !== "Wird übergeben" && !frm.is_dirty()) frm.reload_doc();
+			});
+		setTimeout(fragen, 500);
+	}
+
+	window.tcp = { uebergabeAbwarten, esc, symbol, kapsel, knopf, kopf, kennzahlen, karte, angaben, hinweis, reiter, tabelle, menueOeffnen, seite, laden, fehler, zahl, dollar, datum, zeitpunkt };
 })();

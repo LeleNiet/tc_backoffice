@@ -300,7 +300,8 @@ paths:
         enthalten sein (basic ⊆ premium ⊆ ultra), sonst 422 `paket_reihenfolge`; ein unbekannter Schlüssel ergibt 422
         `funktion_unbekannt`. Geänderte Grund- und Zusatzfunktionen gelten `sofort` oder ab dem nächsten Monatsersten
         (`monatserster`); Name und Beschreibung gelten sofort. Andere Grundfunktionen ändern alle drei Pakete (je Stand + 1),
-        sonst bleibt ein unverändertes Paket unberührt. Paketnamen im Vertrag: basic, premium, ultra = Stufen STANDARD,
+        sonst bleibt ein unverändertes Paket unberührt. Ohne andere Inhalte zieht `sofort` gespeicherte, noch nicht geltende
+        Haken und Grundfunktionen vor (sie gelten ab heute, je betroffenes Paket Stand + 1), wie „Gilt ab: Sofort“ der Plattform. Paketnamen im Vertrag: basic, premium, ultra = Stufen STANDARD,
         PREMIUM, ULTRA im Produkt.
       requestBody:
         required: true
@@ -891,8 +892,9 @@ components:
         geaendert_am: {type: [string, 'null'], format: date-time}
     PaketUebersicht:
       type: object
-      required: [grundfunktionen, zusatzfunktionen, pakete]
+      required: [grundfunktionen, zusatzfunktionen, pakete, altbestand]
       properties:
+        altbestand: {type: integer, minimum: 0, description: 'Träger mit bisherigem Paket oder Sonderfunktionen (plans.ts legacyCompanies), ohne Testträger'}
         grundfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}, description: heute fest in jedem Paket}
         zusatzfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}, description: alle übrigen Funktionen des Katalogs}
         grundfunktionen_geplant:

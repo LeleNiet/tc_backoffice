@@ -193,9 +193,67 @@ class TestPlattformPflege(IntegrationTestCase):
 		[auftrag] = alle_ausfuehren("pakete")
 		self.assertEqual(auftrag.status, "Fehler")
 		self.assertIn("stand_veraltet", auftrag.letzter_fehler)
-		self.assertEqual(pakete().uebergabe, "Fehler")
+		# Wie in der Plattform: eigene Änderung verworfen, die Maske zeigt sofort den neuen Stand und sagt das
+		self.assertEqual((pakete().uebergabe, pakete().letzter_fehler), ("Fehler", plattform.PAKETE_VERALTET))
+		self.assertEqual((pakete().basic_name, pakete().premium_name), ("Basic neu", "Premium"))
 		plattform.abholen("pakete")
 		self.assertEqual((pakete().basic_name, pakete().premium_name), ("Basic neu", "Premium"))
+
+	def _leave_im_premium_planen(self):
+		p = pakete()
+		haken(p, "leave", "premium", False)
+		haken(p, "leave", "basic", False)
+		p.save()
+		alle_ausfuehren("pakete")
+		self.assertIsNotNone(produkt("GET", "/pakete")["pakete"][1]["geplant"])
+
+	def test_sofort_zieht_geplante_haken_vor(self):
+		"""„Gilt ab: Sofort“ ohne geänderte Haken: die geplanten Haken gelten ab heute (wie die Plattform)."""
+		self._leave_im_premium_planen()
+		p = pakete()
+		p.gilt_ab = "Sofort"
+		p.save()
+		[auftrag] = alle_ausfuehren("pakete")
+		self.assertEqual(auftrag.status, "Erledigt")
+		premium = produkt("GET", "/pakete")["pakete"][1]
+		self.assertIsNone(premium["geplant"])
+		self.assertNotIn("leave", premium["zusatzfunktionen"])
+		self.assertEqual((pakete().geplant, pakete().gilt_ab), ("", "Ab dem nächsten Monatsersten"))
+
+	def test_name_aendern_gilt_sofort_und_laesst_geplante_haken(self):
+		self._leave_im_premium_planen()
+		plattform.paket_umbenennen("premium", "  Premium Neu ", "Für größere Träger")
+		[auftrag] = alle_ausfuehren("pakete")
+		self.assertEqual(auftrag.status, "Erledigt")
+		premium = produkt("GET", "/pakete")["pakete"][1]
+		self.assertEqual((premium["name"], premium["beschreibung"]), ("Premium Neu", "Für größere Träger"))
+		self.assertIn("leave", premium["zusatzfunktionen"])  # gilt weiter bis zum Monatsersten
+		self.assertNotIn("leave", premium["geplant"]["zusatzfunktionen"])
+		self.assertEqual(pakete().premium_name, "Premium Neu")
+
+	def test_name_ohne_email_und_nur_mit_recht(self):
+		with self.assertRaises(frappe.ValidationError):
+			plattform.paket_umbenennen("basic", "Basic info@beispiel.de")
+		with self.assertRaises(frappe.ValidationError):
+			plattform.paket_umbenennen("mittel", "Mittel")
+		frappe.set_user(self.vertrieb)
+		with self.assertRaises(frappe.PermissionError):
+			plattform.paket_umbenennen("basic", "Basic")
+
+	def test_lesen_ohne_neues_laesst_die_maske_unberuehrt(self):
+		"""Das Lesen beim Öffnen speichert nur, wenn das Produkt Neues hat; sonst scheitert das Speichern danach mit
+		„inzwischen geändert“."""
+		plattform.abholen()
+		vorher = (pakete().modified, frappe.get_single("TC KI Einstellungen").modified)
+		self.assertFalse(plattform.abholen("pakete"))
+		self.assertFalse(plattform.abholen("ki"))
+		self.assertEqual((pakete().modified, frappe.get_single("TC KI Einstellungen").modified), vorher)
+
+	def test_altbestand_aus_dem_produkt(self):
+		u = produkt("GET", "/pakete")
+		self.assertEqual(u["altbestand"], 0)
+		plattform.pakete_uebernehmen({**u, "altbestand": 2}, erzwingen=True)
+		self.assertEqual(pakete().altbestand, 2)
 
 	def test_lesen_ueberschreibt_offene_aenderung_nicht(self):
 		p = pakete()

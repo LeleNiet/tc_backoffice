@@ -64,9 +64,9 @@ def pruefen(doc):
 	for zeile in doc.get("domains") or []:
 		zeile.domain = domain_vereinheitlichen(zeile.domain)
 		if not DOMAIN.match(zeile.domain):
-			frappe.throw(_("Bitte eine Domain wie „beispiel.de“ angeben: {0}").format(zeile.domain or "–"))
+			frappe.throw(_("Bitte eine Domain wie „beispiel.de“ angeben.") + f" ({zeile.domain or '–'})")
 		if zeile.domain in gesehen:
-			frappe.throw(_("Diese Domain ist schon gesperrt: {0}").format(zeile.domain))
+			frappe.throw(_("Diese Domain ist schon gesperrt.") + f" ({zeile.domain})")
 		gesehen.append(zeile.domain)
 	if len(gesehen) > MAX_DOMAINS:
 		frappe.throw(_("Es lassen sich höchstens 50 Domains sperren."))
@@ -120,6 +120,7 @@ def uebernehmen(schluessel: str, antwort: dict, erzwingen: bool = False) -> bool
 	doc = frappe.get_single(DT)
 	wert = antwort["wert"]
 	geaendert = _wert(doc, schluessel) != wert
+	vorher = _bild(doc)
 	if schluessel == "plans.change_on":
 		doc.paketwechsel_ab = next((k for k, v in PAKETWECHSEL.items() if v == wert), doc.paketwechsel_ab)
 	elif schluessel == "mail.blocked_domains":
@@ -134,10 +135,18 @@ def uebernehmen(schluessel: str, antwort: dict, erzwingen: bool = False) -> bool
 	doc.staende = json.dumps(staende, sort_keys=True)
 	if not any(_offen(s) for s in EINSTELLUNGEN if s != schluessel):
 		doc.uebergabe, doc.letzter_fehler = IM_PRODUKT, ""
+	if _bild(doc) == vorher:
+		# Nichts Neues: nur den Zeitpunkt vermerken, ohne Speichern (sonst „inzwischen geändert“ beim nächsten Speichern)
+		frappe.db.set_single_value(DT, "abgeglichen_am", now_datetime(), update_modified=False)
+		return False
 	doc.abgeglichen_am = now_datetime()
 	doc.flags.tc_abgleich = True
 	doc.save(ignore_permissions=True)
 	return geaendert
+
+
+def _bild(doc) -> tuple:
+	return (*(json.dumps(_wert(doc, s)) for s in EINSTELLUNGEN), doc.wetter_hinweis, doc.staende, doc.uebergabe, doc.letzter_fehler)
 
 
 def bestaetigt(auftrag, antwort):

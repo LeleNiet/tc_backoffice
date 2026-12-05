@@ -142,3 +142,9 @@ class TestPlattformVerwaltung(IntegrationTestCase):
 		d = plattform_verwaltung.nutzung()
 		self.assertEqual(d["summe"]["traeger"], len(d["zeilen"]))
 		self.assertGreater(d["summe"]["mitarbeitende"], 0)
+
+	def test_nutzung_ohne_namen(self):
+		"""Wie die Plattform: ohne Namen und Kurzname heißt die Zeile „Unbekannter Träger“."""
+		name = frappe.get_doc({"doctype": "TC Mandantenstatus", "kundennummer": "KD-99991", "mitarbeitende": 1}).insert(ignore_permissions=True).name
+		zeile = next(z for z in plattform_verwaltung.nutzung()["zeilen"] if z.name == name)
+		self.assertEqual(zeile.traeger, "Unbekannter Träger")
