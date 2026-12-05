@@ -12,6 +12,7 @@
   "abrechnung_tab",
   "jahresvertrag_nachlass",
   "jahresvertrag_monate",
+  "jahresvertrag_verlaengerung",
   "rechnung_obergrenze",
   "abweichung_vormonat",
   "column_break_abr",
@@ -78,6 +79,14 @@
    "label": "Laufzeit Jahresvertrag (Monate)",
    "default": "12",
    "reqd": 1
+  },
+  {
+   "fieldname": "jahresvertrag_verlaengerung",
+   "fieldtype": "Int",
+   "label": "Verlängerung Jahresvertrag ohne Kündigung (Monate)",
+   "default": "12",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung durch den Anwalt offen. 0: keine Verlängerung, ab Laufzeitende Monatsvertrag."
   },
   {
    "fieldname": "rechnung_obergrenze",
@@ -183,7 +192,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 03:00:00",
+ "modified": "2026-12-05 04:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
