@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "art",
+  "mitarbeiter",
+  "mitarbeiter_name",
+  "stichtag",
+  "column_break_1",
+  "status",
+  "konto",
+  "rollenprofile",
+  "betreiber_stufe",
+  "punkte_section",
+  "punkte"
+ ],
+ "fields": [
+  {
+   "fieldname": "art",
+   "fieldtype": "Select",
+   "label": "Art",
+   "options": "Eintritt\nAustritt",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "mitarbeiter",
+   "fieldtype": "Link",
+   "label": "Mitarbeiter",
+   "options": "Employee",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "mitarbeiter_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "fetch_from": "mitarbeiter.employee_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "stichtag",
+   "fieldtype": "Date",
+   "label": "Stichtag",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Startdatum beim Eintritt, Austrittsdatum beim Austritt (aus dem Mitarbeiter)."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Offen\nErledigt",
+   "default": "Offen",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "konto",
+   "fieldtype": "Link",
+   "label": "Frappe-Konto",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rollenprofile",
+   "fieldtype": "Small Text",
+   "label": "Rollenprofile",
+   "read_only": 1
+  },
+  {
+   "fieldname": "betreiber_stufe",
+   "fieldtype": "Data",
+   "label": "Stufe in der Betreiber-Plattform",
+   "read_only": 1,
+   "description": "Aus dem Rollenprofil. Leer = kein Betreiberkonto."
+  },
+  {
+   "fieldname": "punkte_section",
+   "fieldtype": "Section Break",
+   "label": "Checkliste"
+  },
+  {
+   "fieldname": "punkte",
+   "fieldtype": "Table",
+   "label": "Punkte",
+   "options": "TC Zugangscheckliste Punkt"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Zugangscheckliste",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC HR",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "format:ZC-{#####}",
+ "track_changes": 1,
+ "title_field": "mitarbeiter_name",
+ "show_title_field_in_link": 1,
+ "description": "Checkliste beim Ein- oder Austritt: Frappe-Konto automatisch, übrige Zugänge von Hand (Plan, Team: Ein- und Austritt)."
+}

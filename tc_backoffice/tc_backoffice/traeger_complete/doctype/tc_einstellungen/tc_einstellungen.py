@@ -30,6 +30,25 @@ class TCEinstellungen(Document):
 			)
 		if (self.beleg_toleranz or 0) < 0:
 			frappe.throw(_("Die Rundungstoleranz darf nicht negativ sein."))
+		if not 0 <= (self.eintritt_vorlauf_werktage or 0) <= 30:
+			frappe.throw(_("Der Vorlauf für das Frappe-Konto muss zwischen 0 und 30 Werktagen liegen."))
+		if not 0 <= (self.austritt_sperre_tage or 0) <= 30:
+			frappe.throw(_("Die Sperre nach dem Austritt muss zwischen 0 und 30 Tagen liegen."))
+		self._buchbare_zeit()
+
+	def _buchbare_zeit(self):
+		"""BO-18: buchbare Zeit für Termine als HH:MM, Beginn vor Ende."""
+		werte = []
+		for feld in ("graph_tag_beginn", "graph_tag_ende"):
+			text = (self.get(feld) or "").strip()
+			teile = text.split(":")
+			gueltig = len(teile) == 2 and all(t.isdigit() for t in teile)
+			stunde, minute = (int(teile[0]), int(teile[1])) if gueltig else (-1, -1)
+			if not (0 <= stunde < 24 and 0 <= minute < 60):
+				frappe.throw(_("{0}: bitte als HH:MM angeben.").format(self.meta.get_label(feld)))
+			werte.append(stunde * 60 + minute)
+		if werte[0] >= werte[1]:
+			frappe.throw(_("Die buchbare Zeit für Termine muss vor ihrem Ende beginnen."))
 
 	def _vorgaben_fuer_neue_felder(self):
 		"""Felder, die nach dem ersten Speichern hinzukamen, haben in der Datenbank noch keinen Wert."""

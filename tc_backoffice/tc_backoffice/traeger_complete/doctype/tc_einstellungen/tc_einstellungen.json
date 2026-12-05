@@ -28,6 +28,15 @@
   "graph_aktiv",
   "sipgate_aktiv",
   "ki_aktiv",
+  "termine_abschnitt",
+  "graph_tenant",
+  "graph_client_id",
+  "graph_postfach",
+  "column_break_termine",
+  "graph_termin_dauer",
+  "graph_tag_beginn",
+  "graph_tag_ende",
+  "sipgate_absender",
   "bank_belege_tab",
   "revolut_section",
   "revolut_basis_url",
@@ -68,7 +77,12 @@
   "column_break_zahlung",
   "zahlungsziel_tage",
   "glaeubiger_id",
-  "lastschrift_vorlauf_tage"
+  "lastschrift_vorlauf_tage",
+  "team_tab",
+  "eintritt_vorlauf_werktage",
+  "eintritt_willkommensmail",
+  "column_break_team",
+  "austritt_sperre_tage"
  ],
  "fields": [
   {
@@ -217,6 +231,61 @@
    "fieldtype": "Check",
    "label": "KI-Auslesen von Belegen",
    "default": "0"
+  },
+  {
+   "fieldname": "termine_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Termine (Microsoft Graph) und Telefonie (sipgate)"
+  },
+  {
+   "fieldname": "graph_tenant",
+   "fieldtype": "Data",
+   "label": "Microsoft-Mandant (Tenant-ID)",
+   "description": "Das Geheimnis der App steht nur im Container (TC_GRAPH_GEHEIMNIS)."
+  },
+  {
+   "fieldname": "graph_client_id",
+   "fieldtype": "Data",
+   "label": "App-Kennung (Client-ID)"
+  },
+  {
+   "fieldname": "graph_postfach",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "Kalender des AE (Vorgabe)",
+   "description": "Gilt, wenn am Deal kein AE gewählt ist."
+  },
+  {
+   "fieldname": "column_break_termine",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "graph_termin_dauer",
+   "fieldtype": "Int",
+   "label": "Dauer eines Termins (Minuten)",
+   "default": "60",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "graph_tag_beginn",
+   "fieldtype": "Data",
+   "label": "Buchbar ab (HH:MM)",
+   "default": "09:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "graph_tag_ende",
+   "fieldtype": "Data",
+   "label": "Buchbar bis (HH:MM)",
+   "default": "17:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sipgate_absender",
+   "fieldtype": "Small Text",
+   "label": "Erlaubte Absender von sipgate (IP-Adressen)",
+   "description": "Leer: jede Adresse, geprüft wird dann nur das Geheimnis (TC_SIPGATE_GEHEIMNIS)."
   },
   {
    "fieldname": "bank_belege_tab",
@@ -473,11 +542,42 @@
    "default": "5",
    "reqd": 1,
    "description": "Vorschlag, Bestätigung offen. Mindestens 2 Kalendertage, weil die Rechnung als Ankündigung gilt."
+  },
+  {
+   "fieldname": "team_tab",
+   "fieldtype": "Tab Break",
+   "label": "Team"
+  },
+  {
+   "fieldname": "eintritt_vorlauf_werktage",
+   "fieldtype": "Int",
+   "label": "Frappe-Konto anlegen (Werktage vor dem Start)",
+   "default": "5",
+   "reqd": 1,
+   "description": "Plan: 5 Werktage vor dem Start. Montag bis Freitag, ohne Feiertage."
+  },
+  {
+   "fieldname": "eintritt_willkommensmail",
+   "fieldtype": "Check",
+   "label": "Willkommensmail beim Anlegen senden",
+   "default": "0",
+   "description": "Vorschlag: aus. Die Technik gibt das Konto bei der Übergabe frei."
+  },
+  {
+   "fieldname": "column_break_team",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "austritt_sperre_tage",
+   "fieldtype": "Int",
+   "label": "Frappe-Konto sperren (Tage nach dem Austrittsdatum)",
+   "default": "0",
+   "description": "Plan: am Stichtag (0). Der Lauf um 0:05 Uhr sperrt ab diesem Tag."
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 06:02:00",
+ "modified": "2026-12-05 06:36:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
