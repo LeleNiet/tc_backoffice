@@ -1,0 +1,161 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 20:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "regeln_section",
+  "paketwechsel_ab",
+  "regeln_spalte",
+  "domains_section",
+  "domains",
+  "wetter_section",
+  "wetter",
+  "wetter_spalte",
+  "wetter_hinweis",
+  "abgleich_section",
+  "uebergabe",
+  "abgeglichen_am",
+  "abgleich_spalte",
+  "letzter_fehler",
+  "staende"
+ ],
+ "fields": [
+  {
+   "fieldname": "regeln_section",
+   "fieldtype": "Section Break",
+   "label": "Regeln für Pakete",
+   "description": "Die erste Zuordnung eines Trägers geht immer an jedem Tag."
+  },
+  {
+   "fieldname": "paketwechsel_ab",
+   "fieldtype": "Select",
+   "label": "Paketwechsel ab",
+   "options": "Ab jedem Tag ab heute\nNur ab einem Monatsersten",
+   "default": "Ab jedem Tag ab heute"
+  },
+  {
+   "fieldname": "regeln_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "domains_section",
+   "fieldtype": "Section Break",
+   "label": "Gesperrte E-Mail-Domains",
+   "description": "An diese Domains gehen keine automatischen E-Mails, und es entsteht keine Einladung. Subdomains gelten mit."
+  },
+  {
+   "fieldname": "domains",
+   "fieldtype": "Table",
+   "label": "Gesperrte Domains",
+   "options": "TC Gesperrte Domain",
+   "description": "Höchstens 50 Domains. Ohne „@“, zum Beispiel „beispiel.de“."
+  },
+  {
+   "fieldname": "wetter_section",
+   "fieldtype": "Section Break",
+   "label": "Wetter auf der Startseite",
+   "description": "Ob die Kachel „Wetter“ aller Träger die Vorhersage des Deutschen Wetterdienstes zeigt. An: Der Server fragt die Vorhersage über Bright Sky ab und sendet dabei nur die auf zwei Stellen gerundeten Koordinaten des Orts. Aus: Die Kachel zeigt nur Uhrzeit, Datum und Ort."
+  },
+  {
+   "fieldname": "wetter",
+   "fieldtype": "Select",
+   "label": "Wetter auf der Startseite",
+   "options": "Aus\nAn",
+   "default": "Aus",
+   "description": "Gilt für alle Träger ab dem nächsten Laden der Startseite."
+  },
+  {
+   "fieldname": "wetter_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "wetter_hinweis",
+   "fieldtype": "Data",
+   "label": "Stand",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgleich_section",
+   "fieldtype": "Section Break",
+   "label": "Abgleich mit dem Produkt",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "uebergabe",
+   "fieldtype": "Select",
+   "label": "Übergabe",
+   "options": "\nIm Produkt\nWird übergeben\nFehler",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgeglichen_am",
+   "fieldtype": "Datetime",
+   "label": "Zuletzt abgeglichen",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abgleich_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "letzter_fehler",
+   "fieldtype": "Small Text",
+   "label": "Letzter Fehler",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "staende",
+   "fieldtype": "Code",
+   "label": "Stände im Produkt",
+   "options": "JSON",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-05 20:30:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Plattform Einstellungen",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "Einstellungen der Plattform für alle Träger, wie auf der Seite „Pakete“ der Plattform: Regeln für Pakete, gesperrte E-Mail-Domains, Wetter auf der Startseite. Gepflegt hier, gilt im Produkt."
+}

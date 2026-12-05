@@ -118,6 +118,8 @@ AUFRUFE = {
 	# Pakete und Smart: Nutzlast erst beim Ausführen aus dem aktuellen Stand der Maske (plattform.py)
 	"pakete": lambda n: ("PUT", "/pakete", frappe.get_attr("tc_backoffice.plattform.pakete_nutzlast")(n["ab"])),
 	"ki": lambda n: ("PUT", "/ki", frappe.get_attr("tc_backoffice.plattform.ki_nutzlast")()),
+	# Plattform-Einstellungen (Regeln, gesperrte Domains, Wetter): je Einstellung ein Schlüssel
+	"einstellung": lambda n: frappe.get_attr("tc_backoffice.plattform_einstellungen.aufruf")(n),
 	"ki_anweisung": lambda n: frappe.get_attr("tc_backoffice.plattform.anweisung_aufruf")(n),
 	"ki_traeger": lambda n: frappe.get_attr("tc_backoffice.plattform.ki_traeger_aufruf")(n),
 }
@@ -125,7 +127,7 @@ NACH_ERFOLG = {}  # art -> Funktion(auftrag, antwort); Pakete hängen sich an
 NACH_FEHLER = {}  # art -> Funktion(auftrag), wenn ein Auftrag endgültig scheitert
 # Arten, deren Aufträge je Kundennummer (bzw. Schlüssel) streng nacheinander laufen: Ein Auftrag
 # wartet, solange ein älterer offener derselben Art und desselben Schlüssels besteht.
-NACHEINANDER = {"neuigkeit", "wartung", "pakete", "ki", "ki_anweisung", "ki_traeger"}
+NACHEINANDER = {"neuigkeit", "wartung", "pakete", "ki", "ki_anweisung", "ki_traeger", "einstellung"}
 
 
 def auftrag_anlegen(art: str, kundennummer: str, nutzlast: dict, kunde: str | None = None, sofort: bool = True) -> str:
@@ -457,3 +459,5 @@ NACH_ERFOLG["rechnung_ablegen"] = _spaet("tc_backoffice.rechnungsablage.abgelegt
 for _art, _name in (("pakete", "pakete"), ("ki", "ki"), ("ki_anweisung", "anweisung")):
 	NACH_ERFOLG[_art] = _spaet(f"tc_backoffice.plattform.{_name}_bestaetigt")
 	NACH_FEHLER[_art] = (lambda pfad: lambda auftrag: frappe.get_attr(pfad)(auftrag))(f"tc_backoffice.plattform.{_name}_fehler")
+NACH_ERFOLG["einstellung"] = _spaet("tc_backoffice.plattform_einstellungen.bestaetigt")
+NACH_FEHLER["einstellung"] = lambda auftrag: frappe.get_attr("tc_backoffice.plattform_einstellungen.fehler")(auftrag)

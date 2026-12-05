@@ -246,6 +246,12 @@ class VertragSimulatorTest(unittest.TestCase):
 		kaputt["pakete"][0]["zusatzfunktionen"] = ["gibt_es_nicht"]
 		self.ruf("PUT", "/pakete", kaputt, erwartet=422)
 
+		wetter = self.ruf("GET", "/einstellungen/{schluessel}", schluessel="startseite.wetter")
+		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": True, "stand": wetter["stand"]}, schluessel="startseite.wetter")
+		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": False, "stand": wetter["stand"]}, schluessel="startseite.wetter", erwartet=409)
+		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": "vielleicht", "stand": wetter["stand"] + 1}, schluessel="startseite.wetter", erwartet=422)
+		self.ruf("GET", "/einstellungen/{schluessel}", schluessel="gibt.es.nicht", erwartet=404)
+
 		ki = self.ruf("GET", "/ki")
 		self.ruf("PUT", "/ki", {**ki["einstellungen"], "aktiv": False, "schluessel_neu": {"smart": "sk-" + "a" * 30}})
 		fassungen = self.ruf("GET", "/ki/anweisungen")

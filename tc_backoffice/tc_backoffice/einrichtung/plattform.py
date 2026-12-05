@@ -35,6 +35,7 @@ KUNDE = [
 # Titel der Masken im Desk (statt der technischen Namen), wie die Bereiche der Plattform heißen
 TITEL = {
 	"TC Pakete": "Pakete",
+	"TC Plattform Einstellungen": "Plattform-Einstellungen",
 	"TC KI Einstellungen": "KI",
 	"TC KI Anweisung": "Fassung der Anweisungen",
 	"TC Paket Funktion": "Funktion je Paket",
@@ -68,5 +69,6 @@ def einrichten():
 	for rolle in ("TC Geschäftsführung", "TC Onboarding Support"):
 		recht("Customer", rolle, 1, {"read": 1})
 	pakete_anlegen()
+	frappe.get_attr("tc_backoffice.plattform_einstellungen.anlegen")()
 	_fachquellen()
 	titel_uebersetzen()

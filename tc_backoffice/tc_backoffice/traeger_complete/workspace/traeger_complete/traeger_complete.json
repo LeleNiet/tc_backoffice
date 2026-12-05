@@ -18,7 +18,7 @@
  "is_hidden": 0,
  "label": "Traeger Complete",
  "links": [],
- "modified": "2026-12-05 19:30:00",
+ "modified": "2026-12-05 20:30:00.000000",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
@@ -68,6 +68,13 @@
   {
    "label": "Preisänderungen",
    "link_to": "TC Preisaenderung",
+   "type": "DocType",
+   "doc_view": "List",
+   "color": "Grey"
+  },
+  {
+   "label": "Plattform-Einstellungen",
+   "link_to": "TC Plattform Einstellungen",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"

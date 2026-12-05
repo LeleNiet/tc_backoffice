@@ -4,7 +4,7 @@
 [data-fieldname="pakete_section"] .section-body {
 	flex-wrap: nowrap;
 	gap: 16px;
-	margin: 4px 0 8px;
+	margin: 4px 0 28px;
 	padding: 20px;
 	border-radius: var(--border-radius-lg, 12px);
 	background: color-mix(in srgb, #64748b 8%, var(--bg-color));
