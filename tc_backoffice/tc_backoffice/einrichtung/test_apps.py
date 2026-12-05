@@ -1,0 +1,94 @@
+"""Grundeinrichtung der übrigen Apps nach dem Plan (einrichtung/apps.py)."""
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from tc_backoffice.einrichtung import apps, einrichten
+from tc_backoffice.einrichtung.grunddaten import firma
+
+
+class TestApps(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		einrichten()
+
+	def test_zweimal_ohne_dubletten(self):
+		dts = ("Holiday", "Leave Type", "Expense Claim Type", "Asset Category", "Working Time Policy", "Raven Channel", "Insights Query", "Insights Dashboard")
+		vorher = {dt: frappe.db.count(dt) for dt in dts if frappe.db.exists("DocType", dt)}
+		einrichten()
+		self.assertEqual(vorher, {dt: frappe.db.count(dt) for dt in vorher})
+
+	def test_feiertage_am_sitz_fuer_die_firma(self):
+		self.assertEqual(frappe.db.get_value("Company", firma(), "default_holiday_list"), apps.FEIERTAGE)
+		tage = {str(d) for d in frappe.get_all("Holiday", filters={"parent": apps.FEIERTAGE}, pluck="holiday_date")}
+		self.assertIn("2027-01-01", tage)  # Neujahr
+		self.assertIn("2027-10-03", tage)  # Tag der Deutschen Einheit
+		self.assertIn("2027-01-02", tage)  # Samstag
+		self.assertNotIn("2027-01-04", tage)  # Montag
+		if frappe.db.exists("DocType", "HD Service Level Agreement"):
+			for sla in frappe.get_all("HD Service Level Agreement", filters={"default_sla": 1}, pluck="name"):
+				self.assertEqual(frappe.db.get_value("HD Service Level Agreement", sla, "holiday_list"), apps.FEIERTAGE)
+
+	def test_hr_urlaub_auslagen_anlagen_arbeitszeit(self):
+		for name, _w in apps.URLAUBSARTEN:
+			self.assertTrue(frappe.db.exists("Leave Type", name))
+		self.assertTrue(frappe.db.get_value("Leave Type", "Unbezahlter Urlaub", "is_lwp"))
+		for name, nummer in apps.AUSLAGENARTEN:
+			konto = frappe.db.get_value("Expense Claim Account", {"parent": name, "company": firma()}, "default_account")
+			self.assertEqual(frappe.db.get_value("Account", konto, "account_number"), nummer)
+		for name, nummer, monate in apps.ANLAGEN:
+			kat = frappe.get_doc("Asset Category", name)
+			self.assertEqual(frappe.db.get_value("Account", kat.accounts[0].fixed_asset_account, "account_number"), nummer)
+			self.assertEqual(kat.finance_books[0].total_number_of_depreciations, monate)
+		if frappe.db.exists("DocType", "Working Time Policy"):
+			regel = frappe.get_doc("Working Time Policy", apps.ARBEITSZEITREGEL)
+			self.assertEqual(regel.max_productive_time_per_day, 10 * apps.STUNDE)
+			self.assertEqual(regel.min_rest_between_days, 11 * apps.STUNDE)
+
+	def test_anmeldung_passkeys_nur_als_zweiter_faktor(self):
+		if not frappe.db.exists("DocType", "Passkey Settings"):
+			self.skipTest("Passkeys nicht installiert")
+		self.assertEqual(frappe.db.get_single_value("Passkey Settings", "login_with_passkey"), 0)
+		self.assertEqual(frappe.db.get_single_value("Passkey Settings", "passkey_2fa_allow_otp_fallback"), 0)
+		self.assertEqual(frappe.db.get_single_value("Passkey Settings", "passkey_sign_count_hard_fail"), 1)
+		self.assertEqual(frappe.db.get_single_value("Passkey Settings", "passkey_allow_first_enrollment_on_external_login"), 0)
+
+	def test_zwei_faktor_ausser_im_entwicklermodus(self):
+		alt = frappe.conf.get("developer_mode")
+		try:
+			frappe.conf.developer_mode = 1
+			self.assertFalse(apps.zwei_faktor_erzwingen())
+			frappe.conf.developer_mode = 0
+			self.assertTrue(apps.zwei_faktor_erzwingen())
+		finally:
+			frappe.conf.developer_mode = alt
+
+	def test_raven_kanal(self):
+		if frappe.db.exists("DocType", "Raven Channel"):
+			kanal = frappe.db.get_single_value("TC Einstellungen", "raven_kanal")
+			self.assertTrue(frappe.db.exists("Raven Channel", {"channel_name": kanal, "is_archived": 0}))
+
+	def test_keine_beispieldaten_und_kein_portal(self):
+		for konto in apps.LMS_BEISPIELKONTEN:
+			self.assertFalse(frappe.db.get_value("User", konto, "enabled"), konto)
+		if frappe.db.exists("DocType", "LMS Course"):
+			self.assertFalse(frappe.db.exists("LMS Course", {"title": "A guide to Frappe Learning", "published": 1}))
+		if frappe.db.exists("DocType", "LMS Settings"):
+			self.assertEqual(frappe.db.get_single_value("LMS Settings", "allow_guest_access"), 0)
+		if frappe.db.exists("DocType", "HD Settings"):
+			self.assertEqual(frappe.db.get_single_value("HD Settings", "public_knowledge_base"), 0)
+			self.assertEqual(frappe.db.get_single_value("HD Settings", "default_ticket_type"), apps.HD_STANDARD_TICKETART)
+			for team in apps.HD_DEMO_TEAMS:
+				self.assertFalse(frappe.db.exists("HD Team", team))
+
+	def test_insights_kennzahlen(self):
+		if not frappe.db.exists("DocType", "Insights Query"):
+			self.skipTest("Insights nicht installiert")
+		self.assertEqual(frappe.db.get_value("Insights Data Source", {"title": apps.INSIGHTS_QUELLE}, "status"), "Active")
+		for titel in apps.DASHBOARDS:
+			self.assertTrue(frappe.db.exists("Insights Dashboard", {"title": titel}))
+		abfrage = frappe.get_doc("Insights Query", {"title": "TC Kunden"})
+		ergebnis = abfrage.fetch_results()
+		self.assertEqual(ergebnis[0][0]["label"], "Kunden")
+		self.assertEqual(ergebnis[1][0], frappe.db.count("Customer", {"disabled": 0}))

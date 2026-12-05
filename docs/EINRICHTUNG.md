@@ -1,0 +1,34 @@
+# Einrichtung einer Site
+
+`make site` (lokal) und `bench execute tc_backoffice.einrichtung.einrichten` (Server) richten alles ein, was der Plan für den Start vorsieht. Jeder Schritt ist wiederholbar und legt nur Fehlendes an. Was nur Menschen liefern können, steht unten.
+
+## Was die Einrichtung setzt
+
+| Bereich | Stand nach der Einrichtung | Modul |
+| --- | --- | --- |
+| Firma | Träger Complete GmbH (Name änderbar in den TC Einstellungen), SKR04, EUR, Deutsch, Europe/Berlin, Geschäftsjahre | `grunddaten` |
+| Konten, Artikel, Preise, Steuer | Erlöskonten 4401–4403, UE Basic/Premium/Ultra, Grundgebühr, Datenübernahme, Preisliste, 19 % | `grunddaten` |
+| Rollen | eigene Rollen, Rollenprofile je Stelle (mit Insights, Learning, Urlaubs- und Auslagenfreigabe), Rechte, ausgeblendete Module | `rechte` |
+| Abo, Rechnung, Zahlung, Mahnung | feste Abo-Einstellungen, Pläne, Druckvorlage „TC Rechnung“ mit GiroCode, E-Rechnung, Zahlungsarten und -bedingungen, Mahnarten | `abo`, `rechnung`, `mahnung` |
+| Vertrieb, Onboarding, Support | Felder und Stufen im CRM, Webformular, Projektvorlagen, Ticketarten | `vertrieb` |
+| Anmeldung | Zwei-Faktor für alle (außer lokal im Entwicklermodus); Passkeys nur als zweiter Faktor, ohne Code als Ersatz, strenge Zählerprüfung, keine Ersteinrichtung nach externer Anmeldung (Auflagen aus `APPS_PRUEFUNG.md`). Passkeys werden eingeschaltet, sobald die Site eine Domain hat (`host_name`) | `apps` |
+| Feiertage | Liste „Feiertage am Sitz“ (Wochenenden und gesetzliche Feiertage im Bundesland der TC Einstellungen, ab 2026 bis drei Jahre voraus), Standard der Firma und der SLA im Helpdesk | `apps` |
+| HR | Urlaubsarten Urlaub, Krankheit, Unbezahlter Urlaub; Auslagenarten mit SKR04-Konten (Vorschlag); englische Vorgaben entfernt, solange unbenutzt | `apps` |
+| Anlagen | Kategorien Computer und Laptops, Server und Netzwerk (36 Monate), Büromöbel (156 Monate), GWG (Vorschlag, Konten 0650/0670) | `apps` |
+| Arbeitszeit | Regel „Arbeitszeitgesetz“: höchstens 10 Stunden, 11 Stunden Ruhe, Pausen nach 6 und 9 Stunden | `apps` |
+| PDF bei Buchung | archiviert die eigene App beim Versand (bei ZUGFeRD mit eingebetteter E-Rechnung); die App „PDF on Submit“ bleibt ohne Dokumentart, sonst läge ein zweites PDF als Original an der Rechnung | `rechnungslauf` |
+| Raven | Arbeitsbereich „Träger Complete“, Kanal `backoffice-alarme` für die Alarme der eigenen App | `apps` |
+| Helpdesk | interne Wissensdatenbank, kein Kundenportal, Standardart „Frage“, Beispielteams entfernt, Beispielartikel archiviert | `apps` |
+| Learning | kein Gastzugang, keine Selbstregistrierung, keine Stellenbörse, Kategorie „Träger Complete“, Beispielkurs und Beispielkonten entfernt | `apps` |
+| Insights | Datenquelle der Site aktiv, Abfragen „TC Kunden“, „TC Offene Posten“, „TC Nutzung …“, Dashboards „Kennzahlen“ und „Nutzung“ | `apps` |
+
+Insights erreicht die Datenbank nur ohne TLS im internen Netz; MariaDB läuft deshalb mit `--skip-ssl` (Compose-Dateien). Die Datenbank ist von außen nicht erreichbar.
+
+## Was nur Menschen liefern
+
+- Firmendaten: Name, Anschrift mit Bundesland des Sitzes, Registergericht, Steuernummer, USt-IdNr. (TC Einstellungen, Firma)
+- Bank: IBAN, BIC, Gläubiger-ID, Zugang zur Bank (TC Einstellungen)
+- DATEV: Berater- und Mandantennummer vom Steuerberater (DATEV Settings je Firma); Abstimmung der vorgeschlagenen Erlös-, Aufwands- und Anlagenkonten
+- Postfächer rechnungen@ und support@ mit Zugangsdaten (E-Mail-Konten)
+- Zugänge: Produkt-Schlüssel, Documenso, Microsoft 365, sipgate, KI-Anbieter, Uptime Kuma (Geheimnisse des Containers, TC Einstellungen)
+- Vorlagen vom Anwalt (Vertrag, AGB, AV-Vertrag), Grundgebühr, Konten der Personen (Leo, Simon, Gründer) mit Rollenprofil
