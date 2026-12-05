@@ -16,7 +16,7 @@ CA_BUNDLE ?=
 comma := ,
 BUILD_PROXY := $(if $(CA_BUNDLE),--secret id=ca$(comma)src=$(CA_BUNDLE) --network host --build-arg HTTPS_PROXY --build-arg https_proxy)
 
-.PHONY: help up site down reset logs shell console status image apps-check
+.PHONY: help up site down reset logs shell console status image apps-check test
 
 help: ## Diese Übersicht
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -32,8 +32,8 @@ site: up ## Site mit ERPNext anlegen (überspringt, wenn sie besteht)
 			--db-root-username=root --db-root-password='$(TC_DB_ROOT_PASSWORD)' \
 			--admin-password='$(ADMIN_PASSWORD)' --set-default; \
 	fi
-	@# Apps in der Reihenfolge von deploy/apps.json, fehlt eine, bricht make site ab.
-	$(EXEC) bash -c 'for app in $(APP_ORDER) ; do \
+	@# Apps in der Reihenfolge von deploy/apps.json, zuletzt tc_backoffice; fehlt eine, bricht make site ab.
+	$(EXEC) bash -c 'for app in $(APP_ORDER) tc_backoffice; do \
 		[ -d apps/$$app ] || { echo "App $$app fehlt im Image $(IMAGE)" >&2; exit 1; }; \
 		if ! bench --site $(SITE) list-apps | grep -q "^$$app "; then \
 			bench --site $(SITE) install-app $$app || exit 1; fi; done'
@@ -56,6 +56,10 @@ shell: ## Kommandozeile im Backend
 
 console: ## Python-Konsole der Site
 	$(COMPOSE) exec backend bench --site $(SITE) console
+
+test: ## Tests der eigenen App (MODULE=… für ein Modul)
+	$(EXEC) bench --site $(SITE) set-config allow_tests 1
+	$(EXEC) bench --site $(SITE) run-tests --app tc_backoffice $(if $(MODULE),--module $(MODULE),)
 
 status: ## Dienste und installierte Apps
 	$(COMPOSE) ps

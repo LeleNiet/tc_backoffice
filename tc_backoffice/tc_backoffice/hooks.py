@@ -1,0 +1,18 @@
+app_name = "tc_backoffice"
+app_title = "Träger Complete"
+app_publisher = "Träger Complete"
+app_description = "Backoffice Träger Complete: eigene Erweiterungen"
+app_email = "noreply@traeger-complete.de"
+app_license = "mit"
+
+required_apps = ["frappe/erpnext"]
+
+# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk. Der Workspace entsteht in BO-04.
+add_to_apps_screen = [
+	{
+		"name": "tc_backoffice",
+		"logo": "/assets/tc_backoffice/images/marke/app-symbol.svg",
+		"title": "Träger Complete",
+		"route": "/app/traeger-complete",
+	}
+]
