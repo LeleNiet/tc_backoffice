@@ -1,0 +1,235 @@
+"""BO-05: Regeln im Vertrieb (Frappe CRM). Plan, Abschnitt „1. Vertrieb: Lead bis Vertrag“.
+
+- Pflichtfelder je Stufe: Ein Lead oder Deal lässt sich ohne sie nicht in die Stufe schalten.
+- Kein offener Deal ohne nächsten Schritt mit Datum.
+- Preisrechner: Teilnehmer × UE je Teilnehmer und Monat × Preis der Preisliste, im Jahresvertrag mit Nachlass.
+- Dublettenprüfung und Zuweisung reihum für neue Leads, Aufgaben je Stufe.
+"""
+
+from decimal import ROUND_HALF_UP, Decimal
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, flt, getdate, nowdate
+
+from tc_backoffice.einrichtung.grunddaten import PAKET_ARTIKEL, PREISLISTE
+
+QUALI = ["tc_teilnehmer_ca", "tc_azav_pilot", "tc_entscheider", "tc_zeitrahmen"]
+LEAD_PFLICHT = {
+	"Neu": ["organization", "first_name", "tc_ansprechpartner_funktion", "source", "tc_standorte"],
+	"Nicht erreicht": ["organization", "first_name"],
+}
+LEAD_PFLICHT["Qualifiziert"] = LEAD_PFLICHT["Neu"] + QUALI
+
+TERMIN = ["tc_termin", "tc_termin_art", "tc_erwartung"]
+DEMO = ["tc_einwaende", "tc_wettbewerber", "tc_entscheidungsweg"]
+VERTRAG = [
+	"tc_paket",
+	"tc_laufzeit",
+	"tc_rechnungsempfaenger",
+	"tc_unterzeichner_name",
+	"tc_unterzeichner_funktion",
+	"tc_unterzeichner_email",
+	"tc_vertretung_geprueft",
+	"tc_einrichtung_name",
+	"tc_einrichtung_email",
+	"tc_startdatum",
+	"tc_zahlungsweg",
+	"tc_kurzname",
+]
+DEAL_PFLICHT = {
+	"Termin": TERMIN,
+	"Demo": TERMIN + DEMO,
+	"Angebot": TERMIN + DEMO + ["tc_paket", "tc_laufzeit"],
+	"Vertrag": TERMIN + DEMO + VERTRAG,
+	"Gewonnen": TERMIN + DEMO + VERTRAG,
+	"Verloren": ["lost_reason", "tc_wiedervorlage"],
+}
+ABGESCHLOSSEN = ("Gewonnen", "Verloren", "Won", "Lost")
+SPANNE = Decimal("0.25")  # Vorschlag: niedrig und hoch ±25 % um den erwarteten Monatswert
+
+
+def _fehlende(doc, felder):
+	return [doc.meta.get_label(f) for f in felder if doc.meta.has_field(f) and not doc.get(f)]
+
+
+def _pflicht(doc, regeln):
+	stufe = doc.get("status")
+	if stufe not in regeln or not (doc.is_new() or doc.has_value_changed("status")):
+		return
+	fehlend = _fehlende(doc, regeln[stufe])
+	if fehlend:
+		frappe.throw(_("Für die Stufe „{0}“ fehlen: {1}").format(stufe, ", ".join(fehlend)), title=_("Pflichtfelder"))
+
+
+# --- Lead ---------------------------------------------------------------------------------
+
+
+def lead_vor_anlage(doc, method=None):
+	if frappe.session.user == "Guest" and not doc.source and frappe.db.exists("CRM Lead Source", "Webformular"):
+		doc.source = "Webformular"
+	doubletten = moegliche_dubletten(doc.get("email"), doc.get("organization"))
+	if not doubletten:
+		return
+	if frappe.session.user == "Guest":
+		doc.flags.tc_dubletten = doubletten
+		return
+	if doc.get("email") and any(d["grund"] == "E-Mail" for d in doubletten):
+		frappe.throw(
+			_("Zu dieser E-Mail gibt es schon: {0}").format(", ".join(d["name"] for d in doubletten)),
+			frappe.DuplicateEntryError,
+			title=_("Dublette"),
+		)
+	frappe.msgprint(_("Möglicherweise schon vorhanden: {0}").format(", ".join(d["name"] for d in doubletten)), alert=True)
+
+
+def lead_pruefen(doc, method=None):
+	_pflicht(doc, LEAD_PFLICHT)
+
+
+def lead_nach_anlage(doc, method=None):
+	if doc.flags.get("tc_dubletten"):
+		doc.add_comment("Comment", _("Mögliche Dublette von {0}").format(", ".join(d["name"] for d in doc.flags.tc_dubletten)))
+	if not doc.get("lead_owner"):
+		person = naechste_sdr()
+		if person:
+			doc.db_set("lead_owner", person)
+
+
+def lead_geaendert(doc, method=None):
+	if doc.has_value_changed("status") and doc.status == "Nicht erreicht":
+		aufgabe(doc, _("Erneut anrufen"), add_days(nowdate(), 2), doc.get("lead_owner"))
+
+
+def moegliche_dubletten(email: str | None, organisation: str | None) -> list[dict]:
+	treffer = []
+	for doctype in ("CRM Lead", "CRM Deal"):
+		if email:
+			for name in frappe.get_all(doctype, filters={"email": email.strip()}, pluck="name"):
+				treffer.append({"name": name, "grund": "E-Mail"})
+	if organisation:
+		for name in frappe.get_all("CRM Lead", filters={"organization": organisation.strip(), "converted": 0}, pluck="name"):
+			if not any(t["name"] == name for t in treffer):
+				treffer.append({"name": name, "grund": "Träger"})
+	return treffer
+
+
+def naechste_sdr() -> str | None:
+	"""Nächste Person mit Rolle „TC SDR“ reihum (alphabetisch, Zeiger in den Standardwerten)."""
+	personen = sorted(
+		set(
+			frappe.get_all(
+				"Has Role", filters={"role": "TC SDR", "parenttype": "User", "parent": ["!=", "Administrator"]}, pluck="parent"
+			)
+		)
+	)
+	personen = [p for p in personen if frappe.db.get_value("User", p, "enabled")]
+	if not personen:
+		return None
+	letzte = frappe.db.get_default("tc_letzte_lead_zuweisung")
+	naechste = personen[0]
+	if letzte in personen:
+		naechste = personen[(personen.index(letzte) + 1) % len(personen)]
+	frappe.db.set_default("tc_letzte_lead_zuweisung", naechste)
+	return naechste
+
+
+# --- Deal ---------------------------------------------------------------------------------
+
+
+def deal_pruefen(doc, method=None):
+	_vorbelegen(doc)
+	_pflicht(doc, DEAL_PFLICHT)
+	if doc.get("status") == "Vertrag" or doc.get("status") == "Gewonnen":
+		if doc.has_value_changed("status") and not doc.get("tc_vertretung_geprueft"):
+			frappe.throw(_("Ohne geprüfte Vertretungsbefugnis geht kein Vertrag raus."))
+	if not doc.is_new() and doc.get("status") not in ABGESCHLOSSEN:
+		if not doc.get("next_step") or not doc.get("tc_naechster_schritt_datum"):
+			frappe.throw(_("Kein Deal ohne nächsten Schritt mit Datum."), title=_("Nächster Schritt"))
+	if doc.get("tc_paket"):
+		doc.update(
+			preisrechner(doc.tc_paket, doc.get("tc_laufzeit") or "Monat", doc.get("tc_teilnehmer") or 0, doc.get("tc_ue_je_teilnehmer") or 0)
+		)
+
+
+def deal_geaendert(doc, method=None):
+	if not doc.has_value_changed("status"):
+		return
+	if doc.status == "Termin":
+		aufgabe(doc, _("Vorbereitung"), getdate(doc.get("tc_termin")) if doc.get("tc_termin") else nowdate(), doc.get("deal_owner"))
+	elif doc.status == "Demo":
+		aufgabe(doc, _("Nachfassen"), doc.get("tc_naechster_schritt_datum") or add_days(nowdate(), 3), doc.get("deal_owner"))
+	elif doc.status == "Verloren":
+		aufgabe(doc, _("Wiedervorlage"), doc.get("tc_wiedervorlage"), doc.get("deal_owner"))
+	elif doc.status == "Gewonnen":
+		onboarding_projekt(doc)
+
+
+def _vorbelegen(doc):
+	"""Person für die Einrichtung: vorbelegt mit dem Unterzeichner."""
+	if not doc.get("tc_einrichtung_name") and doc.get("tc_unterzeichner_name"):
+		doc.tc_einrichtung_name = doc.tc_unterzeichner_name
+	if not doc.get("tc_einrichtung_email") and doc.get("tc_unterzeichner_email"):
+		doc.tc_einrichtung_email = doc.tc_unterzeichner_email
+
+
+@frappe.whitelist()
+def preisrechner(paket: str, laufzeit: str = "Monat", teilnehmer: int = 0, ue_je_teilnehmer: float = 0) -> dict:
+	"""Monatswert der UE netto, Cent-genau; beim Jahresvertrag mit dem Nachlass aus den Einstellungen."""
+	artikel = PAKET_ARTIKEL.get((paket or "").lower())
+	if not artikel:
+		frappe.throw(_("Unbekanntes Paket: {0}").format(paket))
+	preis = _dez(frappe.db.get_value("Item Price", {"item_code": artikel, "price_list": PREISLISTE}, "price_list_rate"))
+	nachlass = _dez(frappe.db.get_single_value("TC Einstellungen", "jahresvertrag_nachlass")) if laufzeit == "Jahr" else Decimal(0)
+	wert = _cent(Decimal(int(flt(teilnehmer))) * _dez(ue_je_teilnehmer) * preis * (100 - nachlass) / 100)
+	return {
+		"tc_preis_ue": float(preis),
+		"tc_monatswert": float(wert),
+		"tc_monatswert_niedrig": float(_cent(wert * (1 - SPANNE))),
+		"tc_monatswert_hoch": float(_cent(wert * (1 + SPANNE))),
+	}
+
+
+def _dez(wert) -> Decimal:
+	"""Zahl mit zwei Nachkommastellen als Decimal (UE und Preise wie im Produkt)."""
+	return _cent(Decimal(str(flt(wert))))
+
+
+def _cent(wert: Decimal) -> Decimal:
+	return wert.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+# --- Aufgaben und Onboarding ------------------------------------------------------------------
+
+
+def aufgabe(doc, titel: str, faellig, person: str | None):
+	if not frappe.db.exists("DocType", "CRM Task"):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "CRM Task",
+			"title": titel,
+			"status": "Todo",
+			"priority": "Medium",
+			"due_date": f"{getdate(faellig)} 09:00:00" if faellig else None,
+			"assigned_to": person,
+			"reference_doctype": doc.doctype,
+			"reference_docname": doc.name,
+		}
+	).insert(ignore_permissions=True)
+
+
+def onboarding_projekt(doc):
+	vorlage = "Onboarding Datenübernahme" if doc.get("tc_datenuebernahme") else "Onboarding Start leer"
+	name = f"Onboarding {doc.get('organization') or doc.name}"
+	if frappe.db.exists("Project", {"project_name": name}) or not frappe.db.exists("Project Template", vorlage):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Project",
+			"project_name": name,
+			"project_template": vorlage,
+			"expected_start_date": doc.get("tc_startdatum") or nowdate(),
+			"notes": _("Aus Deal {0}").format(doc.name),
+		}
+	).insert(ignore_permissions=True)

@@ -6,12 +6,13 @@ was Menschen im Desk geändert haben dürfen (z. B. Preise).
 
 import frappe
 
-from tc_backoffice.einrichtung import abo, grunddaten, oberflaeche, rechte
+from tc_backoffice.einrichtung import abo, grunddaten, oberflaeche, rechte, vertrieb
 
 
 def einrichten():
 	grunddaten.einrichten()
 	rechte.einrichten()
 	oberflaeche.einrichten()
+	vertrieb.einrichten()
 	abo.einrichten()
 	frappe.db.commit()

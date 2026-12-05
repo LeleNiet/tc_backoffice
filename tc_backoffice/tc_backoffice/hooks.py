@@ -19,7 +19,23 @@ add_to_apps_screen = [
 
 doc_events = {
 	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden
-	"Customer": {"validate": "tc_backoffice.einrichtung.debitoren.vergeben"},
+	"Customer": {
+		"validate": "tc_backoffice.einrichtung.debitoren.vergeben",
+		# BO-05: HD-Kunde zu jedem Kunden
+		"on_update": "tc_backoffice.support.kunde_abgleichen",
+	},
+	# BO-05: Vertrieb in Frappe CRM, Kontakte im Helpdesk
+	"CRM Lead": {
+		"before_insert": "tc_backoffice.vertrieb.lead_vor_anlage",
+		"validate": "tc_backoffice.vertrieb.lead_pruefen",
+		"after_insert": "tc_backoffice.vertrieb.lead_nach_anlage",
+		"on_update": "tc_backoffice.vertrieb.lead_geaendert",
+	},
+	"CRM Deal": {
+		"validate": "tc_backoffice.vertrieb.deal_pruefen",
+		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
+	},
+	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
 	# BO-07: Abo-Modul fest eingestellt, Kündigung nur über die eigene App
 	"Subscription": {
 		"before_insert": "tc_backoffice.abo.vor_anlage",
