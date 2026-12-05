@@ -52,6 +52,10 @@
   "revolut_refresh_token",
   "revolut_abruf_ab",
   "revolut_letzter_abruf",
+  "belege_mail_section",
+  "belege_mail_aktiv",
+  "column_break_belege_mail",
+  "belege_mail_konto",
   "ki_section",
   "ki_anbieter",
   "ki_region",
@@ -101,6 +105,12 @@
   "eintritt_willkommensmail",
   "column_break_team",
   "austritt_sperre_tage",
+  "lohnbericht_section",
+  "lohnbericht_aktiv",
+  "lohnbericht_empfaenger",
+  "column_break_lohnbericht",
+  "lohnbericht_tag",
+  "lohnbericht_zuletzt",
   "mahnung_tab",
   "mahnung_aktiv",
   "mahnung_erinnerung_tage",
@@ -404,6 +414,30 @@
    "fieldtype": "Datetime",
    "label": "Letzter Abruf",
    "read_only": 1
+  },
+  {
+   "fieldname": "belege_mail_section",
+   "fieldtype": "Section Break",
+   "label": "Belege per E-Mail (rechnungen@)"
+  },
+  {
+   "fieldname": "belege_mail_aktiv",
+   "fieldtype": "Check",
+   "label": "Anhänge eingehender Mails als Beleg anlegen",
+   "default": "0",
+   "description": "Jeder Anhang (PDF, XML, Bild) einer Mail an das gewählte Postfach wird ein Beleg im Status „Neu“. Gebucht wird nur nach Freigabe durch einen Menschen."
+  },
+  {
+   "fieldname": "column_break_belege_mail",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "belege_mail_konto",
+   "fieldtype": "Link",
+   "options": "Email Account",
+   "label": "Postfach für Eingangsrechnungen",
+   "mandatory_depends_on": "belege_mail_aktiv",
+   "description": "E-Mail-Konto mit Abruf (IMAP), z. B. rechnungen@traeger-complete.de. Zugangsdaten stehen nur im E-Mail-Konto."
   },
   {
    "fieldname": "ki_section",
@@ -720,6 +754,43 @@
    "description": "Plan: am Stichtag (0). Der Lauf um 0:05 Uhr sperrt ab diesem Tag."
   },
   {
+   "fieldname": "lohnbericht_section",
+   "fieldtype": "Section Break",
+   "label": "Lohnbericht an den Steuerberater"
+  },
+  {
+   "fieldname": "lohnbericht_aktiv",
+   "fieldtype": "Check",
+   "label": "Lohnbericht monatlich versenden",
+   "default": "0",
+   "description": "Bericht „TC Lohnbericht“ des Vormonats (Stunden, Urlaub, Krankheitstage je Person) als Excel-Datei an den Steuerberater."
+  },
+  {
+   "fieldname": "lohnbericht_empfaenger",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "E-Mail des Steuerberaters",
+   "mandatory_depends_on": "lohnbericht_aktiv"
+  },
+  {
+   "fieldname": "column_break_lohnbericht",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "lohnbericht_tag",
+   "fieldtype": "Int",
+   "label": "Versand am Tag des Monats",
+   "default": "3",
+   "description": "Vorschlag: am 3., damit die Zeiten des Vormonats nachgetragen sind. Fällt der Tag aus, holt der nächste Lauf ihn nach."
+  },
+  {
+   "fieldname": "lohnbericht_zuletzt",
+   "fieldtype": "Data",
+   "label": "Zuletzt versandt für Monat",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "mahnung_tab",
    "fieldtype": "Tab Break",
    "label": "Mahnung"
@@ -776,7 +847,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 14:30:00",
+ "modified": "2026-12-05 16:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

@@ -119,6 +119,8 @@ doc_events = {
 	},
 	"Bank Transaction": {"on_submit": "tc_backoffice.bank_belege.zuordnung.nach_einreichen"},
 	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
+	# Eingangsrechnungen per E-Mail an rechnungen@ werden Belege (Schalter, ab Werk aus)
+	"Communication": {"after_insert": "tc_backoffice.bank_belege.mail.mail_eingegangen"},
 	# BO-19: Checklisten und Frappe-Konto beim Ein- und Austritt
 	"Employee": {"on_update": "tc_backoffice.team.mitarbeiter_gespeichert"},
 }
@@ -142,6 +144,8 @@ scheduler_events = {
 		"0 9 * * *": ["tc_backoffice.vertrag.erinnern"],
 	},
 	"daily": [
+		# Lohnbericht des Vormonats an den Steuerberater (Schalter, ab Werk aus)
+		"tc_backoffice.lohnbericht.taeglich",
 		# Nummernkreise: zufällige Startwerte, ab Dezember auch für das nächste Jahr
 		"tc_backoffice.nummern.startwerte_setzen",
 		"tc_backoffice.abgleich.tagesstand",

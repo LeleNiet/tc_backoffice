@@ -17,6 +17,8 @@
 | HR | Urlaubsarten Urlaub, Krankheit, Unbezahlter Urlaub; Auslagenarten mit SKR04-Konten (Vorschlag); englische Vorgaben entfernt, solange unbenutzt | `apps` |
 | Anlagen | Kategorien Computer und Laptops, Server und Netzwerk (36 Monate), Büromöbel (156 Monate), GWG (Vorschlag, Konten 0650/0670) | `apps` |
 | Arbeitszeit | Regel „Arbeitszeitgesetz“: höchstens 10 Stunden, 11 Stunden Ruhe, Pausen nach 6 und 9 Stunden | `apps` |
+| Lohnbericht | Bericht „TC Lohnbericht“ je Monat (Stunden aus Working Time, Urlaubs-, Krankheits- und unbezahlte Tage aus Frappe HR, ohne Gründe); Versand des Vormonats als Excel-Datei an den Steuerberater am 3. des Monats, Schalter in den TC Einstellungen ab Werk aus | `lohnbericht` |
+| Belege per E-Mail | Anhänge (PDF, XML, sonst Fotos) jeder Mail an das gewählte Postfach werden Belege im Status „Neu“, danach der übliche Weg mit E-Rechnung, KI, Prüfung und Freigabe. Schalter und Postfach in den TC Einstellungen, Reiter Bank und Belege, ab Werk aus | `bank_belege/mail.py` |
 | PDF bei Buchung | archiviert die eigene App beim Versand (bei ZUGFeRD mit eingebetteter E-Rechnung); die App „PDF on Submit“ bleibt ohne Dokumentart, sonst läge ein zweites PDF als Original an der Rechnung | `rechnungslauf` |
 | Raven | Arbeitsbereich „Träger Complete“, Kanal `backoffice-alarme` für die Alarme der eigenen App | `apps` |
 | Helpdesk | interne Wissensdatenbank, kein Kundenportal, Standardart „Frage“, Beispielteams entfernt, Beispielartikel archiviert | `apps` |
@@ -29,7 +31,8 @@ Das Konto der Auswertungen legt `tc_backoffice.einrichtung.apps.insights_konto` 
 
 - Firmendaten: Name, Anschrift mit Bundesland des Sitzes, Registergericht, Steuernummer, USt-IdNr. (TC Einstellungen, Firma)
 - Bank: IBAN, BIC, Gläubiger-ID, Zugang zur Bank (TC Einstellungen)
+- Lohnbericht: E-Mail-Adresse des Steuerberaters und Form des Berichts bestätigen, danach Schalter einschalten (TC Einstellungen, Reiter Team)
 - DATEV: Berater- und Mandantennummer vom Steuerberater (DATEV Settings je Firma); Abstimmung der vorgeschlagenen Erlös-, Aufwands- und Anlagenkonten
-- Postfächer rechnungen@ und support@ mit Zugangsdaten (E-Mail-Konten)
+- Postfächer rechnungen@ und support@ mit Zugangsdaten (E-Mail-Konten); für rechnungen@ Abruf (IMAP) einschalten, dann in den TC Einstellungen „Postfach für Eingangsrechnungen“ wählen und den Schalter einschalten
 - Zugänge: Produkt-Schlüssel, Documenso, Microsoft 365, sipgate, KI-Anbieter, Uptime Kuma (Geheimnisse des Containers, TC Einstellungen)
 - Vorlagen vom Anwalt (Vertrag, AGB, AV-Vertrag), Grundgebühr, Konten der Personen (Leo, Simon, Gründer) mit Rollenprofil
