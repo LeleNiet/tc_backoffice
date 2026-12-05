@@ -15,6 +15,7 @@ from tc_backoffice.einrichtung import (
 	rechnung,
 	rechte,
 	team,
+	termine_telefonie,
 	vertrieb,
 	wechsel,
 )
@@ -31,4 +32,5 @@ def einrichten():
 	wechsel.einrichten()  # braucht die Abo-Felder aus abo
 	rechnung.einrichten()
 	team.einrichten()
+	termine_telefonie.einrichten()
 	frappe.db.commit()
