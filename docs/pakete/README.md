@@ -29,4 +29,5 @@ Plan: `docs/BACKOFFICE_PLAN.md` (Stand 4.12.2026). Ein Paket ist eine Datei, ein
 | [BO-21](BO-21.md) | Image und nächtliche Aktualisierung | 4 | 31.12.2026 | BO-02 |
 | [BO-22](BO-22.md) | Server, Sicherung, Überwachung | 4 | 31.12.2026 | BO-21 |
 | [BO-23](BO-23.md) | Bestandsträger und Monatsprobelauf | 4 | 31.12.2026 | BO-13, BO-22 |
+| [BO-25](BO-25.md) | Pakete und KI-Steuerung im Desk (Entwurf) | 3 | 23.12.2026 | BO-09, SV-1 |
 | [BO-24](BO-24.md) | Rechnungen ans Produkt | später | 1. Quartal 2027 | BO-12 |

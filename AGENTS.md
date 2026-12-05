@@ -14,6 +14,7 @@ Gilt für jede Sitzung. Lesen, was die Aufgabe braucht: die Auftragsdatei `docs/
 - Kein Eingriff in den Code von Frappe, ERPNext, CRM, Helpdesk, HR oder anderen fremden Apps. Erweitert wird nur über `tc_backoffice`: Custom Fields, eigene DocTypes, Hooks, Client Scripts, Druckvorlagen, Fixtures, Einrichtungsskripte.
 - Jede Einrichtung liegt als Datei in der App und läuft wiederholbar; nichts wird nur im Desk geklickt.
 - Nur Apps mit Zweig `version-16`, Raven und Insights auf festem geprüftem Stand; jede App mit genauem Commit in `deploy/apps.json`.
+- Oberfläche nur im Design von ERPNext (Vorgabe 5.12.2026): DocTypes mit Formular- und Listenansicht, Workspaces, Berichte, Knöpfe und Dialoge von Frappe. Keine eigene Oberfläche, kein eigenes CSS, keine eigene Seite mit eigenem Aufbau. Das gilt besonders für den Teil, der das Produkt steuert (Pakete, KI, Mandanten).
 - Offene Geschäftsregeln als änderbare Einstellung mit Vorschlag bauen und im PR nennen, nichts erfinden.
 
 ## Untergrenze
