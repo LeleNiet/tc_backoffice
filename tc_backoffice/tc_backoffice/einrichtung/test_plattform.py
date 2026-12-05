@@ -179,6 +179,8 @@ class TestPlattformPflege(IntegrationTestCase):
 		auftraege = alle_ausfuehren("pakete")
 		self.assertEqual([a.status for a in auftraege], ["Erledigt", "Erledigt"])
 		self.assertEqual(produkt("GET", "/pakete")["pakete"][2]["name"], "Ultra Max")
+		# Tests rollen nicht zurück: Namen für die Oberfläche wiederherstellen (nur im Backoffice)
+		frappe.db.set_single_value("TC Pakete", "ultra_name", "Ultra")
 
 	def test_konflikt_mit_aenderung_in_der_plattform(self):
 		u = produkt("GET", "/pakete")
