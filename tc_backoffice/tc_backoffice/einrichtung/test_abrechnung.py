@@ -177,7 +177,9 @@ class TestVerbrauchszeilen(IntegrationTestCase):
 		self._nutzung(nummer, "2027-02", [("st1", "premium", "10.00")])
 		februar = self._entwurf(name, "2027-02-28")
 		abrechnung.zeilen_anhaengen(februar)
-		frappe.get_doc("Sales Invoice", februar).submit()
+		gebucht = frappe.get_doc("Sales Invoice", februar)
+		gebucht.submit()
+		februar = gebucht.name  # beim Buchen bekommt der Entwurf seine RE-Nummer
 		self._nutzung(nummer, "2027-03", [("st1", "premium", "4.00")], [("st1", "premium", "-0.50", "2027-02"), ("st1", "premium", "0.25", "2027-02")])
 		maerz = self._entwurf(name, "2027-03-31")
 		abrechnung.zeilen_anhaengen(maerz)

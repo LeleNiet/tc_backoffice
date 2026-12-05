@@ -314,7 +314,7 @@ def _entscheiden(doc, status: str, begruendung: str = "", auftrag: str | None = 
 
 
 def erledigte_schliessen(kunde: str | None = None) -> list[str]:
-	"""Offene Vorschläge ohne Überfälliges sind erledigt (Zahlung, Gutschrift, Ausbuchung)."""
+	"""Offene Vorschläge ohne Überfälliges sind erledigt (Zahlung, Rechnungskorrektur, Ausbuchung)."""
 	filters = {"status": "Offen"}
 	if kunde:
 		filters["kunde"] = kunde

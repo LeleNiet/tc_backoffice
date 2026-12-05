@@ -52,8 +52,10 @@ def _adresse(titel, doctype, name, **extra):
 
 
 def _kunde(name, **felder):
-	if frappe.db.exists("Customer", name):
-		doc = frappe.get_doc("Customer", name)
+	# Kunden heißen KD-<Debitorennummer>: über den Kundennamen suchen
+	vorhanden = frappe.db.get_value("Customer", {"customer_name": name})
+	if vorhanden:
+		doc = frappe.get_doc("Customer", vorhanden)
 		doc.update(felder)
 		doc.save(ignore_permissions=True)
 	else:
@@ -286,7 +288,7 @@ class TestRechnung(IntegrationTestCase):
 		gs = make_sales_return(si.name)
 		gs.insert(ignore_permissions=True)
 		self.assertIsNone(girocode_text(gs))
-		self.assertIn("Gutschrift", frappe.get_print("Sales Invoice", gs.name, DRUCKVORLAGE, doc=gs))
+		self.assertIn("Rechnungskorrektur", frappe.get_print("Sales Invoice", gs.name, DRUCKVORLAGE, doc=gs))
 
 	# --- Einstellungen ---
 

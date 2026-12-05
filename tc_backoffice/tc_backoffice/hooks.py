@@ -21,6 +21,8 @@ doc_events = {
 	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden
 	# BO-06: Rechnungsformat und Zahlungsweg (nach der Debitorennummer, sie ist die Käuferreferenz)
 	"Customer": {
+		# Nummernkreise: zufällige Kundennummer vor der Benennung KD-<Nummer>
+		"before_insert": "tc_backoffice.nummern.kunde_vor_anlage",
 		"validate": [
 			"tc_backoffice.einrichtung.debitoren.vergeben",
 			"tc_backoffice.rechnung.formate.kunde_pruefen",
@@ -64,14 +66,15 @@ doc_events = {
 	# BO-06: Lastschrift und Einzugstag vor der Prüfung der E-Rechnung festhalten; die E-Rechnung über
 	# den öffentlichen Hook der App eu_einvoice ergänzen
 	"Sales Invoice": {
-		"before_insert": "tc_backoffice.abo.rechnung_vor_anlage",
+		# Nummernkreise: Entwurf mit vorläufiger Nummer, RE/RK erst beim Buchen
+		"before_insert": ["tc_backoffice.abo.rechnung_vor_anlage", "tc_backoffice.nummern.rechnung_vor_anlage"],
 		"before_validate": [
 			"tc_backoffice.abo.rechnung_vor_pruefung",
 			"tc_backoffice.rechnung.zahlung.rechnung_zahlungsweg",
 			# BO-12: Ansprechpartner der Firma, Fälligkeit nach der Zahlungsbedingung des Kunden
 			"tc_backoffice.abrechnung.rechnung_vorbereiten",
 		],
-		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
+		"before_submit": ["tc_backoffice.abo.rechnung_vor_buchung", "tc_backoffice.nummern.endgueltige_nummer"],
 		# BO-24: gebuchte Rechnung als PDF ans Produkt
 		"on_submit": "tc_backoffice.rechnungsablage.rechnung_gebucht",
 		"after_einvoice_generation": "tc_backoffice.rechnung.zahlung.einvoice_ergaenzen",
@@ -111,6 +114,8 @@ scheduler_events = {
 		"0 9 * * *": ["tc_backoffice.vertrag.erinnern"],
 	},
 	"daily": [
+		# Nummernkreise: zufällige Startwerte, ab Dezember auch für das nächste Jahr
+		"tc_backoffice.nummern.startwerte_setzen",
 		"tc_backoffice.abgleich.tagesstand",
 		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
 		"tc_backoffice.abo.jahresvertraege_verlaengern",

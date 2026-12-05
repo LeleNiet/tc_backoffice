@@ -82,7 +82,8 @@ class TestRechnungsablage(IntegrationTestCase):
 		)
 		abrechnung.zeilen_anhaengen(rechnung)
 		self.assertEqual(rechnungslauf.fortsetzen(f"{abo_name}-{monat}"), rechnungslauf.VERSENDET)
-		return rechnung
+		# beim Buchen bekommt der Entwurf seine RE-Nummer; der Lauf verweist auf sie
+		return frappe.db.get_value("TC Rechnungslauf", f"{abo_name}-{monat}", "rechnung")
 
 	def _auftrag(self, rechnung):
 		return frappe.db.get_value(
@@ -117,7 +118,7 @@ class TestRechnungsablage(IntegrationTestCase):
 		gutschrift = frappe.db.get_value("Sales Invoice", {"return_against": februar, "docstatus": 1}, "name")
 		ausfuehren(self._auftrag(gutschrift))
 		eintrag = next(r for r in im_produkt(nummer) if r["nummer"] == gutschrift)
-		self.assertEqual(eintrag["art"], "gutschrift")
+		self.assertEqual(eintrag["art"], "rechnungskorrektur")
 		self.assertTrue(eintrag["betrag"].startswith("-"))
 
 	def test_kunde_ohne_mandant_und_geaenderte_fassung(self):

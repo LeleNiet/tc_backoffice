@@ -10,7 +10,7 @@
 			<p><strong>{{ doc.customer_name }}</strong><br>{{ doc.address_display or "" }}</p>
 		</div>
 		<div class="col-xs-6 text-right">
-			<h2>{{ "Gutschrift" if z.gutschrift else "Rechnung" }}</h2>
+			<h2>{{ "Rechnungskorrektur" if z.gutschrift else "Rechnung" }}</h2>
 			<table class="table table-condensed">
 				<tr><td>Nummer</td><td class="text-right">{{ doc.name }}</td></tr>
 				<tr><td>Datum</td><td class="text-right">{{ datum(doc.posting_date, "dd.MM.yyyy") }}</td></tr>
@@ -24,7 +24,7 @@
 				<tr><td>Ihre USt-IdNr.</td><td class="text-right">{{ doc.tax_id }}</td></tr>
 				{%- endif %}
 				{%- if z.gutschrift and doc.return_against %}
-				<tr><td>Zu Rechnung</td><td class="text-right">{{ doc.return_against }}</td></tr>
+				<tr><td>Korrektur zu Rechnung</td><td class="text-right">{{ doc.return_against }}</td></tr>
 				{%- endif %}
 			</table>
 		</div>

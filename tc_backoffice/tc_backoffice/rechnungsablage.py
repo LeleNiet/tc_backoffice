@@ -68,7 +68,7 @@ def daten(name: str) -> dict:
 	inhalt = pdf(doc)
 	return {
 		"nummer": doc.name,
-		"art": "gutschrift" if doc.is_return else "rechnung",
+		"art": "rechnungskorrektur" if doc.is_return else "rechnung",
 		"datum": str(doc.posting_date),
 		"faellig_am": str(doc.due_date) if doc.due_date else None,
 		"leistungsmonat": monat_von(doc.from_date) if doc.get("from_date") else None,
