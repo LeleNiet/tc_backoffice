@@ -1,0 +1,105 @@
+{%- set z = zahlungsangaben(doc) -%}
+{%- set datum = frappe.utils.formatdate -%}
+{%- if letter_head and not no_letterhead -%}
+<div class="letter-head">{{ letter_head }}</div>
+{%- endif -%}
+<div class="tc-rechnung">
+	<div class="row">
+		<div class="col-xs-6">
+			<p class="small text-muted">{{ doc.company }}{% if doc.company_address_display %} · {{ doc.company_address_display | striptags | replace("\n", " · ") }}{% endif %}</p>
+			<p><strong>{{ doc.customer_name }}</strong><br>{{ doc.address_display or "" }}</p>
+		</div>
+		<div class="col-xs-6 text-right">
+			<h2>{{ "Gutschrift" if z.gutschrift else "Rechnung" }}</h2>
+			<table class="table table-condensed">
+				<tr><td>Nummer</td><td class="text-right">{{ doc.name }}</td></tr>
+				<tr><td>Datum</td><td class="text-right">{{ datum(doc.posting_date, "dd.MM.yyyy") }}</td></tr>
+				{%- if doc.from_date and doc.to_date %}
+				<tr><td>Leistungszeitraum</td><td class="text-right">{{ datum(doc.from_date, "dd.MM.yyyy") }} bis {{ datum(doc.to_date, "dd.MM.yyyy") }}</td></tr>
+				{%- endif %}
+				{%- if doc.buyer_reference %}
+				<tr><td>Ihre Referenz</td><td class="text-right">{{ doc.buyer_reference }}</td></tr>
+				{%- endif %}
+				{%- if doc.tax_id %}
+				<tr><td>Ihre USt-IdNr.</td><td class="text-right">{{ doc.tax_id }}</td></tr>
+				{%- endif %}
+				{%- if z.gutschrift and doc.return_against %}
+				<tr><td>Zu Rechnung</td><td class="text-right">{{ doc.return_against }}</td></tr>
+				{%- endif %}
+			</table>
+		</div>
+	</div>
+
+	<table class="table table-bordered">
+		<thead>
+			<tr>
+				<th>Pos.</th>
+				<th>Leistung</th>
+				<th class="text-right">Menge</th>
+				<th class="text-right">Einzelpreis</th>
+				<th class="text-right">Betrag</th>
+			</tr>
+		</thead>
+		<tbody>
+			{%- for row in doc.items %}
+			<tr>
+				<td>{{ row.idx }}</td>
+				<td>{{ row.item_name }}{% if row.description and row.description != row.item_name %}<br><span class="small text-muted">{{ row.description }}</span>{% endif %}</td>
+				<td class="text-right">{{ row.get_formatted("qty", doc) }} {{ row.uom }}</td>
+				<td class="text-right">{{ row.get_formatted("rate", doc) }}</td>
+				<td class="text-right">{{ row.get_formatted("amount", doc) }}</td>
+			</tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+
+	<div class="row">
+		<div class="col-xs-6"></div>
+		<div class="col-xs-6">
+			<table class="table table-condensed">
+				<tr><td>Summe netto</td><td class="text-right">{{ doc.get_formatted("net_total") }}</td></tr>
+				{%- for tax in doc.taxes if tax.tax_amount %}
+				<tr><td>{{ tax.description }}</td><td class="text-right">{{ tax.get_formatted("tax_amount", doc) }}</td></tr>
+				{%- endfor %}
+				<tr><td><strong>Gesamtbetrag</strong></td><td class="text-right"><strong>{{ doc.get_formatted("grand_total") }}</strong></td></tr>
+				{%- if doc.total_advance %}
+				<tr><td>Bereits gezahlt</td><td class="text-right">{{ doc.get_formatted("total_advance") }}</td></tr>
+				{%- endif %}
+			</table>
+		</div>
+	</div>
+
+	<div class="tc-zahlung">
+		{%- if z.gutschrift %}
+		<p>Der Betrag wird mit offenen Rechnungen verrechnet oder auf Ihr Konto erstattet.</p>
+		{%- elif z.lastschrift %}
+		<p>
+			Den Betrag von <strong>{{ frappe.utils.fmt_money(z.betrag, currency=doc.currency) }}</strong>
+			ziehen wir am <strong>{{ datum(z.einzugstag, "dd.MM.yyyy") }}</strong> per SEPA-Lastschrift
+			von Ihrem Konto ein. Bitte sorgen Sie für ausreichende Deckung.
+		</p>
+		<p>Mandatsreferenz: {{ z.mandatsreferenz }}<br>Gläubiger-ID: {{ z.glaeubiger_id }}</p>
+		{%- elif z.betrag > 0 %}
+		<div class="row">
+			<div class="col-xs-8">
+				<p>
+					Bitte überweisen Sie <strong>{{ frappe.utils.fmt_money(z.betrag, currency=doc.currency) }}</strong>
+					{%- if doc.due_date %} bis zum <strong>{{ datum(doc.due_date, "dd.MM.yyyy") }}</strong>{% endif %}
+					unter Angabe der Rechnungsnummer {{ doc.name }}.
+				</p>
+				<p>Empfänger: {{ z.empfaenger }}<br>IBAN: {{ z.iban }}{% if z.bic %}<br>BIC: {{ z.bic }}{% endif %}<br>Bank: {{ z.bank }}</p>
+			</div>
+			{%- if z.girocode %}
+			<div class="col-xs-4 text-right">
+				<img src="{{ z.girocode }}" alt="GiroCode" class="tc-girocode">
+				<p class="small text-muted">Mit der Banking-App scannen</p>
+			</div>
+			{%- endif %}
+		</div>
+		{%- endif %}
+	</div>
+
+	{%- if doc.terms %}
+	<div class="small">{{ doc.terms }}</div>
+	{%- endif %}
+</div>

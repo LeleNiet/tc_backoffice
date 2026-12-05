@@ -28,7 +28,16 @@
   "ki_aktiv",
   "meldungen_tab",
   "raven_kanal",
-  "uptime_kuma_url"
+  "uptime_kuma_url",
+  "zahlung_tab",
+  "zahlung_empfaenger",
+  "zahlung_iban",
+  "zahlung_bic",
+  "zahlung_bank",
+  "column_break_zahlung",
+  "zahlungsziel_tage",
+  "glaeubiger_id",
+  "lastschrift_vorlauf_tage"
  ],
  "fields": [
   {
@@ -179,11 +188,72 @@
    "fieldtype": "Password",
    "label": "Uptime Kuma Push-Adresse",
    "description": "Herzschlag nach jedem Abgleich. Leer: kein Herzschlag."
+  },
+  {
+   "fieldname": "zahlung_tab",
+   "fieldtype": "Tab Break",
+   "label": "Zahlung und Rechnung"
+  },
+  {
+   "fieldname": "zahlung_empfaenger",
+   "fieldtype": "Data",
+   "label": "Zahlungsempfänger",
+   "description": "Name im GiroCode. Leer: Name der Firma."
+  },
+  {
+   "fieldname": "zahlung_iban",
+   "fieldtype": "Data",
+   "label": "IBAN",
+   "default": "DE89370400440532013000",
+   "reqd": 1,
+   "description": "Platzhalter bis zur Firmengründung. Steht im GiroCode, auf der Rechnung und in der E-Rechnung."
+  },
+  {
+   "fieldname": "zahlung_bic",
+   "fieldtype": "Data",
+   "label": "BIC",
+   "default": "COBADEFFXXX",
+   "description": "Platzhalter bis zur Firmengründung."
+  },
+  {
+   "fieldname": "zahlung_bank",
+   "fieldtype": "Data",
+   "label": "Name der Bank",
+   "default": "Hausbank",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_zahlung",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zahlungsziel_tage",
+   "fieldtype": "Int",
+   "label": "Zahlungsziel bei Überweisung (Tage)",
+   "default": "14",
+   "reqd": 1,
+   "description": "Gilt für die Zahlungsbedingung, die bei der Einrichtung angelegt wird."
+  },
+  {
+   "fieldname": "glaeubiger_id",
+   "fieldtype": "Data",
+   "label": "Gläubiger-ID",
+   "default": "DE98ZZZ09999999999",
+   "reqd": 1,
+   "description": "Platzhalter, bis die Deutsche Bundesbank die Gläubiger-ID vergibt."
+  },
+  {
+   "fieldname": "lastschrift_vorlauf_tage",
+   "fieldtype": "Int",
+   "label": "Einzug nach Rechnungsdatum (Tage)",
+   "default": "5",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung offen. Mindestens 2 Kalendertage, weil die Rechnung als Ankündigung gilt."
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 03:00:00",
+ "modified": "2026-12-05 04:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

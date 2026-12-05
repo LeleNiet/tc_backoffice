@@ -1,0 +1,49 @@
+# Rechnung, Zahlungsweg und E-Rechnung
+
+Erzeugt, geprüft und eingelesen werden XRechnung und ZUGFeRD von der App European e-Invoice
+(`eu_einvoice`). Die eigene App ergänzt nur Felder, Einrichtung, Druckvorlage und den öffentlichen
+Hook `after_einvoice_generation`.
+
+## Am Kunden
+
+| Feld | Reiter | Wirkung |
+| --- | --- | --- |
+| Rechnungsformat | E-Rechnung | XRechnung (Standard) oder ZUGFeRD. Setzt das Profil der E-Rechnung (`XRECHNUNG` bzw. `EN 16931`). |
+| Leitweg-ID | E-Rechnung | Nur öffentliche Träger, mit Prüfziffer. Ist sie leer, ist die Debitorennummer die Käuferreferenz. |
+| Zahlungsweg | Buchhaltung | Überweisung (Standard) oder SEPA-Lastschrift. Setzt die Zahlungsbedingung gleichen Namens. |
+| Mandatsreferenz, IBAN des Mandats | Buchhaltung | Füllt künftig das Mandatsverzeichnis (BO-16). Ohne Mandatsreferenz wird überwiesen. |
+
+Profil und Käuferreferenz der App `eu_einvoice` sind am Kunden schreibgeschützt; sie folgen diesen Feldern.
+
+## Auf der Rechnung (Druckvorlage „TC Rechnung“)
+
+- Überweisung: Betrag, Fälligkeit, Bankverbindung und GiroCode (EPC069-12, Version 002) mit
+  Empfänger, IBAN, Betrag und Rechnungsnummer.
+- Lastschrift: kein GiroCode, stattdessen Betrag, Einzugstag, Mandatsreferenz und Gläubiger-ID.
+  Damit gilt die Rechnung als Ankündigung. Einzugstag = Rechnungsdatum + „Einzug nach
+  Rechnungsdatum“ (Vorschlag 5 Tage, mindestens 2).
+- Gutschrift: kein GiroCode, Hinweis auf Verrechnung oder Erstattung.
+
+Die E-Rechnung trägt bei Überweisung Zahlungsart 58 mit IBAN und die Rechnungsnummer als
+Verwendungszweck, bei Lastschrift Zahlungsart 59 mit Mandatsreferenz, Gläubiger-ID und IBAN des
+Mandats.
+
+## Einstellungen (TC Einstellungen, Reiter „Zahlung und Rechnung“)
+
+IBAN, BIC und Gläubiger-ID sind Platzhalter bis zur Firmengründung. Beim Speichern werden IBAN und
+Gläubiger-ID geprüft und die Bankverbindung in das Bankkonto „Geschäftskonto“ der Firma übernommen,
+aus dem die E-Rechnung die IBAN liest.
+
+Die Einrichtung stellt in den E-Invoice-Einstellungen beim ersten Lauf ein: Fehler der Formatprüfung
+als Warnung beim Speichern und Buchen, XRechnung-XML beim Buchen an die Rechnung hängen. Das Feld
+„E Invoice Is Correct“ an der Rechnung zeigt das Ergebnis der Formatprüfung.
+
+Damit eine XRechnung die Prüfung besteht, braucht die Firma eine Anschrift (als Firmenanschrift
+markiert), eine USt-IdNr. oder Steuernummer und auf der Rechnung einen Ansprechpartner der Firma mit
+Telefon und E-Mail; der Kunde braucht eine Rechnungsanschrift.
+
+## Eingangsrechnungen
+
+Im Desk unter **E Invoice Import** die XML-Datei (XRechnung) oder das PDF (ZUGFeRD) hochladen. Die
+App liest alle Felder aus und prüft das Format. Daraus entsteht die Eingangsrechnung als Entwurf, die
+ein Mensch bucht.
