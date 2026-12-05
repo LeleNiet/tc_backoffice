@@ -126,6 +126,21 @@ class TestRechte(IntegrationTestCase):
 		self.assertFalse(darf(self.stb, "Customer", "write"))
 		self.assertIn("TC Steuerberater", [r.role for r in frappe.get_doc("Report", "DATEV").roles])
 
+	def test_bericht_rolle_ohne_entwicklermodus(self):
+		# Auf den Servern ist der Entwicklermodus aus; Standardberichte lassen sich dann nicht speichern.
+		from tc_backoffice.einrichtung import rechte
+
+		frappe.db.delete("Has Role", {"parenttype": "Report", "parent": "DATEV", "role": "TC Steuerberater"})
+		alt_modus = frappe.conf.developer_mode
+		frappe.conf.developer_mode = 0
+		try:
+			rechte._berichte()
+			rechte._berichte()
+		finally:
+			frappe.conf.developer_mode = alt_modus
+		rollen = [r.role for r in frappe.get_doc("Report", "DATEV").roles]
+		self.assertEqual(rollen.count("TC Steuerberater"), 1)
+
 	def test_hr_und_mitarbeitende_ohne_buchhaltung(self):
 		self.assertTrue(darf(self.hr, "Employee", "write"))
 		for user in (self.hr, self.ma):
