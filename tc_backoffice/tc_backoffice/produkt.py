@@ -301,6 +301,10 @@ def _rechnungsanschrift(kunde: str, deal):
 	sitz = anschrift_des_deals(deal).get("hauptsitz")
 	if not sitz or frappe.db.exists("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": kunde}):
 		return
+	from frappe.utils import validate_email_address
+
+	# Die E-Mail-Adresse des Trägers nur, wenn Frappe sie annimmt: Eine abgelehnte Adresse darf „Gewonnen“ nicht aufhalten.
+	mail = validate_email_address(sitz.get("email") or "")
 	frappe.get_doc(
 		{
 			"doctype": "Address",
@@ -311,6 +315,7 @@ def _rechnungsanschrift(kunde: str, deal):
 			"city": sitz["ort"],
 			"country": "Germany",
 			"is_primary_address": 1,
+			**({"email_id": mail} if mail else {}),
 			"links": [{"link_doctype": "Customer", "link_name": kunde}],
 		}
 	).insert(ignore_permissions=True)

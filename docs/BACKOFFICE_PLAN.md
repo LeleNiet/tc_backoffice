@@ -160,7 +160,7 @@ Im ersten Abrechnungsmonat bleibt der automatische Versand ausgeschaltet (ein Sc
 
 Geld wird Cent-genau getestet: Rundung je Zeile, Summe der Meldung gleich Summe der Rechnung.
 
-**Zählregel (von Leo bestätigt am 4.12.2026):** Gezählt werden die Einträge im UE-Journal des Produkts nach dem Zeitpunkt ihrer Erfassung, Buchungen minus Stornos. Das Journal wird nur fortgeschrieben, eine Monatssumme ändert sich deshalb nachträglich nicht. So braucht die Rechnung am 2. Werktag keinen Monatsabschluss des Trägers. Nicht gezählt werden UE, die aus AZAV Pilot übernommen wurden, und Testträger. Offen ist, ob UE zählen, die der Träger als „nicht abrechenbar“ markiert hat.
+**Zählregel (von Leo bestätigt am 4.12.2026):** Gezählt werden die Einträge im UE-Journal des Produkts nach dem Zeitpunkt ihrer Erfassung, Buchungen minus Stornos. Das Journal wird nur fortgeschrieben, eine Monatssumme ändert sich deshalb nachträglich nicht. So braucht die Rechnung am 2. Werktag keinen Monatsabschluss des Trägers. Nicht gezählt werden UE, die aus AZAV Pilot übernommen wurden, und Testträger. Entschieden am 5.12.2026: UE aus Kursen zählen wie UE aus dem Coaching, und UE, die der Träger als „nicht abrechenbar“ markiert hat, zählen nicht.
 
 ### Zahlung und Mahnung
 
@@ -236,7 +236,7 @@ Regel: kein Deal ohne nächsten Schritt mit Datum. Der Preisrechner im Deal (Tei
 
 ### 2. Onboarding
 
-Mit „Gewonnen“ entstehen das Abo und ein Projekt aus der Vorlage. Die eigene App legt den Mandanten im Produkt an und übergibt Kurzname, Paket, Weg und die Person für die Einrichtung mit E-Mail-Adresse. Sie bekommt im Produkt das erste Konto der Geschäftsführung und die Einrichtungsmail mit dem Link. Die Adresse stammt aus dem unterschriebenen Vertrag. Für einen Tippfehler braucht es einen Korrekturweg: Solange die Einladung nicht angenommen ist, lässt sie sich zurückziehen und an die richtige Adresse neu senden. Ob das Produkt das schon kann, wird mit dem Aufruf „Mandant anlegen“ geprüft und sonst ergänzt. Diese Angaben sind deshalb Pflichtfelder am Vertrag. Das Produkt kennt beide Wege schon heute:
+Mit „Gewonnen“ entstehen das Abo und ein Projekt aus der Vorlage. Die eigene App legt den Mandanten im Produkt an und übergibt Kurzname, Paket, Weg und die Person für die Einrichtung mit E-Mail-Adresse. Sie bekommt im Produkt das erste Konto der Geschäftsführung und die Einrichtungsmail mit dem Link. Die Adresse stammt aus dem unterschriebenen Vertrag. Für einen Tippfehler braucht es einen Korrekturweg: Solange die Einladung nicht angenommen ist, lässt sie sich zurückziehen und an die richtige Adresse neu senden. Ob das Produkt das schon kann, wird mit dem Aufruf „Mandant anlegen“ geprüft und sonst ergänzt. Diese Angaben sind deshalb Pflichtfelder am Vertrag. Pflicht ist ab der Stufe „Vertrag“ auch die Anschrift des Trägers (Straße und Hausnummer, PLZ, Ort; Entscheidung 5.12.2026): Sie geht mit an das Produkt und wird die Rechnungsanschrift des Kunden, ohne sie besteht die E-Rechnung die Formatprüfung nicht. Das Produkt kennt beide Wege schon heute:
 
 |  | Start leer | Datenübernahme aus AZAV Pilot |
 | --- | --- | --- |
@@ -351,7 +351,7 @@ Die eigene App `tc_backoffice` bleibt klein: neun Bausteine, alle ohne Eingriff 
 | Arbeit | Warum | Stand heute | Bis |
 | --- | --- | --- | --- |
 | Dienstkonto und Aufruf „Mandant anlegen“ | Die Übergabe vom Vertrieb wird ohne Handarbeit ein Mandant | Die Funktion im Produkt nimmt schon Paket, Weg, GF und Einladung an. Es fehlt der Zugang von außen: Jede Route braucht heute eine angemeldete Person. Heikler Bereich, mit Sicherheitsprüfung. Schutz: Ein zweiter Aufruf mit derselben Kundennummer legt nichts doppelt an, „nur lesen“ lässt sich je Stunde nur für wenige Mandanten setzen, jeder Aufruf steht im Protokoll des Produkts, und Auffälliges löst dort eine Meldung aus | 31.12.2026 |
-| UE-Summe je Mandant, Standort, Paket und Monat (Buchungen minus Stornos, ohne übernommene UE). Nachträge und Stornos für frühere Monate getrennt mit ihrem Monat | Grundlage jeder Rechnung | UE-Journal ist vorhanden, die Summe für den Betreiber fehlt (PRD-2, K-001). Braucht eine Migration im Schema-Paket | 31.12.2026, Abruf über die Schnittstelle |
+| UE-Summe je Mandant, Standort, Paket und Monat (Buchungen minus Stornos, ohne übernommene UE, ohne „nicht abrechenbare“ UE). Nachträge und Stornos für frühere Monate getrennt mit ihrem Monat. UE aus Kursen zählen mit (Entscheidung 5.12.2026) | Grundlage jeder Rechnung | UE-Journal ist vorhanden, die Summe für den Betreiber fehlt (PRD-2, K-001). Heute bucht nur das Coaching ins UE-Journal, Kurse noch nicht: Das gehört zu dieser Arbeit, sonst sind die Rechnungen zu niedrig. Braucht eine Migration im Schema-Paket | 31.12.2026, Abruf über die Schnittstelle |
 | Rollen für Betreiberkonten nach den drei Stufen oben | nicht jeder darf Träger löschen oder ändern | fehlt, jedes aktive Konto darf alles | 31.12.2026 |
 | Weitere Aufrufe für das Dienstkonto: Paketwechsel anfragen, Laufzeitende übergeben, „nur lesen“ setzen und aufheben, Nutzung, Standorte, Zustand und Einrichtungsstand lesen | Abrechnung und Abgleich ohne Handarbeit | fehlt | 31.12.2026 |
 | Zustand „Nur lesen“ für einen Träger | gestufte Einschränkung bei Zahlungsverzug und nach Kündigung | fehlt, es gibt aktiv, gesperrt und Test | 31.12.2026 |
@@ -486,7 +486,6 @@ Hier stehen nur noch die offenen Punkte. Was entschieden ist, steht im Text an s
 | Nr. | Frage | Vorschlag | Wer klärt |
 | --- | --- | --- | --- |
 | 1 | Wie hoch ist die Grundgebühr? | Der Betrag fehlt noch, er wird in ERPNext gepflegt | Leo |
-| 2 | Zählen UE, die der Träger als „nicht abrechenbar“ markiert hat? | Ja, berechnet wird jede durchgeführte UE | Gründer |
 | 3 | Wer übernimmt Buchhaltung und HR unter den Gründern? | Ein Vertriebs-Gründer für beides, damit Technik und Geld getrennt sind | Gründer |
 | 4 | Lastschrift zum Start: über Revolut selbst bauen oder zunächst nur Überweisung? | Zunächst nur Überweisung. Bis zur Antwort steht im Plan die Lastschrift über Revolut | Leo |
 | 5 | Ausfallzeit und Datenverlust, die höchstens hinnehmbar sind? | Backoffice höchstens 4 Stunden Datenverlust und 1 Arbeitstag Ausfall. Für das Produkt mit den Sozialdaten strenger, etwa 1 Stunde und 4 Stunden. Ein Gesetz nennt keine festen Zeiten, siehe Technik und Betrieb | Leo, für das Produkt Simon |

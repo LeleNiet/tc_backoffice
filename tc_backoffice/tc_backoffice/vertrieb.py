@@ -39,11 +39,15 @@ VERTRAG = [
 	"tc_zahlungsweg",
 	"tc_kurzname",
 ]
+# Entscheidung 5.12.2026: Die Anschrift des Trägers ist Pflicht, bevor der Vertrag rausgeht. Sie wird mit „Gewonnen“ die
+# Rechnungsanschrift des Kunden; ohne sie besteht die E-Rechnung die Formatprüfung nicht. Schon ab „Vertrag“, damit
+# „Gewonnen“ nach der Unterschrift (Documenso) nie an einer fehlenden Anschrift scheitert.
+ANSCHRIFT = ["tc_strasse", "tc_plz", "tc_ort"]
 DEAL_PFLICHT = {
 	"Termin": TERMIN,
 	"Demo": TERMIN + DEMO,
-	"Vertrag": TERMIN + DEMO + VERTRAG,
-	"Gewonnen": TERMIN + DEMO + VERTRAG,
+	"Vertrag": TERMIN + DEMO + VERTRAG + ANSCHRIFT,
+	"Gewonnen": TERMIN + DEMO + VERTRAG + ANSCHRIFT,
 	"Verloren": ["lost_reason", "tc_wiedervorlage"],
 }
 ABGESCHLOSSEN = ("Gewonnen", "Verloren")

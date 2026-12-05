@@ -203,6 +203,8 @@ paths:
       description: |
         Zählung nach Erfassungszeitpunkt im UE-Journal, Buchungen minus Stornos, ohne übernommene UE
         (Quelle Migration) und ohne Testträger. Das Paket ist das am Tag der UE gültige.
+        Entscheidung 5.12.2026: UE aus Kursen zählen wie UE aus dem Coaching. UE, die der Träger als
+        „nicht abrechenbar“ markiert hat, zählen nicht.
         Die Antwort eines abgelaufenen Monats ändert sich nicht mehr (Journal nur fortgeschrieben).
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Nutzung'}}}}

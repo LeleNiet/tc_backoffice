@@ -54,6 +54,9 @@ def vertrag_felder():
 		"tc_startdatum": add_days(nowdate(), 14),
 		"tc_zahlungsweg": "Überweisung",
 		"tc_kurzname": "sued",
+		"tc_strasse": "Musterstraße 1",
+		"tc_plz": "10115",
+		"tc_ort": "Berlin",
 	}
 
 
@@ -103,6 +106,23 @@ class TestVertrieb(IntegrationTestCase):
 		doc.tc_vertretung_geprueft = 0
 		doc.status = "Vertrag"
 		self.assertRaises(frappe.ValidationError, doc.save)
+
+	def test_vertrag_braucht_die_anschrift_des_traegers(self):
+		"""Entscheidung 5.12.2026: ohne Straße, PLZ und Ort kein Vertrag und kein „Gewonnen“ (sonst scheitert die E-Rechnung)."""
+		doc = deal(tc_einwaende="x", tc_wettbewerber="y", tc_entscheidungsweg="z")
+		ohne = {**vertrag_felder(), "tc_strasse": None, "tc_plz": None, "tc_ort": None}
+		for stufe in ("Vertrag", "Gewonnen"):
+			with self.assertRaises(frappe.ValidationError) as fehler:
+				doc.reload()
+				doc.update({**ohne, "status": stufe})
+				doc.save()
+			self.assertIn("Straße und Hausnummer", str(fehler.exception))
+			self.assertIn("PLZ", str(fehler.exception))
+			self.assertIn("Ort", str(fehler.exception))
+		doc.reload()
+		doc.update({**vertrag_felder(), "status": "Vertrag"})
+		doc.save()
+		self.assertEqual(doc.status, "Vertrag")
 
 	def abgelehnt(self, doc, **werte):
 		"""Speichern scheitert an der fachlichen Prüfung. Ein gescheiterter Versuch verstellt den Zeitstempel im Speicher,

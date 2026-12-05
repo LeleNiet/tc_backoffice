@@ -122,6 +122,7 @@ class TestProdukt(IntegrationTestCase):
 			{
 				"status": "Vertrag", **vertrag_felder(), "tc_kurzname": "anschrift",
 				"tc_strasse": "Musterstraße 1", "tc_plz": "10115", "tc_ort": "Berlin", "tc_telefon": "030 1234567",
+				"tc_traeger_email": "info@traeger-anschrift.invalid",
 				"tc_rechtsform": "gGmbH", "tc_registergericht": "Amtsgericht Berlin", "tc_registernummer": "HRB 1",
 			}
 		)
@@ -131,11 +132,17 @@ class TestProdukt(IntegrationTestCase):
 		k = frappe.db.get_value("Customer", {"tc_crm_deal": d.name}, "name")
 		name = frappe.db.get_value("TC Produktauftrag", {"kunde": k, "art": "mandant_anlegen"}, "name")
 		nutzlast = json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))
-		self.assertEqual(nutzlast["hauptsitz"], {"strasse": "Musterstraße 1", "plz": "10115", "ort": "Berlin", "telefon": "030 1234567"})
+		self.assertEqual(
+			nutzlast["hauptsitz"],
+			{"strasse": "Musterstraße 1", "plz": "10115", "ort": "Berlin", "email": "info@traeger-anschrift.invalid", "telefon": "030 1234567"},
+		)
 		self.assertEqual(nutzlast["rechtliches"], {"rechtsform": "gGmbH", "registergericht": "Amtsgericht Berlin", "registernummer": "HRB 1"})
 		self.assertEqual(ausfuehren(name).status, "Erledigt")
 		adresse = frappe.db.get_value("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": k}, "parent")
-		self.assertEqual(frappe.db.get_value("Address", adresse, ["address_line1", "pincode", "city", "address_type"]), ("Musterstraße 1", "10115", "Berlin", "Billing"))
+		self.assertEqual(
+			frappe.db.get_value("Address", adresse, ["address_line1", "pincode", "city", "address_type", "email_id"]),
+			("Musterstraße 1", "10115", "Berlin", "Billing", "info@traeger-anschrift.invalid"),
+		)
 		# Wiederholung legt weder Kunde noch Anschrift doppelt an
 		produkt.gewonnen(d)
 		self.assertEqual(frappe.db.count("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": k}), 1)
