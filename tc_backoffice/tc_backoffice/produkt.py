@@ -48,8 +48,14 @@ def schluessel() -> str:
 	return wert
 
 
-def aufruf(methode: str, pfad: str, daten: dict | None = None, auftrag: str | None = None, params: dict | None = None):
-	"""Ein Aufruf an das Produkt. Gibt (Status, JSON) zurück oder wirft ProduktFehler."""
+def aufruf(
+	methode: str, pfad: str, daten: dict | None = None, auftrag: str | None = None, params: dict | None = None, kennung: str | None = None
+):
+	"""Ein Aufruf an das Produkt. Gibt (Status, JSON) zurück oder wirft ProduktFehler.
+
+	Jeder Aufruf trägt die angemeldete Person des Backoffice im Kopf `X-Betreiber` (das Produkt ordnet sie einem
+	Betreiberkonto zu; nie aus dem Körper). `kennung` geht als `Idempotency-Key` mit: Ein wiederholter Antrag legt
+	nichts doppelt an."""
 	basis = (einstellungen().get("produkt_url") or "").rstrip("/")
 	if not basis:
 		raise ProduktFehler(0, "keine_adresse", "Adresse des Produkts fehlt in den Einstellungen")
@@ -61,7 +67,7 @@ def aufruf(methode: str, pfad: str, daten: dict | None = None, auftrag: str | No
 			basis + pfad,
 			json=daten,
 			params=params,
-			headers={"Authorization": f"Bearer {schluessel()}", "Accept": "application/json"},
+			headers=_kopf(kennung),
 			timeout=ZEITLIMIT,
 		)
 		status = antwort.status_code
@@ -78,6 +84,13 @@ def aufruf(methode: str, pfad: str, daten: dict | None = None, auftrag: str | No
 		raise ProduktFehler(0, "nicht_erreichbar", fehler) from None
 	finally:
 		_protokoll(methode, pfad, status, int((time.monotonic() - start) * 1000), fehler, auftrag)
+
+
+def _kopf(kennung: str | None = None) -> dict:
+	kopf = {"Authorization": f"Bearer {schluessel()}", "Accept": "application/json", "X-Betreiber": frappe.session.user or "Administrator"}
+	if kennung:
+		kopf["Idempotency-Key"] = kennung
+	return kopf
 
 
 def _protokoll(methode, pfad, status, dauer, fehler, auftrag):

@@ -30,7 +30,7 @@ Preise je UE bleiben in der Preisliste von ERPNext und ändern sich über „Pre
 
 ## Bewusst nicht im Backoffice
 
-- Meldungen, Rückmeldungen und Kosten je Träger aus Smart: Sie bleiben in der Plattform, weil sie Inhalte aus der Arbeit der Träger berühren.
+- Meldungen, Rückmeldungen und Kosten je Träger stehen seit dem 5.12.2026 auf der Seite „KI“ (siehe `docs/PLATTFORM_VERWALTUNG.md`). Sie werden live aus dem Produkt gelesen und nicht im Backoffice gespeichert; Rückmeldungen kommen bereinigt und ohne Personen.
 - Das KI-Auslesen von Belegen (Tab „Bank und Belege“ in den TC Einstellungen) ist eine eigene Einstellung des Backoffice und hat mit Smart nichts zu tun.
 
 ## Rechte

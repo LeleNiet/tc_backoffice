@@ -24,16 +24,19 @@ def _mit_stand(datei: str) -> str:
 	import hashlib
 	import os
 
-	pfad = os.path.join(os.path.dirname(__file__), "public", "css", datei)
+	art = "js" if datei.endswith(".js") else "css"
+	pfad = os.path.join(os.path.dirname(__file__), "public", art, datei)
 	try:
 		with open(pfad, "rb") as f:
 			stand = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()[:10]
 	except OSError:
-		return f"/assets/tc_backoffice/css/{datei}"
-	return f"/assets/tc_backoffice/css/{datei}?v={stand}"
+		return f"/assets/tc_backoffice/{art}/{datei}"
+	return f"/assets/tc_backoffice/{art}/{datei}?v={stand}"
 
 
-app_include_css = [_mit_stand("kopfzeile.css"), _mit_stand("app_control.css")]
+app_include_css = [_mit_stand("kopfzeile.css"), _mit_stand("app_control.css"), _mit_stand("plattform.css")]
+# Seiten der Plattform-Verwaltung (Träger, Nutzung, KI, Löschprobelauf, Betreiberkonten) im Aussehen der Plattform
+app_include_js = [_mit_stand("plattform_ui.js")]
 
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
