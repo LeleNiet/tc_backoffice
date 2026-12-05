@@ -1,0 +1,16 @@
+# BO-21: Zusatz zu compose.dev.yaml für ein fertiges Image (make image-produktion, Image aus der CI).
+# Die eigene App kommt aus dem Image statt aus dem Arbeitsordner, alles andere bleibt wie in der Entwicklung.
+# Aufruf: docker compose -f deploy/compose.dev.yaml -f deploy/compose.image.yaml …  (TC_IMAGE=<Image>)
+x-ohne-app: &ohne-app
+  volumes: !override
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+    - ./resources/dev-entrypoint.sh:/usr/local/bin/tc-dev-entrypoint.sh:ro
+
+services:
+  configurator: *ohne-app
+  backend: *ohne-app
+  websocket: *ohne-app
+  queue: *ohne-app
+  scheduler: *ohne-app
+  frontend: *ohne-app

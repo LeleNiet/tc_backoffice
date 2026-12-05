@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Image des Backoffice: offizielles ERPNext-Image (Frappe und ERPNext gebaut) plus alle weiteren Apps
 # aus deploy/apps.json, jede auf ihrem festen Commit. Aufbau angelehnt an frappe/frappe_docker (MIT-Lizenz).
-# Bau aus dem Wurzelordner des Repositorys:  make image
+# Bau aus dem Wurzelordner des Repositorys:  make image (Stufe laufzeit, eigene App eingehängt)
+# und make image-produktion (Stufe produktion: dazu die eigene App; dieses Image geht auf die Server).
 
 # Tag und Digest: der Tag zur Lesbarkeit, der Digest legt das Image fest.
 ARG BASIS_IMAGE=frappe/erpnext:v16.62.0@sha256:36f2f14e216052df3f6e028c2295739640e76a7361d5a490f4c80c638487d888
@@ -15,7 +16,12 @@ COPY deploy/resources/mit-ca.sh /usr/local/bin/mit-ca
 COPY deploy/resources/quellen.sh /usr/local/bin/tc-quellen
 USER frappe
 COPY --chown=frappe:0 deploy/apps.json /tmp/apps.json
+# Python-Pakete fest nach deploy/python-pakete.txt (BO-21, gleicher Bau gibt gleiches Image);
+# PYTHON_STAND=frei nur im nächtlichen Lauf, der die Datei danach neu schreibt.
+ARG PYTHON_STAND=fest
+COPY --chown=frappe:0 deploy/python-pakete.txt /tmp/python-pakete.txt
 RUN --mount=type=secret,id=ca,required=false,uid=1000 set -eu; \
+    if [ "$PYTHON_STAND" = fest ]; then export PIP_CONSTRAINT=/tmp/python-pakete.txt; fi; \
     jq '[.[] | select(.name != "frappe" and .name != "erpnext")]' /tmp/apps.json > /tmp/weitere.json; \
     mit-ca sh /usr/local/bin/tc-quellen /tmp/weitere.json /home/frappe/src; \
     mkdir -p /home/frappe/wheels; \
@@ -25,12 +31,14 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 set -eu; \
     cp /tmp/weitere.json /home/frappe/src/weitere.json
 
 # 2. Laufzeit-Image
-FROM ${BASIS_IMAGE}
+FROM ${BASIS_IMAGE} AS laufzeit
 USER root
 COPY deploy/resources/mit-ca.sh /usr/local/bin/mit-ca
 USER frappe
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 deploy/apps.json /home/frappe/frappe-bench/apps.json
+ARG PYTHON_STAND=fest
+COPY --chown=frappe:0 deploy/python-pakete.txt /tmp/python-pakete.txt
 
 # Frappe und ERPNext des Basis-Images müssen genau den Commits in apps.json entsprechen.
 RUN set -eu; for app in frappe erpnext; do \
@@ -46,6 +54,7 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
     --mount=type=bind,from=quellen,source=/home/frappe/wheels,target=/home/frappe/wheels \
     set -eu; \
     export UV_FIND_LINKS=/home/frappe/wheels PIP_FIND_LINKS=/home/frappe/wheels; \
+    if [ "$PYTHON_STAND" = fest ]; then export PIP_CONSTRAINT=/tmp/python-pakete.txt UV_CONSTRAINT=/tmp/python-pakete.txt; fi; \
     ln -s ../assets sites/assets; \
     for app in $(jq -r '.[].name' /home/frappe/src/weitere.json); do \
       mit-ca bench get-app --skip-assets --branch fest "file:///home/frappe/src/$app"; \
@@ -65,3 +74,19 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
     find apps -mindepth 2 -maxdepth 2 -name .git -type d -exec rm -rf {} +; \
     rm -rf /home/frappe/.cache; \
     jq 'map({(.name): .commit}) | add' apps.json > app-revisions.json
+
+# 3. Produktion: Laufzeit-Image plus eigene App tc_backoffice auf dem Commit des Repositorys (BO-21).
+#    Eingebunden wie in der Entwicklung über eine Pfad-Datei (entspricht pip install -e, ohne Netz).
+FROM laufzeit AS produktion
+ARG TC_COMMIT=unbekannt
+COPY --chown=frappe:0 tc_backoffice /home/frappe/frappe-bench/apps/tc_backoffice
+RUN set -eu; \
+    site_packages=$(env/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'); \
+    echo /home/frappe/frappe-bench/apps/tc_backoffice > "$site_packages/tc_backoffice.pth"; \
+    ln -s ../assets sites/assets; \
+    bench build --app tc_backoffice; \
+    unlink sites/assets; \
+    ls -1 apps > sites/apps.txt; \
+    env/bin/python -c 'import tc_backoffice.hooks'; \
+    jq --arg c "$TC_COMMIT" '. + {tc_backoffice: $c}' app-revisions.json > /tmp/rev.json; \
+    mv /tmp/rev.json app-revisions.json
