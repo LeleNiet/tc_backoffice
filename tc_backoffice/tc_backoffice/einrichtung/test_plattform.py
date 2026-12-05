@@ -82,14 +82,14 @@ class TestPlattformPflege(IntegrationTestCase):
 		p = pakete()
 		p.premium_name = "Premium Plus"
 		p.gilt_ab = "Sofort"
-		haken(p, "surveys", "premium")
+		haken(p, "sales", "premium")
 		p.save()
 		self.assertEqual(pakete().uebergabe, "Wird übergeben")
 		[auftrag] = alle_ausfuehren("pakete")
 		self.assertEqual(auftrag.status, "Erledigt")
 		im_produkt = produkt("GET", "/pakete")["pakete"][1]
 		self.assertEqual(im_produkt["name"], "Premium Plus")
-		self.assertIn("surveys", im_produkt["zusatzfunktionen"])
+		self.assertIn("sales", im_produkt["zusatzfunktionen"])
 		p = pakete()
 		self.assertEqual((p.premium_stand, p.uebergabe, p.gilt_ab), (2, "Im Produkt", "Ab dem nächsten Monatsersten"))
 
@@ -104,6 +104,30 @@ class TestPlattformPflege(IntegrationTestCase):
 		self.assertFalse(next(z for z in p.funktionen if z.funktion == "smart").premium)
 		self.assertIn("smart", produkt("GET", "/pakete")["pakete"][1]["zusatzfunktionen"])
 
+	def test_alle_funktionen_wie_im_produkt(self):
+		p = pakete()
+		self.assertEqual(len(p.funktionen), 13)
+		self.assertEqual([z.bezeichnung for z in p.funktionen][:2], ["Zeiterfassung", "Urlaub und Abwesenheit"])
+		self.assertEqual(sum(z.premium for z in p.funktionen), 7)
+		self.assertEqual((p.premium_beschreibung, p.basic_beschreibung), ("Basic und Zusatzfunktionen", "Alle Grundfunktionen"))
+		self.assertIn("Coaching und Anwesenheit", p.grundfunktionen)
+
+	def test_vorgabe_ohne_produkt(self):
+		"""Frische Site ohne eingeschaltetes Produkt: Funktion je Paket steht trotzdem da (Vorgabe wie im Produkt)."""
+		frappe.db.set_single_value("TC Einstellungen", "produkt_aktiv", 0)
+		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
+		p = pakete()
+		p.set("funktionen", [])
+		p.flags.tc_abgleich = True
+		p.save(ignore_permissions=True)
+		plattform.pakete_anlegen()
+		p = pakete()
+		self.assertEqual(len(p.funktionen), 13)
+		smart = next(z for z in p.funktionen if z.funktion == "smart")
+		self.assertEqual((smart.basic, smart.premium, smart.ultra), (0, 1, 1))
+		self.assertEqual((p.uebergabe, p.premium_stand), ("", 0))
+		self.assertEqual(p.premium_beschreibung, "Basic und Zusatzfunktionen")
+
 	def test_kleineres_paket_im_groesseren(self):
 		p = pakete()
 		haken(p, "sales", "basic")
@@ -112,7 +136,7 @@ class TestPlattformPflege(IntegrationTestCase):
 
 	def test_zwei_aenderungen_nacheinander(self):
 		p = pakete()
-		haken(p, "surveys", "premium")
+		haken(p, "newsletter", "premium")
 		p.gilt_ab = "Sofort"
 		p.save()
 		p = pakete()

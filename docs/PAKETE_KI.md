@@ -17,6 +17,7 @@ Preise je UE bleiben in der Preisliste von ERPNext und ändern sich über „Pre
 
 - Speichern legt einen Auftrag in der Warteschlange an (`TC Produktauftrag`, Arten `pakete`, `ki`, `ki_anweisung`, `ki_traeger`), je Art streng nacheinander. Die Nutzlast entsteht erst beim Ausführen aus dem aktuellen Stand der Maske; zwei schnelle Änderungen bauen so aufeinander auf.
 - Das Feld „Übergabe“ zeigt „Wird übergeben“, nach der Antwort des Produkts „Im Produkt“ mit dessen Stand, bei Ablehnung „Fehler“ mit der Kennung (etwa `paket_reihenfolge`, `ki_schluessel_fehlt`, `pruefstand_nicht_gruen`, `stand_veraltet`). Zusätzlich gibt es den Alarm in Raven wie bei jedem gescheiterten Auftrag.
+- Die Funktionsliste und die erste Belegung der Pakete liegen als Vorgabe in `tc_backoffice/produkt_katalog.json` (Kopie aus dem Produkt: `feature-catalog.ts`, `plans.ts`; der Simulator nutzt dieselbe Datei, ein Test prüft die Gleichheit). Eine frische Site zeigt sie, auch ohne Verbindung zum Produkt (Übergabe leer, Stand 0), bis „Aus dem Produkt laden“ den echten Stand holt. Neue Funktionen im Produkt erscheinen beim nächsten Lesen von selbst.
 - Gelesen wird beim Öffnen der Masken, mit „Aus dem Produkt laden“ und stündlich. Solange ein Auftrag offen ist, überschreibt das Lesen nichts.
 - `stand_veraltet` heißt: In der Plattform wurde inzwischen gespeichert (Notweg). „Aus dem Produkt laden“ und die Änderung erneut eintragen.
 

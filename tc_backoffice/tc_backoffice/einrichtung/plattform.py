@@ -41,9 +41,9 @@ TITEL = {
 }
 
 
-def titel_uebersetzen():
+def titel_uebersetzen(titel: dict | None = None):
 	sprache = frappe.db.get_single_value("System Settings", "language") or "de"
-	for quelle, ziel in TITEL.items():
+	for quelle, ziel in (titel or TITEL).items():
 		name = frappe.db.get_value("Translation", {"language": sprache, "source_text": quelle})
 		if name:
 			frappe.db.set_value("Translation", name, "translated_text", ziel)
