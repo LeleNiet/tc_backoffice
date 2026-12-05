@@ -38,8 +38,11 @@ KUNDENNUMMER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 KURZNAME = re.compile(r"^[a-z0-9-]{3,40}$")
 # Pakete und KI (Pflege aus dem Backoffice): Funktionskatalog wie im Produkt, Namen erfunden
-GRUNDFUNKTIONEN = ["teilnehmende", "kurse", "rechnungen"]
-ZUSATZFUNKTIONEN = {"time_tracking": "personal", "leave": "personal", "onboarding": "personal", "surveys": "teilnehmende", "sales": "vertrieb", "smart": "ki"}
+# Funktionskatalog und erste Belegung der Pakete wie im Produkt (Kopie: tc_backoffice/produkt_katalog.json, Test prüft Gleichheit)
+KATALOG = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "katalog.json"), encoding="utf-8"))
+GRUNDFUNKTIONEN = {f["schluessel"]: f["name"] for f in KATALOG["grundfunktionen"]}
+ZUSATZFUNKTIONEN = {f["schluessel"]: f["gruppe"] for f in KATALOG["zusatzfunktionen"]}
+FUNKTIONSNAMEN = {**GRUNDFUNKTIONEN, **{f["schluessel"]: f["name"] for f in KATALOG["zusatzfunktionen"]}}
 MODELLE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5"}
 EU_REGIONEN = {"eu-central-1", "eu-central-2", "eu-west-1", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2"}
 ANWEISUNG_1 = "Du bist Smart, der Assistent von Träger Complete. (Fassung im Code, Beispieltext des Simulators)"
@@ -105,9 +108,8 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 	zustand.update(
 		{
 			"pakete": {
-				"basic": {"name": "Basic", "beschreibung": "Alle Grundfunktionen", "stand": 1, "zusatzfunktionen": [], "geplant": None},
-				"premium": {"name": "Premium", "beschreibung": "Basic und Zusatzfunktionen", "stand": 1, "zusatzfunktionen": ["leave", "smart", "time_tracking"], "geplant": None},
-				"ultra": {"name": "Ultra", "beschreibung": "Alle Funktionen", "stand": 1, "zusatzfunktionen": sorted(ZUSATZFUNKTIONEN), "geplant": None},
+				p["paket"]: {"name": p["name"], "beschreibung": p["beschreibung"], "stand": 1, "zusatzfunktionen": sorted(p["zusatzfunktionen"]), "geplant": None}
+				for p in KATALOG["pakete"]
 			},
 			"ki": None,
 			"ki_schluessel": {"smart": None, "pruefstand": None},
@@ -170,8 +172,8 @@ def pakete_uebersicht() -> dict:
 			p["zusatzfunktionen"], p["geplant"] = p["geplant"]["zusatzfunktionen"], None
 	zahl_je_paket = {k: sum(1 for m in zustand["mandanten"].values() if m["paket"]["aktuell"] == k) for k in PAKETE}
 	return {
-		"grundfunktionen": [{"schluessel": f, "name": f.replace("_", " ").title()} for f in GRUNDFUNKTIONEN],
-		"zusatzfunktionen": [{"schluessel": f, "name": f.replace("_", " ").title(), "gruppe": g} for f, g in ZUSATZFUNKTIONEN.items()],
+		"grundfunktionen": [{"schluessel": f, "name": n} for f, n in GRUNDFUNKTIONEN.items()],
+		"zusatzfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": g} for f, g in ZUSATZFUNKTIONEN.items()],
 		"pakete": [{"paket": k, **{f: v for f, v in zustand["pakete"][k].items()}, "traeger": zahl_je_paket[k]} for k in PAKETE],
 	}
 

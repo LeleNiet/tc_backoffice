@@ -40,7 +40,43 @@ def ist_test() -> bool:
 	return frappe.conf.get("tc_umgebung") == "test"
 
 
+# Sichtbare Namen der eigenen DocTypes und Berichte ohne „TC“ (Wunsch Nutzer 5.12.2026), wie in der Leiste
+# links (`traeger_complete/sidebar/`). Einzelne Masken von Pakete und KI benennt plattform.TITEL danach genauer.
+TITEL = {
+	"TC Pakete": "Pakete",
+	"TC KI Einstellungen": "KI",
+	"TC Mandantenstatus": "Mandanten",
+	"TC Neuigkeit": "Was ist neu?",
+	"TC Aktualisierung": "Geplante Aktualisierungen",
+	"TC Vertrag": "Verträge",
+	"TC Vertragsvorlage": "Vertragsvorlagen",
+	"TC Rechnungslauf": "Monatslauf",
+	"TC Nutzungsmeldung": "Nutzungsmeldungen",
+	"TC Preisaenderung": "Preisänderungen",
+	"TC Einschraenkungsvorschlag": "Vorschläge „nur lesen“",
+	"TC Einschraenkung": "Einschränkungen",
+	"TC Beleg": "Belege",
+	"TC Kontoauszug": "Kontoauszüge",
+	"TC Lastschriftmandat": "Lastschriftmandate",
+	"TC Lastschrift": "Lastschriften",
+	"TC Lastschriftgebuehren": "Lastschriftgebühren",
+	"TC Zugang": "Zugänge",
+	"TC Zugangscheckliste": "Checklisten Ein- und Austritt",
+	"TC Lohnbericht": "Lohnbericht",
+	"TC Produktauftrag": "Aufträge ans Produkt",
+	"TC Schnittstellenprotokoll": "Schnittstellenprotokoll",
+	"TC Tagesstand": "Tagesstand",
+	"TC KI Anweisung": "Fassungen der Anweisungen",
+	"TC Revolut Meldung": "Bankmeldungen",
+	"TC Startwert": "Startwerte der Nummern",
+	"TC Einstellungen": "Einstellungen",
+}
+
+
 def einrichten():
+	from tc_backoffice.einrichtung.plattform import titel_uebersetzen
+
+	titel_uebersetzen(TITEL)
 	name = f"TEST {NAME}" if ist_test() else NAME
 	_setzen("Website Settings", {"app_name": name, "app_logo": LOGO, "favicon": SYMBOL})
 	_setzen("Navbar Settings", {"app_logo": LOGO})

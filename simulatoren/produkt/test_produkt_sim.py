@@ -14,6 +14,14 @@ os.environ["SIM_MANDANTEN"] = "3"
 import produkt_sim as sim  # noqa: E402
 
 
+class KatalogTest(unittest.TestCase):
+	def test_katalog_gleich_wie_im_backoffice(self):
+		hier = os.path.dirname(os.path.abspath(__file__))
+		app = os.path.join(hier, "..", "..", "tc_backoffice", "tc_backoffice", "produkt_katalog.json")
+		with open(os.path.join(hier, "katalog.json"), encoding="utf-8") as a, open(app, encoding="utf-8") as b:
+			self.assertEqual(json.load(a), json.load(b))
+
+
 class SimTest(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):

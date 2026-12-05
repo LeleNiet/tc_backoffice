@@ -126,15 +126,29 @@ def pakete_uebernehmen(antwort: dict, erzwingen: bool = False) -> bool:
 	return geaendert
 
 
+def vorgabe() -> dict:
+	"""Funktionskatalog und erste Belegung der Pakete wie im Produkt (Datei `produkt_katalog.json`), in der Form von GET /pakete."""
+	with open(frappe.get_app_path("tc_backoffice", "produkt_katalog.json"), encoding="utf-8") as f:
+		k = json.load(f)
+	return {**k, "pakete": [{**p, "stand": 0, "traeger": 0, "geplant": None} for p in k["pakete"]]}
+
+
 def pakete_anlegen():
-	"""Einrichtung: Namen vorbelegen, bevor das Produkt je gelesen wurde (ohne Auftrag)."""
+	"""Einrichtung: Pakete und Funktion je Paket wie im Produkt vorbelegen, solange nichts gelesen wurde (ohne Auftrag).
+
+	Mit eingeschaltetem Produkt-Dienst wird dessen Stand gelesen; sonst bleibt die Vorgabe sichtbar (Übergabe leer, Stand 0),
+	bis „Aus dem Produkt laden“ sie ersetzt."""
 	doc = frappe.get_single(PAKETE_DT)
-	if all(doc.get(f"{p}_name") for p in PAKETE):
+	if doc.funktionen and all(doc.get(f"{p}_name") for p in PAKETE):
 		return
-	for p in PAKETE:
-		doc.set(f"{p}_name", doc.get(f"{p}_name") or VORGABE_NAMEN[p])
-	doc.flags.tc_abgleich = True
-	doc.save(ignore_permissions=True)
+	if dienst_aktiv("produkt"):
+		try:
+			if pakete_uebernehmen(aufruf("GET", "/pakete")[1] or {}, erzwingen=True) or frappe.get_single(PAKETE_DT).funktionen:
+				return
+		except ProduktFehler:
+			pass
+	pakete_uebernehmen(vorgabe(), erzwingen=True)
+	frappe.db.set_single_value(PAKETE_DT, {"uebergabe": "", "abgeglichen_am": None})
 
 
 def pakete_bestaetigt(auftrag, antwort):

@@ -1,0 +1,190 @@
+{
+ "_quelle": "nomicon_academy src/lib/feature-catalog.ts (FEATURE_CATALOG, PLAN_EXTRA_GROUPS) und src/lib/plans.ts (FIXED_PLAN_BASE, FIXED_PLAN_DEFAULTS), Stand 5.12.2026",
+ "grundfunktionen": [
+  {
+   "schluessel": "coaching",
+   "name": "Coaching und Anwesenheit"
+  },
+  {
+   "schluessel": "courses",
+   "name": "Kurse"
+  },
+  {
+   "schluessel": "deadlines",
+   "name": "Deadlines"
+  },
+  {
+   "schluessel": "export_csv",
+   "name": "Export als CSV"
+  },
+  {
+   "schluessel": "feedback",
+   "name": "Anmerkungen"
+  },
+  {
+   "schluessel": "guidance",
+   "name": "Erster Start"
+  },
+  {
+   "schluessel": "invoices",
+   "name": "Abrechnung"
+  },
+  {
+   "schluessel": "login_log",
+   "name": "Login-Protokoll"
+  },
+  {
+   "schluessel": "participants",
+   "name": "Teilnehmer"
+  },
+  {
+   "schluessel": "period_close",
+   "name": "Monatsabschluss"
+  },
+  {
+   "schluessel": "planning",
+   "name": "Einplanung"
+  },
+  {
+   "schluessel": "qm",
+   "name": "Qualitätsmanagement"
+  },
+  {
+   "schluessel": "quality",
+   "name": "Qualität und Audit"
+  },
+  {
+   "schluessel": "schedule",
+   "name": "Stundenplan"
+  },
+  {
+   "schluessel": "setup_wizard",
+   "name": "Einrichtungsassistent"
+  },
+  {
+   "schluessel": "staff",
+   "name": "Mitarbeiter"
+  },
+  {
+   "schluessel": "staff_photos",
+   "name": "Fotos im Profil"
+  },
+  {
+   "schluessel": "tasks",
+   "name": "Aufgaben"
+  },
+  {
+   "schluessel": "templates",
+   "name": "Vorlagen"
+  }
+ ],
+ "zusatzfunktionen": [
+  {
+   "schluessel": "time_tracking",
+   "name": "Zeiterfassung",
+   "gruppe": "personal"
+  },
+  {
+   "schluessel": "leave",
+   "name": "Urlaub und Abwesenheit",
+   "gruppe": "personal"
+  },
+  {
+   "schluessel": "onboarding",
+   "name": "Einarbeitung",
+   "gruppe": "personal"
+  },
+  {
+   "schluessel": "qualifications",
+   "name": "Qualifikationen und Weiterbildungen",
+   "gruppe": "personal"
+  },
+  {
+   "schluessel": "participant_access",
+   "name": "Teilnehmer-Zugang",
+   "gruppe": "teilnehmende"
+  },
+  {
+   "schluessel": "surveys",
+   "name": "Befragungen",
+   "gruppe": "teilnehmende"
+  },
+  {
+   "schluessel": "sales",
+   "name": "Vertrieb",
+   "gruppe": "vertrieb"
+  },
+  {
+   "schluessel": "leads",
+   "name": "Lead-Pipeline",
+   "gruppe": "vertrieb"
+  },
+  {
+   "schluessel": "applications",
+   "name": "Bewerbungen und Vermittlung",
+   "gruppe": "vertrieb"
+  },
+  {
+   "schluessel": "newsletter",
+   "name": "Newsletter",
+   "gruppe": "vertrieb"
+  },
+  {
+   "schluessel": "web_form",
+   "name": "Website-Kontaktformular",
+   "gruppe": "anbindung"
+  },
+  {
+   "schluessel": "integrations",
+   "name": "Integrationen",
+   "gruppe": "anbindung"
+  },
+  {
+   "schluessel": "smart",
+   "name": "Smart",
+   "gruppe": "ki"
+  }
+ ],
+ "pakete": [
+  {
+   "paket": "basic",
+   "name": "Basic",
+   "beschreibung": "Alle Grundfunktionen",
+   "zusatzfunktionen": []
+  },
+  {
+   "paket": "premium",
+   "name": "Premium",
+   "beschreibung": "Basic und Zusatzfunktionen",
+   "zusatzfunktionen": [
+    "time_tracking",
+    "leave",
+    "onboarding",
+    "qualifications",
+    "participant_access",
+    "surveys",
+    "smart"
+   ]
+  },
+  {
+   "paket": "ultra",
+   "name": "Ultra",
+   "beschreibung": "Alle Funktionen",
+   "zusatzfunktionen": [
+    "time_tracking",
+    "leave",
+    "onboarding",
+    "qualifications",
+    "participant_access",
+    "surveys",
+    "sales",
+    "leads",
+    "applications",
+    "newsletter",
+    "web_form",
+    "integrations",
+    "smart"
+   ]
+  }
+ ]
+}
