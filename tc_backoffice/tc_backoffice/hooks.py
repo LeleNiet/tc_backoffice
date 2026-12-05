@@ -38,6 +38,9 @@ doc_events = {
 		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
+	# BO-10: Laufzeitende ans Produkt, Zahlung hebt Zahlungsverzug auf
+	"Subscription": {"on_update": "tc_backoffice.wechsel.abo_geaendert"},
+	"Payment Entry": {"on_submit": "tc_backoffice.wechsel.zahlung_gebucht"},
 }
 
 scheduler_events = {
@@ -47,5 +50,7 @@ scheduler_events = {
 		# BO-09: Abgleich aller Mandanten
 		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
 	},
-	"daily": ["tc_backoffice.abgleich.tagesstand"],
+	# BO-10: Laufzeitende am Abo und im Produkt gleich halten
+	"hourly": ["tc_backoffice.wechsel.laufzeiten_abgleichen"],
+	"daily": ["tc_backoffice.abgleich.tagesstand", "tc_backoffice.wechsel.vertragsende_pruefen"],
 }
