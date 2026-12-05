@@ -1,0 +1,64 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<div class="row">
+	<div class="col-md-8">
+		<h1>{{ _("SEPA-Lastschrift einrichten") }}</h1>
+		{% if zustand == "offen" %}
+		<p>{{ _("Für {0}: Mit diesem Mandat ziehen wir die Beträge unserer Rechnungen per SEPA-Basislastschrift von Ihrem Konto ein.").format(kunde|e) }}</p>
+		<table class="table table-sm">
+			<tr><th>{{ _("Zahlungsempfänger") }}</th><td>{{ empfaenger|e }}</td></tr>
+			<tr><th>{{ _("Gläubiger-ID") }}</th><td>{{ glaeubiger_id|e }}</td></tr>
+			<tr><th>{{ _("Art") }}</th><td>{{ _("Wiederkehrende Zahlungen") }}</td></tr>
+		</table>
+		<p>{{ _("Jede Rechnung nennt Betrag und Einzugstag und kommt mindestens zwei Kalendertage vor dem Einzug. Zur Erteilung zieht unser Zahlungsdienstleister Revolut einmalig {0} ein; wir erstatten den Betrag.").format(betrag) }}</p>
+		<p>{{ _("Ihre IBAN geben Sie im Fenster von Revolut ein. Die Mandatsreferenz erhalten Sie mit der Bestätigung per E-Mail.") }}</p>
+		<button class="btn btn-primary" id="tc-mandat-erteilen">{{ _("Mandat erteilen") }}</button>
+		<p class="text-muted mt-3" id="tc-mandat-hinweis"></p>
+		{% elif zustand == "erteilt" %}
+		<p>{{ _("Das Mandat ist erteilt. Die Bestätigung haben Sie per E-Mail erhalten.") }}</p>
+		{% elif zustand == "aus" %}
+		<p>{{ _("Die Lastschrift ist derzeit nicht verfügbar. Bitte überweisen Sie die Beträge wie auf der Rechnung angegeben.") }}</p>
+		{% else %}
+		<p>{{ _("Der Link ist ungültig oder abgelaufen. Bitte wenden Sie sich an uns, wir schicken Ihnen einen neuen.") }}</p>
+		{% endif %}
+	</div>
+</div>
+{% endblock %}
+
+{% block script %}
+{% if zustand == "offen" %}
+<script src="{{ fenster_skript }}"></script>
+<script>
+frappe.ready(() => {
+	const knopf = document.getElementById("tc-mandat-erteilen");
+	const hinweis = document.getElementById("tc-mandat-hinweis");
+	const melden = (text) => { hinweis.textContent = text; };
+	knopf.addEventListener("click", async () => {
+		knopf.disabled = true;
+		try {
+			const { sepaDirectDebit } = await RevolutCheckout.payments({
+				publicToken: {{ oeffentlicher_schluessel|tojson }},
+				mode: {{ modus|tojson }},
+				locale: "de",
+			});
+			sepaDirectDebit({
+				createOrder: () =>
+					frappe.call({
+						method: "tc_backoffice.lastschrift.mandat_auftrag",
+						args: { schluessel: {{ schluessel|tojson }} },
+						type: "POST",
+					}).then((r) => ({ publicId: r.message.token })),
+				onSuccess() { melden({{ _("Danke. Das Mandat ist übermittelt; die Bestätigung folgt per E-Mail.")|tojson }}); },
+				onError() { knopf.disabled = false; melden({{ _("Das Mandat wurde nicht erteilt. Bitte versuchen Sie es noch einmal.")|tojson }}); },
+				onCancel() { knopf.disabled = false; },
+			}).show();
+		} catch (e) {
+			knopf.disabled = false;
+			melden({{ _("Das Fenster von Revolut ließ sich nicht öffnen.")|tojson }});
+		}
+	});
+});
+</script>
+{% endif %}
+{% endblock %}

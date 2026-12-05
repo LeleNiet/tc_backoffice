@@ -80,6 +80,20 @@
   "zahlungsziel_tage",
   "glaeubiger_id",
   "lastschrift_vorlauf_tage",
+  "lastschrift_section",
+  "revolut_merchant_url",
+  "revolut_api_version",
+  "revolut_widget_modus",
+  "revolut_oeffentlicher_schluessel",
+  "lastschrift_bankkonto",
+  "column_break_lastschrift",
+  "mandat_betrag",
+  "mandat_link_nach_unterschrift",
+  "mandat_link_gueltig_tage",
+  "mandat_aufbewahrung_monate",
+  "lastschrift_gebuehr_prozent",
+  "lastschrift_gebuehr_hoechstens",
+  "lastschrift_gebuehr_fest",
   "team_tab",
   "eintritt_vorlauf_werktage",
   "eintritt_willkommensmail",
@@ -562,6 +576,93 @@
    "description": "Vorschlag, Bestätigung offen. Mindestens 2 Kalendertage, weil die Rechnung als Ankündigung gilt."
   },
   {
+   "fieldname": "lastschrift_section",
+   "fieldtype": "Section Break",
+   "label": "Lastschrift über Revolut (Merchant API)",
+   "description": "Schlüssel der Merchant API und Geheimnis der Meldungen kommen aus dem Container (TC_REVOLUT_MERCHANT_SCHLUESSEL, TC_REVOLUT_MELDUNG_GEHEIMNIS), nie aus der Datenbank."
+  },
+  {
+   "fieldname": "revolut_merchant_url",
+   "fieldtype": "Data",
+   "label": "Adresse der Merchant API",
+   "default": "https://merchant.revolut.com/api"
+  },
+  {
+   "fieldname": "revolut_api_version",
+   "fieldtype": "Data",
+   "label": "API-Version (Revolut-Api-Version)",
+   "default": "2026-10-06"
+  },
+  {
+   "fieldname": "revolut_widget_modus",
+   "fieldtype": "Select",
+   "label": "Modus des Fensters von Revolut",
+   "options": "prod\nsandbox",
+   "default": "prod"
+  },
+  {
+   "fieldname": "revolut_oeffentlicher_schluessel",
+   "fieldtype": "Data",
+   "label": "Öffentlicher Schlüssel (Fenster)"
+  },
+  {
+   "fieldname": "lastschrift_bankkonto",
+   "fieldtype": "Link",
+   "label": "Bankkonto für Einzüge",
+   "options": "Bank Account",
+   "description": "Leer: das Bankkonto für Revolut, sonst das Geschäftskonto."
+  },
+  {
+   "fieldname": "column_break_lastschrift",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mandat_betrag",
+   "fieldtype": "Currency",
+   "label": "Betrag bei Erteilung des Mandats (wird erstattet)",
+   "default": "1",
+   "reqd": 1,
+   "description": "Vorschlag. Revolut erteilt das Mandat über einen ersten Einzug; das System erstattet ihn nach dem Eingang."
+  },
+  {
+   "fieldname": "mandat_link_nach_unterschrift",
+   "fieldtype": "Check",
+   "label": "Link zum Mandat nach der Unterschrift senden",
+   "default": "1"
+  },
+  {
+   "fieldname": "mandat_link_gueltig_tage",
+   "fieldtype": "Int",
+   "label": "Link zum Mandat gültig (Tage)",
+   "default": "30",
+   "reqd": 1
+  },
+  {
+   "fieldname": "mandat_aufbewahrung_monate",
+   "fieldtype": "Int",
+   "label": "Mandat aufbewahren nach dem letzten Einzug (Monate)",
+   "default": "14",
+   "reqd": 1
+  },
+  {
+   "fieldname": "lastschrift_gebuehr_prozent",
+   "fieldtype": "Percent",
+   "label": "Gebühr je Einzug (Prozent)",
+   "default": "0.6"
+  },
+  {
+   "fieldname": "lastschrift_gebuehr_hoechstens",
+   "fieldtype": "Currency",
+   "label": "Prozentuale Gebühr höchstens",
+   "default": "5"
+  },
+  {
+   "fieldname": "lastschrift_gebuehr_fest",
+   "fieldtype": "Currency",
+   "label": "Feste Gebühr je Einzug",
+   "default": "0.2"
+  },
+  {
    "fieldname": "team_tab",
    "fieldtype": "Tab Break",
    "label": "Team"
@@ -595,7 +696,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 07:00:00",
+ "modified": "2026-12-05 09:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

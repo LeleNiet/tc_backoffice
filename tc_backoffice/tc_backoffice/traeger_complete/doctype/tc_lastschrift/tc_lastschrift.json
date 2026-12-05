@@ -1,0 +1,203 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 09:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "rechnung",
+  "kunde",
+  "mandat",
+  "mandatsreferenz",
+  "status",
+  "column_break_1",
+  "betrag",
+  "gebuehr",
+  "angekuendigt_am",
+  "einzugstag",
+  "ausgeloest_am",
+  "ergebnis_section",
+  "zahlung",
+  "eingegangen_am",
+  "zurueckgegeben_am",
+  "column_break_2",
+  "revolut_auftrag",
+  "revolut_zahlung",
+  "grund"
+ ],
+ "fields": [
+  {
+   "fieldname": "rechnung",
+   "fieldtype": "Link",
+   "label": "Rechnung",
+   "options": "Sales Invoice",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "kunde",
+   "fieldtype": "Link",
+   "label": "Kunde",
+   "options": "Customer",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "mandat",
+   "fieldtype": "Link",
+   "label": "Mandat",
+   "options": "TC Lastschriftmandat",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mandatsreferenz",
+   "fieldtype": "Data",
+   "label": "Mandatsreferenz",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Geplant\nAusgelöst\nEingegangen\nFehlgeschlagen\nZurückgegeben",
+   "default": "Geplant",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "betrag",
+   "fieldtype": "Currency",
+   "label": "Betrag",
+   "options": "EUR",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "gebuehr",
+   "fieldtype": "Currency",
+   "label": "Gebühr (geschätzt nach Tarif)",
+   "options": "EUR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "angekuendigt_am",
+   "fieldtype": "Date",
+   "label": "Angekündigt am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "einzugstag",
+   "fieldtype": "Date",
+   "label": "Einzugstag",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ausgeloest_am",
+   "fieldtype": "Datetime",
+   "label": "Ausgelöst am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ergebnis_section",
+   "fieldtype": "Section Break",
+   "label": "Ergebnis"
+  },
+  {
+   "fieldname": "zahlung",
+   "fieldtype": "Link",
+   "label": "Zahlung",
+   "options": "Payment Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "eingegangen_am",
+   "fieldtype": "Datetime",
+   "label": "Eingegangen am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "zurueckgegeben_am",
+   "fieldtype": "Datetime",
+   "label": "Zurückgegeben am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revolut_auftrag",
+   "fieldtype": "Data",
+   "label": "Revolut-Auftrag",
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "revolut_zahlung",
+   "fieldtype": "Data",
+   "label": "Revolut-Zahlung",
+   "read_only": 1
+  },
+  {
+   "fieldname": "grund",
+   "fieldtype": "Small Text",
+   "label": "Grund (Fehlschlag oder Rückgabe)",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 09:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Lastschrift",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Buchhaltung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "Einzug einer Rechnung per SEPA-Lastschrift über Revolut. Den Status setzt nur das System.",
+ "autoname": "format:LS-{#####}",
+ "title_field": "rechnung"
+}

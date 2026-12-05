@@ -121,6 +121,8 @@ scheduler_events = {
 		"tc_backoffice.bank_belege.revolut.abrufen",
 		# BO-10: Laufzeitende am Abo und im Produkt gleich halten
 		"tc_backoffice.wechsel.laufzeiten_abgleichen",
+		# BO-16: Stand der Lastschriften bei Revolut nachlesen, fällige Einzüge auslösen
+		"tc_backoffice.lastschrift.stuendlich",
 	],
 }
 

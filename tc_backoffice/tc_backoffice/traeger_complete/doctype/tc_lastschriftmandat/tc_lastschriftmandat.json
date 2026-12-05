@@ -1,0 +1,217 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 09:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "kunde",
+  "status",
+  "mandatsreferenz",
+  "glaeubiger_id",
+  "email",
+  "column_break_1",
+  "kontoinhaber",
+  "iban_endung",
+  "erteilt_am",
+  "bestaetigt_am",
+  "letzter_einzug",
+  "aufbewahren_bis",
+  "revolut_section",
+  "link_schluessel",
+  "link_gueltig_bis",
+  "revolut_kunde",
+  "column_break_2",
+  "revolut_auftrag",
+  "revolut_zahlungsmittel",
+  "pruefbetrag_erstattet",
+  "letzter_fehler"
+ ],
+ "fields": [
+  {
+   "fieldname": "kunde",
+   "fieldtype": "Link",
+   "label": "Kunde",
+   "options": "Customer",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Angefragt\nErteilt\nAktiv\nFehlgeschlagen\nWiderrufen\nErsetzt",
+   "default": "Angefragt",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "mandatsreferenz",
+   "fieldtype": "Data",
+   "label": "Mandatsreferenz",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "glaeubiger_id",
+   "fieldtype": "Data",
+   "label": "Gläubiger-ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "E-Mail für Link und Bestätigung",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "kontoinhaber",
+   "fieldtype": "Data",
+   "label": "Kontoinhaber",
+   "read_only": 1
+  },
+  {
+   "fieldname": "iban_endung",
+   "fieldtype": "Data",
+   "label": "IBAN (letzte vier Stellen)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "erteilt_am",
+   "fieldtype": "Datetime",
+   "label": "Erteilt am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bestaetigt_am",
+   "fieldtype": "Datetime",
+   "label": "Bestätigung versendet am",
+   "read_only": 1
+  },
+  {
+   "fieldname": "letzter_einzug",
+   "fieldtype": "Date",
+   "label": "Letzter Einzug",
+   "read_only": 1
+  },
+  {
+   "fieldname": "aufbewahren_bis",
+   "fieldtype": "Date",
+   "label": "Aufbewahren bis",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revolut_section",
+   "fieldtype": "Section Break",
+   "label": "Revolut",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "link_schluessel",
+   "fieldtype": "Data",
+   "label": "Schlüssel des Links",
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "link_gueltig_bis",
+   "fieldtype": "Date",
+   "label": "Link gültig bis",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revolut_kunde",
+   "fieldtype": "Data",
+   "label": "Revolut-Kunde",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revolut_auftrag",
+   "fieldtype": "Data",
+   "label": "Revolut-Auftrag der Erteilung",
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "revolut_zahlungsmittel",
+   "fieldtype": "Data",
+   "label": "Gespeichertes Zahlungsmittel",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pruefbetrag_erstattet",
+   "fieldtype": "Check",
+   "label": "Betrag der Erteilung erstattet",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "letzter_fehler",
+   "fieldtype": "Small Text",
+   "label": "Letzter Fehler",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 09:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Lastschriftmandat",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Buchhaltung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "Mandatsverzeichnis der SEPA-Lastschrift (Revolut). Den Status setzt nur das System; Aufbewahrung bis mindestens 14 Monate nach dem letzten Einzug.",
+ "autoname": "format:MAN-{#####}",
+ "title_field": "kunde",
+ "show_title_field_in_link": 1
+}
