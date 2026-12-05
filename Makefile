@@ -38,6 +38,7 @@ site: up ## Site mit ERPNext anlegen (überspringt, wenn sie besteht)
 		if ! bench --site $(SITE) list-apps | grep -q "^$$app "; then \
 			bench --site $(SITE) install-app $$app || exit 1; fi; done'
 	$(EXEC) bench --site $(SITE) migrate
+	$(EXEC) bench --site $(SITE) execute tc_backoffice.einrichtung.einrichten
 	$(EXEC) bench --site $(SITE) set-config developer_mode 1
 	$(EXEC) bench --site $(SITE) clear-cache
 	@echo "Bereit: http://localhost:$${TC_PORT:-8080} (Administrator / $(ADMIN_PASSWORD))"
