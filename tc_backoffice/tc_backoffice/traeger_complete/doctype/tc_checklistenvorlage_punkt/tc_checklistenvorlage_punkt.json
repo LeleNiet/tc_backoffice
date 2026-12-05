@@ -1,0 +1,67 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 17:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "bereich",
+  "aufgabe_eintritt",
+  "aufgabe_austritt",
+  "verantwortlich",
+  "frist_austritt_tage"
+ ],
+ "fields": [
+  {
+   "fieldname": "bereich",
+   "fieldtype": "Select",
+   "label": "Bereich",
+   "options": "Vertrag und Personal\nDatenschutz und Belehrungen\nGeräte und Schlüssel\nKonten und Zugänge\nÜbergabe",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "aufgabe_eintritt",
+   "fieldtype": "Small Text",
+   "label": "Beim Eintritt",
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "Leer = nur beim Austritt."
+  },
+  {
+   "fieldname": "aufgabe_austritt",
+   "fieldtype": "Small Text",
+   "label": "Beim Austritt",
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "Rückgabe, Sperre oder Abschluss. Leer = beim Austritt nichts zu tun."
+  },
+  {
+   "fieldname": "verantwortlich",
+   "fieldtype": "Link",
+   "label": "Verantwortlich",
+   "options": "Role",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "frist_austritt_tage",
+   "fieldtype": "Int",
+   "label": "Frist beim Austritt (Tage nach dem Austrittsdatum)",
+   "default": "0"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 17:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Checklistenvorlage Punkt",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1
+}

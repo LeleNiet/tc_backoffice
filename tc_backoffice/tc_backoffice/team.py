@@ -1,8 +1,12 @@
 """BO-19: Ein- und Austritt (Plan, Team: Ein- und Austritt).
 
-Eintritt: Wird ein Mitarbeiter angelegt, entsteht die Checkliste „Eintritt“ mit allen Zugängen
+Eintritt: Wird ein Mitarbeiter angelegt, entsteht die Checkliste „Eintritt“ aus den Vorlagen
 seiner Rollenprofile. Das Frappe-Konto entsteht automatisch ab einer einstellbaren Zahl von
 Werktagen vor dem Startdatum (Vorgabe 5), mit den Rollenprofilen der Stelle.
+
+Checklisten: Vorlagen je Rolle (TC Checklistenvorlage) ergeben beim Eintritt die persönliche
+Checkliste, die je Person angepasst wird. Beim Austritt wird genau diese Liste rückwärts
+durchgegangen, dazu kommen die allgemeinen Austrittspunkte der Vorlagen.
 
 Austritt: Sobald am Mitarbeiter ein Austrittsdatum steht, entsteht die Checkliste „Austritt“.
 Am Stichtag wird das Frappe-Konto deaktiviert, beim Speichern sofort oder durch den täglichen Lauf.
@@ -98,41 +102,101 @@ def checkliste(employee: str, art: str):
 
 
 def checkliste_anlegen(employee, art: str):
-	"""Checkliste aus den aktiven Zugängen, die für die Rollenprofile des Mitarbeiters gelten."""
-	profile = rollenprofile_fuer(employee)
-	stichtag = getdate(employee.date_of_joining if art == "Eintritt" else employee.relieving_date)
+	"""Persönliche Checkliste anlegen; die Punkte füllt `fuellen` beim Speichern."""
 	doc = frappe.new_doc(CHECKLISTE)
+	doc.update({"art": art, "mitarbeiter": employee.name})
+	doc.insert(ignore_permissions=True)
+	return doc
+
+
+def vorlagen_fuer(profile: list[str]) -> list[str]:
+	"""Aktive Vorlagen: zuerst die für alle, dann je Rolle in der Reihenfolge der Profile."""
+	alle = frappe.get_all("TC Checklistenvorlage", filters={"aktiv": 1, "fuer_alle": 1}, order_by="name asc", pluck="name")
+	je_rolle = []
+	for profil in profile:
+		je_rolle += frappe.get_all("TC Checklistenvorlage", filters={"aktiv": 1, "fuer_alle": 0, "rollenprofil": profil}, pluck="name")
+	return list(dict.fromkeys(alle + je_rolle))
+
+
+def fuellen(doc):
+	"""Kopf und Punkte einer neuen Checkliste.
+
+	Eintritt: die Punkte „beim Eintritt“ aller Vorlagen der Person (für alle und je Rolle).
+	Austritt: jeder Punkt der persönlichen Eintritts-Checkliste mit seiner Aufgabe beim Austritt
+	(eigene Punkte ohne solche Aufgabe als „Rückgängig machen: …“), dazu die Punkte der Vorlagen,
+	die es nur beim Austritt gibt. Ohne Eintritts-Checkliste alle Austrittspunkte der Vorlagen.
+	"""
+	employee = frappe.get_doc("Employee", doc.mitarbeiter)
+	profile = rollenprofile_fuer(employee)
+	vorlagen = vorlagen_fuer(profile)
+	eintritt = doc.art == "Eintritt"
+	stichtag = employee.date_of_joining if eintritt else employee.relieving_date
+	stichtag = getdate(stichtag) if stichtag else None
 	doc.update(
 		{
-			"art": art,
-			"mitarbeiter": employee.name,
 			"stichtag": stichtag,
 			"konto": employee.user_id,
 			"rollenprofile": ", ".join(profile),
+			"vorlagen": ", ".join(vorlagen),
 			"betreiber_stufe": betreiber_stufe(profile),
 		}
 	)
 	doc.append(
 		"punkte",
-		{"aufgabe": KONTO_ANLEGEN if art == "Eintritt" else KONTO_SPERREN, "verantwortlich": IT, "automatisch": 1, "faellig": stichtag},
+		{
+			"bereich": "Konten und Zugänge",
+			"aufgabe": KONTO_ANLEGEN if eintritt else KONTO_SPERREN,
+			"verantwortlich": IT,
+			"automatisch": 1,
+			"faellig": stichtag,
+		},
 	)
-	feld = "bei_eintritt" if art == "Eintritt" else "bei_austritt"
-	for name in frappe.get_all("TC Zugang", filters={"aktiv": 1, feld: 1}, order_by="reihenfolge asc, name asc", pluck="name"):
-		zugang = frappe.get_doc("TC Zugang", name)
-		nur_fuer = {z.rollenprofil for z in zugang.rollenprofile}
-		if nur_fuer and not nur_fuer & set(profile):
-			continue
-		doc.append(
-			"punkte",
-			{
-				"zugang": zugang.name,
-				"aufgabe": zugang.aufgabe_eintritt if art == "Eintritt" else zugang.aufgabe_austritt,
-				"verantwortlich": zugang.verantwortlich,
-				"faellig": stichtag if art == "Eintritt" else add_days(stichtag, zugang.frist_tage or 0),
-			},
-		)
-	doc.insert(ignore_permissions=True)
-	return doc
+	gesehen = set()
+
+	def anhaengen(punkt: dict, frist: int = 0):
+		if punkt["aufgabe"] in gesehen:
+			return
+		gesehen.add(punkt["aufgabe"])
+		faellig = add_days(stichtag, frist) if stichtag else None
+		doc.append("punkte", {**punkt, "faellig": faellig})
+
+	quelle = None if eintritt else checkliste(employee.name, "Eintritt")
+	if quelle:
+		doc.eintritt = quelle.name
+		for p in quelle.punkte:
+			if p.automatisch:
+				continue
+			aufgabe = p.aufgabe_austritt or (None if p.vorlage else _("Rückgängig machen: {0}").format(p.aufgabe))
+			if not aufgabe:
+				continue
+			anhaengen(
+				{
+					"bereich": p.bereich,
+					"aufgabe": aufgabe,
+					"verantwortlich": p.verantwortlich,
+					"vorlage": p.vorlage,
+					"bemerkung": None if p.erledigt else _("Beim Eintritt nicht erledigt."),
+				},
+				p.frist_austritt_tage or 0,
+			)
+	for name in vorlagen:
+		for p in frappe.get_doc("TC Checklistenvorlage", name).punkte:
+			if eintritt and p.aufgabe_eintritt:
+				anhaengen(
+					{
+						"bereich": p.bereich,
+						"aufgabe": p.aufgabe_eintritt,
+						"aufgabe_austritt": p.aufgabe_austritt,
+						"frist_austritt_tage": p.frist_austritt_tage,
+						"verantwortlich": p.verantwortlich,
+						"vorlage": name,
+					}
+				)
+			elif not eintritt and p.aufgabe_austritt and (not quelle or not p.aufgabe_eintritt):
+				anhaengen(
+					{"bereich": p.bereich, "aufgabe": p.aufgabe_austritt, "verantwortlich": p.verantwortlich, "vorlage": name},
+					p.frist_austritt_tage or 0,
+				)
 
 
 def _automatisch(doc, erledigt: bool = False, bemerkung: str | None = None, konto: str | None = None):

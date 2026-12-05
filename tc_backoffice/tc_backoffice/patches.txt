@@ -4,3 +4,4 @@
 tc_backoffice.patches.pakete_eine_maske
 tc_backoffice.patches.ki_werte_wie_produkt
 tc_backoffice.patches.kennzahlen_im_block
+tc_backoffice.patches.checklistenvorlagen

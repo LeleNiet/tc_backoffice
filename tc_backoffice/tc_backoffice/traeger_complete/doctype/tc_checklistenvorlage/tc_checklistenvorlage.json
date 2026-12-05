@@ -1,0 +1,123 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 17:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "vorlage",
+  "fuer_alle",
+  "rollenprofil",
+  "column_break_1",
+  "aktiv",
+  "beschreibung",
+  "punkte_section",
+  "punkte"
+ ],
+ "fields": [
+  {
+   "fieldname": "vorlage",
+   "fieldtype": "Data",
+   "label": "Vorlage",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "fuer_alle",
+   "fieldtype": "Check",
+   "label": "Für alle Mitarbeitenden",
+   "in_list_view": 1,
+   "description": "Gilt für jede Person, zusätzlich zu den Vorlagen ihrer Rollen."
+  },
+  {
+   "fieldname": "rollenprofil",
+   "fieldtype": "Link",
+   "label": "Rolle (Rollenprofil)",
+   "options": "Role Profile",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "depends_on": "eval:!doc.fuer_alle",
+   "mandatory_depends_on": "eval:!doc.fuer_alle",
+   "description": "Wer dieses Rollenprofil hat, bekommt diese Punkte. Mehrere Rollen je Person werden zusammengeführt."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "aktiv",
+   "fieldtype": "Check",
+   "label": "Aktiv",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "beschreibung",
+   "fieldtype": "Small Text",
+   "label": "Beschreibung"
+  },
+  {
+   "fieldname": "punkte_section",
+   "fieldtype": "Section Break",
+   "label": "Punkte",
+   "description": "Beim Eintritt entsteht daraus die persönliche Checkliste, die je Person angepasst werden kann. Beim Austritt wird genau diese Liste rückwärts durchgegangen."
+  },
+  {
+   "fieldname": "punkte",
+   "fieldtype": "Table",
+   "label": "Punkte",
+   "options": "TC Checklistenvorlage Punkt"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 17:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Checklistenvorlage",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC HR",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "vorlage",
+ "sort_order": "ASC",
+ "states": [],
+ "autoname": "field:vorlage",
+ "track_changes": 1,
+ "title_field": "vorlage",
+ "description": "Vorlage je Rolle für die Checklisten beim Ein- und Austritt."
+}

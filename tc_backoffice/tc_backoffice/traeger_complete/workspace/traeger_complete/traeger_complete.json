@@ -192,8 +192,8 @@
    "color": "Grey"
   },
   {
-   "label": "Zugänge",
-   "link_to": "TC Zugang",
+   "label": "Checklisten-Vorlagen",
+   "link_to": "TC Checklistenvorlage",
    "type": "DocType",
    "doc_view": "List",
    "color": "Grey"

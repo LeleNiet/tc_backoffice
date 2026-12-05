@@ -6,12 +6,15 @@
  "engine": "InnoDB",
  "field_order": [
   "erledigt",
+  "bereich",
   "aufgabe",
   "verantwortlich",
   "faellig",
   "bemerkung",
   "column_break_1",
-  "zugang",
+  "aufgabe_austritt",
+  "frist_austritt_tage",
+  "vorlage",
   "automatisch",
   "erledigt_von",
   "erledigt_am"
@@ -25,12 +28,20 @@
    "columns": 1
   },
   {
+   "fieldname": "bereich",
+   "fieldtype": "Select",
+   "label": "Bereich",
+   "options": "Vertrag und Personal\nDatenschutz und Belehrungen\nGeräte und Schlüssel\nKonten und Zugänge\nÜbergabe",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
    "fieldname": "aufgabe",
    "fieldtype": "Small Text",
    "label": "Aufgabe",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 4
+   "columns": 3
   },
   {
    "fieldname": "verantwortlich",
@@ -52,17 +63,29 @@
    "fieldtype": "Small Text",
    "label": "Bemerkung",
    "in_list_view": 1,
-   "columns": 2
+   "columns": 1
   },
   {
    "fieldname": "column_break_1",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "zugang",
+   "fieldname": "aufgabe_austritt",
+   "fieldtype": "Small Text",
+   "label": "Beim Austritt",
+   "description": "Nur in der Eintritts-Checkliste: was beim Austritt rückgängig zu machen ist. Leer bei eigenen Punkten = „Rückgängig machen: …“."
+  },
+  {
+   "fieldname": "frist_austritt_tage",
+   "fieldtype": "Int",
+   "label": "Frist beim Austritt (Tage)",
+   "default": "0"
+  },
+  {
+   "fieldname": "vorlage",
    "fieldtype": "Link",
-   "label": "Zugang",
-   "options": "TC Zugang",
+   "label": "Aus Vorlage",
+   "options": "TC Checklistenvorlage",
    "read_only": 1
   },
   {
@@ -87,7 +110,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 04:00:00",
+ "modified": "2026-12-05 17:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Zugangscheckliste Punkt",
