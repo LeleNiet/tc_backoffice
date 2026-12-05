@@ -13,6 +13,8 @@ class TCEinstellungen(Document):
 			frappe.throw(_("Der Nachlass muss zwischen 0 und unter 100 % liegen."))
 		if (self.jahresvertrag_monate or 0) < 1:
 			frappe.throw(_("Die Laufzeit des Jahresvertrags muss mindestens einen Monat betragen."))
+		if (self.jahresvertrag_verlaengerung or 0) < 0:
+			frappe.throw(_("Die Verlängerung des Jahresvertrags darf nicht negativ sein."))
 		if (self.rechnung_obergrenze or 0) <= 0:
 			frappe.throw(_("Die Obergrenze je Rechnung muss größer als 0 sein."))
 		if not 0 <= (self.abweichung_vormonat or 0) <= 1000:
@@ -21,13 +23,25 @@ class TCEinstellungen(Document):
 			frappe.throw(_("Die erste Debitorennummer muss im DATEV-Bereich 10000 bis 69999 liegen."))
 		if self.revolut_lastschrift_aktiv and not self.revolut_aktiv:
 			frappe.throw(_("Die Lastschrift setzt die Anbindung an Revolut voraus."))
-
+		# BO-17: Belege enthalten Geschäftsdaten, verarbeitet wird nur in der EU.
+		if not ki_region_in_eu(self.ki_region):
+			frappe.throw(
+				_("Die KI darf nur in einer EU-Region laufen (z. B. eu-central-1, eu, europe-west3).")
+			)
+		if (self.beleg_toleranz or 0) < 0:
+			frappe.throw(_("Die Rundungstoleranz darf nicht negativ sein."))
 
 	def _vorgaben_fuer_neue_felder(self):
 		"""Felder, die nach dem ersten Speichern hinzukamen, haben in der Datenbank noch keinen Wert."""
 		for feld in self.meta.fields:
 			if feld.default and feld.reqd and self.get(feld.fieldname) in (None, ""):
 				self.set(feld.fieldname, frappe.utils.cast(feld.fieldtype, feld.default))
+
+
+def ki_region_in_eu(region: str | None) -> bool:
+	"""EU-Regionen von Bedrock (eu-…) und Vertex (eu, europe-…)."""
+	region = (region or "").strip().lower()
+	return region == "eu" or region.startswith(("eu-", "europe-"))
 
 
 def einstellungen() -> "TCEinstellungen":
