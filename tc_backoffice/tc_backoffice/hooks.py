@@ -51,10 +51,23 @@ doc_events = {
 		"before_validate": "tc_backoffice.abo.rechnung_vor_pruefung",
 		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
 	},
+	# BO-17: Die Automatik bucht nie; Eingangsrechnungen aus Belegen nur nach Prüfung.
+	"*": {"before_submit": "tc_backoffice.bank_belege.freigabe.nie_automatisch_buchen"},
+	"Purchase Invoice": {
+		"before_submit": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_freigeben",
+		"on_submit": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_gebucht",
+		"on_cancel": "tc_backoffice.bank_belege.freigabe.eingangsrechnung_storniert",
+	},
+	"Bank Transaction": {"on_submit": "tc_backoffice.bank_belege.zuordnung.nach_einreichen"},
+	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
 }
 
 # BO-07: Standard-Knöpfe „Kündigen“ und „Neu starten“ am Abo ausblenden, eigener Knopf „Kündigen“
-doctype_js = {"Subscription": "public/js/abo.js"}
+# BO-17: Bank Transaction
+doctype_js = {
+	"Subscription": "public/js/abo.js",
+	"Bank Transaction": "public/js/bank_transaction.js",
+}
 
 scheduler_events = {
 	"cron": {
@@ -68,4 +81,6 @@ scheduler_events = {
 		# BO-07: Jahresverträge verlängern oder in den Monatsvertrag wechseln
 		"tc_backoffice.abo.jahresvertraege_verlaengern",
 	],
+	# BO-17: Umsätze und Belege von Revolut
+	"hourly": ["tc_backoffice.bank_belege.revolut.abrufen"],
 }
