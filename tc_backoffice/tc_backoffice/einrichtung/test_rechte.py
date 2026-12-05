@@ -161,6 +161,29 @@ class TestRechte(IntegrationTestCase):
 		self.assertNotIn("Insights User", frappe.get_roles(self.ma))
 		self.assertFalse(sichtbar(self.ma))
 
+	def test_app_umschalter(self):
+		from tc_backoffice.einrichtung.oberflaeche import apps_liste
+
+		apps = apps_liste()
+		self.assertEqual(
+			[a["name"] for a in apps],
+			["erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate", "insights"],
+		)
+		titel = {a["name"]: a["title"] for a in apps}
+		self.assertEqual(titel["erpnext"], "ERP")
+		self.assertEqual(titel["hrms"], "Personalwesen")
+		self.assertEqual(titel["tc_backoffice"], "App Control")
+		logos = {a["name"]: a["logo"] for a in apps}
+		self.assertTrue(logos["sipgate"].endswith("/kachel-sipgate.svg"))
+		self.assertTrue(logos["working_time"].endswith("/kachel-arbeitszeit.svg"))
+		self.assertEqual(frappe.get_hooks("override_whitelisted_methods")["frappe.apps.get_apps"][-1],
+			"tc_backoffice.einrichtung.oberflaeche.apps_liste")
+		frappe.set_user(self.ma)
+		try:
+			self.assertNotIn("insights", [a["name"] for a in apps_liste()])
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_kacheln(self):
 		from frappe.boot import get_app_data
 
