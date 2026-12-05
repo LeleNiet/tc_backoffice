@@ -80,6 +80,19 @@ class TestApps(IntegrationTestCase):
 			for team in apps.HD_DEMO_TEAMS:
 				self.assertFalse(frappe.db.exists("HD Team", team))
 
+	def test_helpdesk_ohne_einfuehrung(self):
+		"""Die englische Einführung „Getting started“ von Helpdesk ist für alle erledigt, andere Apps bleiben."""
+		status = frappe.parse_json(frappe.db.get_value("User", "Administrator", "onboarding_status"))
+		schritte = {s["name"]: s["completed"] for s in status[apps.HD_EINFUEHRUNG]}
+		self.assertEqual(set(schritte), set(apps.HD_EINFUEHRUNG_SCHRITTE))
+		self.assertTrue(all(schritte.values()))
+		neu = apps._hd_einfuehrung_status('{"frappecrm_onboarding_status": [{"name": "x", "completed": false}]}')
+		self.assertEqual(neu["frappecrm_onboarding_status"], [{"name": "x", "completed": False}])
+		self.assertTrue(all(s["completed"] for s in neu[apps.HD_EINFUEHRUNG]))
+		konto = frappe.new_doc("User")
+		apps.hd_einfuehrung_aus(konto)
+		self.assertTrue(all(s["completed"] for s in frappe.parse_json(konto.onboarding_status)[apps.HD_EINFUEHRUNG]))
+
 	def _insights_quelle(self):
 		if not frappe.db.exists("DocType", "Insights Query"):
 			self.skipTest("Insights nicht installiert")

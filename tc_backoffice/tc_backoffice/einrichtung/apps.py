@@ -118,6 +118,21 @@ DASHBOARDS = {
 
 
 HD_PORTALROLLEN = ("HD Customer", "HD Customer Manager")
+# Englische Einführung „Getting started“ von Helpdesk (frappe-ui, je Person in User.onboarding_status).
+# Schritte wie in helpdesk/desk/src/components/layouts/Sidebar.vue; fehlt ein Name, zeigt Helpdesk ihn offen.
+HD_EINFUEHRUNG = "helpdesk_onboarding_status"
+HD_EINFUEHRUNG_SCHRITTE = (
+	"setup_email_account",
+	"invite_agents",
+	"setup_sla",
+	"create_first_ticket",
+	"assign_to_agent",
+	"reply_on_ticket",
+	"comment_on_ticket",
+	"first_article",
+	"add_invite_contact",
+	"explore_customer_portal",
+)
 
 
 def einrichten():
@@ -350,7 +365,31 @@ def _helpdesk():
 		"HD Article", filters={"title": HD_DEMO_ARTIKEL, "owner": "Administrator", "status": ["!=", "Archived"]}, pluck="name"
 	):
 		frappe.db.set_value("HD Article", artikel, "status", "Archived")
+	for nutzer in frappe.get_all("User", filters={"user_type": "System User"}, pluck="name"):
+		_hd_einfuehrung_erledigt(nutzer)
 	_hd_feiertage()
+
+
+def hd_einfuehrung_aus(doc, method=None):
+	"""Neue Konten (User.before_insert) beginnen ohne die englische Einführung von Helpdesk."""
+	doc.onboarding_status = frappe.as_json(_hd_einfuehrung_status(doc.get("onboarding_status")), indent=None)
+
+
+def _hd_einfuehrung_erledigt(nutzer: str):
+	alt = frappe.db.get_value("User", nutzer, "onboarding_status")
+	neu = frappe.as_json(_hd_einfuehrung_status(alt), indent=None)
+	if neu != alt:
+		frappe.db.set_value("User", nutzer, "onboarding_status", neu, update_modified=False)
+
+
+def _hd_einfuehrung_status(wert) -> dict:
+	"""Alle Schritte der Einführung als erledigt; andere Apps im selben Feld bleiben unberührt."""
+	status = frappe.parse_json(wert) if wert else {}
+	status = status if isinstance(status, dict) else {}
+	namen = list(HD_EINFUEHRUNG_SCHRITTE)
+	namen += [s.get("name") for s in status.get(HD_EINFUEHRUNG) or [] if isinstance(s, dict) and s.get("name") not in namen]
+	status[HD_EINFUEHRUNG] = [{"name": n, "completed": True} for n in namen if n]
+	return status
 
 
 def _hd_feiertage():

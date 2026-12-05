@@ -151,6 +151,8 @@ doc_events = {
 	"Communication": {"after_insert": "tc_backoffice.bank_belege.mail.mail_eingegangen"},
 	# BO-19: Checklisten und Frappe-Konto beim Ein- und Austritt
 	"Employee": {"on_update": "tc_backoffice.team.mitarbeiter_gespeichert"},
+	# Neue Konten ohne die englische Einführung „Getting started“ von Helpdesk
+	"User": {"before_insert": "tc_backoffice.einrichtung.apps.hd_einfuehrung_aus"},
 }
 
 # BO-07: Standard-Knöpfe „Kündigen“ und „Neu starten“ am Abo ausblenden, eigener Knopf „Kündigen“
