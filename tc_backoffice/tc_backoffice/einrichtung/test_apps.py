@@ -55,14 +55,12 @@ class TestApps(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_single_value("Passkey Settings", "passkey_allow_first_enrollment_on_external_login"), 0)
 
 	def test_zwei_faktor_ausser_im_entwicklermodus(self):
-		alt = frappe.conf.get("developer_mode")
-		try:
-			frappe.conf.developer_mode = 1
+		from unittest import mock
+
+		with mock.patch.dict(frappe.conf, {"developer_mode": 1}):
 			self.assertFalse(apps.zwei_faktor_erzwingen())
-			frappe.conf.developer_mode = 0
+		with mock.patch.dict(frappe.conf, {"developer_mode": 0}):
 			self.assertTrue(apps.zwei_faktor_erzwingen())
-		finally:
-			frappe.conf.developer_mode = alt
 
 	def test_raven_kanal(self):
 		if frappe.db.exists("DocType", "Raven Channel"):
