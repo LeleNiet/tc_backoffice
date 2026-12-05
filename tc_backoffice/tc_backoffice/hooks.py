@@ -72,6 +72,8 @@ doc_events = {
 			"tc_backoffice.abrechnung.rechnung_vorbereiten",
 		],
 		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
+		# BO-24: gebuchte Rechnung als PDF ans Produkt
+		"on_submit": "tc_backoffice.rechnungsablage.rechnung_gebucht",
 		"after_einvoice_generation": "tc_backoffice.rechnung.zahlung.einvoice_ergaenzen",
 	},
 	# BO-10: Zahlung hebt Zahlungsverzug auf
@@ -116,6 +118,8 @@ scheduler_events = {
 		"tc_backoffice.wechsel.vertragsende_pruefen",
 		# BO-11: ab dem 2. Werktag Verbrauchszeilen an die Entwürfe des Vormonats
 		"tc_backoffice.abrechnung.monatslauf",
+		# BO-24: Rechnungen, die noch nicht im Produkt liegen
+		"tc_backoffice.rechnungsablage.nachholen",
 		# BO-15: Zahlungserinnerung, 1. und 2. Mahnung, danach Vorschlag „nur lesen“
 		"tc_backoffice.mahnung.mahnlauf",
 	],

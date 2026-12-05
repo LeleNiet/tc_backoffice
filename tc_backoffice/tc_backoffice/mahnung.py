@@ -120,6 +120,14 @@ def mahnung_anlegen(rechnung: str, stufe: int, heute=None) -> str:
 	doc.income_account = art_doc.income_account
 	doc.cost_center = art_doc.cost_center
 	doc.contact_email = si.contact_email or frappe.db.get_value("Customer", si.customer, "email_id")
+	# Die Rechnung trägt die Systemsprache (oft „en“); gibt es dafür keinen Mahntext, gilt der
+	# Standardtext der Mahnart, statt die Mahnung ohne Text anzulegen.
+	if doc.language and not frappe.db.exists(
+		"Dunning Letter Text", {"parent": art, "language": doc.language}
+	):
+		doc.language = frappe.db.get_value(
+			"Dunning Letter Text", {"parent": art, "is_default_language": 1}, "language"
+		)
 	doc.get_dunning_letter_text()
 	doc.flags.ignore_permissions = True
 	doc.insert()
