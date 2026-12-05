@@ -24,8 +24,9 @@ class TCEinstellungen(Document):
 		if self.revolut_lastschrift_aktiv and not self.revolut_aktiv:
 			frappe.throw(_("Die Lastschrift setzt die Anbindung an Revolut voraus."))
 		self._lastschrift()
-		# BO-17: Belege enthalten Geschäftsdaten, verarbeitet wird nur in der EU.
-		if not ki_region_in_eu(self.ki_region):
+		# BO-17: Belege enthalten Geschäftsdaten, verarbeitet wird bei Bedrock und Vertex nur in der EU.
+		# Die Claude API (Entscheidung 5.12.2026) dient nur dem Test mit Testdaten.
+		if self.ki_anbieter != "Claude API" and not ki_region_in_eu(self.ki_region):
 			frappe.throw(
 				_("Die KI darf nur in einer EU-Region laufen (z. B. eu-central-1, eu, europe-west3).")
 			)

@@ -88,11 +88,27 @@ class KIFehler(Exception):
 	pass
 
 
+def modell(e) -> str:
+	"""Modellname je Anbieter: Bedrock mit Vorsatz „anthropic.“, die anderen ohne."""
+	name = (e.ki_modell or "").strip().removeprefix("anthropic.")
+	return f"anthropic.{name}" if e.ki_anbieter == "Amazon Bedrock" else name
+
+
 def _client(e):
-	"""Client des Anbieters mit EU-Region. Kein direkter Aufruf der Claude-API (keine EU-Wahl)."""
+	"""Client des Anbieters. Claude API nur zum Test (Entscheidung 5.12.2026); Bedrock und Vertex nur
+	mit EU-Region."""
+	geheim = e.get_password("ki_zugang_schluessel", raise_exception=False)
+	if e.ki_anbieter == "Claude API":
+		from tc_backoffice import geheimnis
+
+		schluessel = geheim or geheimnis.lesen("anthropic_schluessel")
+		if not schluessel:
+			raise KIFehler(_("Für die Claude API fehlt der Schlüssel (TC_ANTHROPIC_SCHLUESSEL)."))
+		from anthropic import Anthropic
+
+		return Anthropic(api_key=schluessel)
 	if not ki_region_in_eu(e.ki_region):
 		raise KIFehler(_("Region {0} liegt nicht in der EU.").format(e.ki_region))
-	geheim = e.get_password("ki_zugang_schluessel", raise_exception=False)
 	if e.ki_anbieter == "Amazon Bedrock":
 		from anthropic import AnthropicBedrockMantle
 
@@ -130,7 +146,7 @@ def auslesen(dateiname: str, daten: bytes) -> dict:
 	if not e.ki_aktiv:
 		raise KIFehler(_("Das KI-Auslesen ist in den TC Einstellungen ausgeschaltet."))
 	antwort = _client(e).messages.create(
-		model=e.ki_modell,
+		model=modell(e),
 		max_tokens=8000,
 		system=ANWEISUNG,
 		messages=[
