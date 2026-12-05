@@ -14,6 +14,7 @@ from tc_backoffice.einrichtung import (
 	grunddaten,
 	lastschrift,
 	mahnung,
+	navigation,
 	nummernkreise,
 	oberflaeche,
 	produkt,
@@ -33,6 +34,7 @@ def einrichten():
 	grunddaten.einrichten()
 	rechte.einrichten()
 	oberflaeche.einrichten()
+	navigation.einrichten()
 	vertrieb.einrichten()
 	produkt.einrichten()
 	bank_belege.einrichten()
