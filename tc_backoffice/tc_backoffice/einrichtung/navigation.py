@@ -11,6 +11,8 @@ auch nach einer Aktualisierung gilt. Was ein Workspace Manager im Desk zusätzli
 oder umsortiert hat, bleibt stehen; neue Einträge einer App kommen sichtbar ans Ende.
 """
 
+import json
+
 import frappe
 
 # App -> Einträge der Leiste (Name des Sidebars), die für alle ausgeblendet sind.
@@ -143,11 +145,18 @@ def _abdruck(soll: dict, doc: dict) -> dict:
 	"""Was die Datei festlegt, in vergleichbarer Form (nur die Felder der Datei, Zahlen und leere Werte vereinheitlicht)."""
 
 	def wert(v):
-		if v in (None, ""):
+		# Leer, 0 und None gelten gleich (Frappe speichert eine leere Zahl als 0 oder gar nicht)
+		if v in (None, "", 0):
 			return ""
 		if isinstance(v, bool | int | float):
 			return float(v)
-		return str(v)
+		v = str(v)
+		if v[:1] in "[{":
+			try:  # JSON-Felder (Inhalt des Workspace) inhaltlich vergleichen, nicht nach Schreibweise
+				return json.dumps(json.loads(v), sort_keys=True, ensure_ascii=False)
+			except ValueError:
+				pass
+		return v
 
 	abdruck = {}
 	for feld, v in soll.items():
