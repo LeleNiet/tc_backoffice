@@ -14,7 +14,7 @@ from frappe import _
 from frappe.utils import add_days, flt, getdate, nowdate
 
 from tc_backoffice.einrichtung.grunddaten import PAKET_ARTIKEL, PREISLISTE
-from tc_backoffice.einrichtung.vertrieb import DEAL_STUFEN, LEAD_STUFEN
+from tc_backoffice.einrichtung.vertrieb import DEAL_STUFEN, LEAD_STUFEN, STUFEN, kanban_spalten
 
 QUALI = ["tc_teilnehmer_ca", "tc_azav_pilot", "tc_entscheider", "tc_zeitrahmen"]
 LEAD_PFLICHT = {
@@ -88,6 +88,14 @@ def _pflicht(doc, regeln):
 	fehlend = _fehlende(doc, regeln[stufe])
 	if fehlend:
 		frappe.throw(_("Für die Stufe „{0}“ fehlen: {1}").format(stufe, ", ".join(fehlend)), title=_("Pflichtfelder"))
+
+
+def ansicht_vor_speichern(doc, method=None):
+	"""CRM View Settings.before_save: Die Pipeline zeigt genau die eigenen Stufen, jede in ihrer Farbe.
+	Sonst färbt die CRM-Oberfläche die Spalten der Reihe nach, und „Gewonnen“ steht rot da."""
+	if doc.get("type") != "kanban" or doc.get("dt") not in STUFEN or (doc.get("column_field") or "status") != "status":
+		return
+	doc.kanban_columns = frappe.as_json(kanban_spalten(doc.dt, frappe.parse_json(doc.kanban_columns or "[]")), indent=None)
 
 
 # --- Lead ---------------------------------------------------------------------------------

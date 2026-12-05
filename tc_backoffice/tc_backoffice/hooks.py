@@ -90,6 +90,8 @@ doc_events = {
 		"on_update": "tc_backoffice.rechnung.zahlung.einstellungen_uebernehmen",
 	},
 	# BO-05: Vertrieb in Frappe CRM, Kontakte im Helpdesk
+	# Pipeline im CRM: Spalten sind die eigenen Stufen in ihren Farben
+	"CRM View Settings": {"before_save": "tc_backoffice.vertrieb.ansicht_vor_speichern"},
 	"CRM Lead": {
 		"before_insert": "tc_backoffice.vertrieb.lead_vor_anlage",
 		"validate": "tc_backoffice.vertrieb.lead_pruefen",

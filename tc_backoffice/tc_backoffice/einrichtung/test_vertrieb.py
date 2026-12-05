@@ -281,6 +281,58 @@ class TestVertrieb(IntegrationTestCase):
 		umwandeln = {f["fieldname"] for t in get_fields_layout("CRM Deal", "Required Fields") for a in t["sections"] for s in a["columns"] for f in s["fields"]}
 		self.assertEqual(set(vertrieb.DEAL_PFLICHT["Termin"]) - umwandeln, set())
 
+	def test_pipeline_zeigt_jede_stufe_in_ihrer_farbe(self):
+		"""Rückmeldung 6.12.2026: „Gewonnen“ war rot, „Vertrag“ grün. Ohne gespeicherte Ansicht färbt das CRM die Spalten
+		der Reihe nach. Deshalb gibt es je Belegart eine Ansicht für alle, mit den eigenen Stufen und ihren Farben."""
+		from crm.api.views import get_views
+
+		farben = {"CRM Lead": {"Neu": "gray", "Nicht erreicht": "orange", "Qualifiziert": "green", "Aussortiert": "red"}}
+		farben["CRM Deal"] = {"Termin": "gray", "Demo": "blue", "Vertrag": "orange", "Gewonnen": "green", "Verloren": "red"}
+		for doctype, soll in farben.items():
+			stufen = frappe.get_all(f"{doctype} Status", fields=["name", "color"], order_by="position")
+			self.assertEqual({s.name: s.color for s in stufen}, soll, doctype)
+			fuer_alle = frappe.get_all("CRM View Settings", filters={"dt": doctype, "type": "kanban", "is_standard": 1, "user": ""}, fields=["name", "kanban_columns", "column_field"])
+			self.assertEqual(len(fuer_alle), 1, doctype)
+			self.assertEqual(fuer_alle[0].column_field, "status")
+			spalten = frappe.parse_json(fuer_alle[0].kanban_columns)
+			self.assertEqual([(s["name"], s["color"]) for s in spalten], list(soll.items()), doctype)
+		# Jede Person im Vertrieb bekommt diese Ansicht, auch ohne eigene Einstellung
+		frappe.set_user(person("ae", "TC Vertrieb (AE)"))
+		try:
+			sicht = [v for v in get_views("CRM Deal") if v.get("type") == "kanban" and v.get("is_standard")]
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(len(sicht), 1)
+		self.assertEqual({s["name"]: s["color"] for s in frappe.parse_json(sicht[0]["kanban_columns"])}, farben["CRM Deal"])
+		# Zweiter Lauf legt nichts doppelt an
+		ev.einrichten()
+		self.assertEqual(frappe.db.count("CRM View Settings", {"dt": "CRM Deal", "type": "kanban", "is_standard": 1, "user": ""}), 1)
+
+	def test_eigene_ansicht_behaelt_stufen_und_farben(self):
+		"""Speichert jemand im CRM eine eigene Kanban-Ansicht, bleiben Reihenfolge, Stufen und Farben die der Pipeline.
+		Eigene Angaben je Spalte (hier: eingeklappt) bleiben erhalten; Ansichten nach einem anderen Feld bleiben unberührt."""
+		nutzer = person("ae", "TC Vertrieb (AE)")
+		alt = [{"name": "Gewonnen", "color": "red", "collapsed": True}, {"name": "Won", "color": "green"}, {"name": "Termin"}]
+		werte = {"doctype": "CRM View Settings", "label": "Meine Pipeline", "type": "kanban", "dt": "CRM Deal", "route_name": "Deals", "user": nutzer}
+		eigene = frappe.get_doc({**werte, "column_field": "status", "kanban_columns": frappe.as_json(alt)}).insert(ignore_permissions=True)
+		spalten = frappe.parse_json(eigene.kanban_columns)
+		self.assertEqual([(s["name"], s["color"]) for s in spalten], [(n, f) for n, _a, f, _w in ev.DEAL_STUFEN])
+		self.assertTrue(next(s for s in spalten if s["name"] == "Gewonnen").get("collapsed"))
+		andere = frappe.get_doc({**werte, "label": "Nach Paket", "column_field": "tc_paket", "kanban_columns": frappe.as_json(alt)}).insert(ignore_permissions=True)
+		self.assertEqual(frappe.parse_json(andere.kanban_columns), alt)
+		eigene.delete(ignore_permissions=True)
+		andere.delete(ignore_permissions=True)
+
+	def test_texte_des_crm_auf_deutsch(self):
+		"""Frappe CRM liefert „Warscheinlichkeit“ und lässt „Primary email“ englisch. Eigene Übersetzungen gehen vor."""
+		from frappe.translate import get_all_translations
+
+		texte = get_all_translations("de")
+		self.assertEqual(texte.get("Probability"), "Wahrscheinlichkeit")
+		self.assertEqual(texte.get("Primary email"), "E-Mail")
+		for quelle, ziel in ev.UEBERSETZUNGEN.items():
+			self.assertEqual(texte.get(quelle), ziel, quelle)
+
 	def test_helpdesk_kunde_und_kontakt(self):
 		kunde = frappe.get_doc({"doctype": "Customer", "customer_name": "Testträger Helpdesk", "customer_type": "Company"}).insert(ignore_permissions=True)
 		hd = frappe.db.get_value("HD Customer", {"erpnext_customer": kunde.name}, "name")

@@ -312,9 +312,9 @@ Jede Person hat ein Rollenprofil in Frappe. Die Betreiber-Plattform behält ihre
 | Technik und Betrieb | Leo, Simon | System Manager (eigenes Admin-Konto, getrennt vom Alltagskonto), Custom-App, Schnittstellen, Plattform voll | – |
 | Onboarding und Support | Leo, Simon | Kunden, Kontakte, Projekte, Tickets voll; Vertrag, Paket, Nutzung, Zahlungsstatus lesen; Support-Zugriff beim Träger anfragen | Preise ändern |
 | Buchhaltung | offen (ein Gründer) | Rechnungen, Gutschriften, Zahlungen, Mahnwesen, DATEV, Eingangsrechnungen | Preisliste ändern, eigene Zahlungsläufe allein freigeben |
-| Vertrieb (AE) | die zwei Vertriebs-Gründer | alle Leads, Deals, Kunden; Angebote aus der Preisliste; Rechnungen und Zahlungsstatus eigener Kunden lesen | Preise ändern, Rechnungen buchen, Mandanten anlegen, ändern oder löschen, Massenexport |
-| SDR | geplant 1 bis 2 | eigene Leads und Deals bis „Termin“, alle Leads lesen | Angebote, Rechnungen, Kunden ändern, Export |
-| Geschäftsführung | alle vier Gründer | Kennzahlen, Freigaben (Sperre, Löschung, Gutschrift ab Schwelle), Preisliste ändern mit zweiter Person, Rabatt am Abo setzen | – |
+| Vertrieb (AE) | die zwei Vertriebs-Gründer | eigene Leads und Deals, alle Kunden (Entscheidung 5.12.2026, abweichend vom ersten Plan „alle Leads, Deals“: Frappe CRM öffnet fremde Leads und Deals nur über eine Rolle, die auch die Einstellungen des CRM freigibt; die Geschäftsführung sieht alle); Angebote aus der Preisliste; Rechnungen und Zahlungsstatus eigener Kunden lesen | Preise ändern, Rechnungen buchen, Mandanten anlegen, ändern oder löschen, Massenexport |
+| SDR | geplant 1 bis 2 | eigene Leads und Deals bis „Termin“ (Entscheidung 5.12.2026: fremde Leads liest der SDR nicht, Grund wie beim Vertrieb) | Angebote, Rechnungen, Kunden ändern, Export |
+| Geschäftsführung | alle vier Gründer | Kennzahlen, Freigaben (Sperre, Löschung, Gutschrift ab 500 € netto durch eine zweite Person, bestätigt am 5.12.2026), Preisliste ändern mit zweiter Person, Rabatt am Abo setzen | – |
 | HR | offen (ein Gründer) | Mitarbeitende, Urlaub, Ein- und Austritt | Diagnosen oder Atteste ablegen |
 | Mitarbeitende | alle | eigener Datensatz, Urlaub, Auslagen, Zeiten | fremde Personaldaten |
 | Steuerberater | extern | nur DATEV-Export, bei Bedarf befristet lesend auf Buchhaltung | Schreiben |

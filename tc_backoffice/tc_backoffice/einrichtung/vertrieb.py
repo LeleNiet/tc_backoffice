@@ -13,10 +13,11 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 # Preise in der Preisliste stehen). Lead-Stufen im Lead, ab „Termin“ ein Deal. Es gibt nur diese Stufen:
 # Die englischen Standardstufen von Frappe CRM werden entfernt, sonst ließen sich die Pflichtfelder umgehen.
 # „Aussortiert“ schließt einen Lead ab (mit Grund), wie „Verloren“ den Deal.
+# Farben nach der Bedeutung der Stufe: grau = Anfang, blau = in Arbeit, orange = wartet, grün = gut, rot = beendet.
 LEAD_STUFEN = [
 	("Neu", "Open", "gray"),
-	("Nicht erreicht", "On Hold", "pink"),
-	("Qualifiziert", "Ongoing", "blue"),
+	("Nicht erreicht", "On Hold", "orange"),
+	("Qualifiziert", "Ongoing", "green"),
 	("Aussortiert", "Lost", "red"),
 ]
 DEAL_STUFEN = [
@@ -26,6 +27,7 @@ DEAL_STUFEN = [
 	("Gewonnen", "Won", "green", 100),
 	("Verloren", "Lost", "red", 0),
 ]
+STUFEN = {"CRM Lead": LEAD_STUFEN, "CRM Deal": DEAL_STUFEN}
 # Wohin Leads und Deals aus entfernten Stufen umziehen. „Won“ wird nicht „Gewonnen“: Nur der Wechsel auf
 # „Gewonnen“ prüft die Pflichtfelder und legt Kunde, Abo und Mandant an, den holt der Vertrieb nach.
 LEAD_UMZUG = {
@@ -170,6 +172,23 @@ MASKEN = {
 	],
 }
 
+# Karten der Pipeline: Titel und Felder je Karte (wie die Vorgabe von Frappe CRM, beim Deal mit Monatswert und
+# nächstem Schritt statt Jahresumsatz)
+KANBAN = {
+	"CRM Lead": ("lead_name", ["organization", "email", "mobile_no", "_assign", "modified"]),
+	"CRM Deal": ("organization", ["tc_monatswert", "next_step", "tc_naechster_schritt_datum", "_assign", "modified"]),
+}
+
+# Deutsche Texte, die der Übersetzung von Frappe CRM fehlen oder dort falsch geschrieben sind
+UEBERSETZUNGEN = {
+	"Probability": "Wahrscheinlichkeit",
+	"Primary email": "E-Mail",
+	"Primary mobile no": "Mobilnummer",
+	"Primary phone": "Telefon",
+	"Kanban settings": "Kanban-Einstellungen",
+	"No Title": "Ohne Titel",
+}
+
 PROJEKTVORLAGEN = {
 	"Onboarding Start leer": [
 		"Einladung der Geschäftsführung prüfen",
@@ -210,6 +229,8 @@ def einrichten():
 	_stufen()
 	_listen()
 	_masken()
+	_ansichten()
+	_uebersetzungen()
 	_webformular()
 	_skript()
 	_projektvorlagen()
@@ -291,6 +312,59 @@ def _nur_eigene(doctype: str, namen: list):
 		except frappe.LinkExistsError:
 			frappe.db.rollback(save_point="tc_loeschen")
 			frappe.clear_messages()
+
+
+def kanban_spalten(doctype: str, vorhandene=None) -> list:
+	"""Spalten der Pipeline: die eigenen Stufen in ihrer Reihenfolge und mit ihrer Farbe. Was die Ansicht je Spalte
+	sonst gespeichert hat (Reihenfolge der Karten), bleibt."""
+	alt = {s.get("name"): s for s in vorhandene or [] if isinstance(s, dict)}
+	return [{**alt.get(name, {}), "name": name, "color": farbe} for name, _art, farbe, *_rest in STUFEN[doctype]]
+
+
+def _ansichten():
+	"""Pipeline (Kanban) von Leads und Deals mit den Farben der Stufen.
+
+	Ohne gespeicherte Ansicht färbt die CRM-Oberfläche die Spalten der Reihe nach aus ihrer Palette (die vierte
+	Spalte rot, also „Gewonnen“ rot). Deshalb gibt es je Belegart eine Standardansicht für alle (ohne Benutzer);
+	Ansichten einzelner Personen bekommen dieselben Spalten beim Speichern (vertrieb.ansicht_vor_speichern)."""
+	from tc_backoffice.vertrieb import ansicht_vor_speichern
+
+	for doctype, (titel, felder) in KANBAN.items():
+		standard = frappe.get_all("CRM View Settings", filters={"dt": doctype, "type": "kanban", "is_standard": 1}, fields=["name", "user"])
+		if not any(not v.user for v in standard):
+			ansicht = frappe.get_doc(
+				{
+					"doctype": "CRM View Settings",
+					"label": "Kanban",
+					"type": "kanban",
+					"dt": doctype,
+					"route_name": doctype.removeprefix("CRM ") + "s",
+					"is_standard": 1,
+					"column_field": "status",
+					"title_field": titel,
+					"kanban_fields": json.dumps(felder),
+					"kanban_columns": json.dumps(kanban_spalten(doctype)),
+					"filters": "{}",
+					"order_by": "modified desc",
+					"columns": "[]",
+					"rows": "[]",
+				}
+			).insert(ignore_permissions=True)
+			# Für alle heißt im CRM: Benutzer ist die leere Zeichenkette (Frappe speichert ein leeres Link-Feld sonst als NULL)
+			ansicht.db_set("user", "", update_modified=False)
+		# Vorhandene Ansichten (auch eigene der Personen) auf die Stufen und ihre Farben bringen
+		for name in frappe.get_all("CRM View Settings", filters={"dt": doctype, "type": "kanban"}, pluck="name"):
+			doc = frappe.get_doc("CRM View Settings", name)
+			vorher = doc.kanban_columns
+			ansicht_vor_speichern(doc)
+			if doc.kanban_columns != vorher:
+				doc.db_set("kanban_columns", doc.kanban_columns, update_modified=False)
+
+
+def _uebersetzungen():
+	from tc_backoffice.einrichtung.plattform import titel_uebersetzen
+
+	titel_uebersetzen(UEBERSETZUNGEN)
 
 
 def _masken():
