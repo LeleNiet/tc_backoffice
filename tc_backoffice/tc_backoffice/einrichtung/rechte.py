@@ -178,11 +178,18 @@ def _berichte():
 		if not frappe.db.exists("Report", bericht):
 			continue
 		doc = frappe.get_doc("Report", bericht)
-		fehlend = [r for r in rollen if r not in {x.role for x in doc.roles}]
-		if fehlend:
-			for r in fehlend:
-				doc.append("roles", {"role": r})
-			doc.save(ignore_permissions=True)
+		vorhanden = {x.role for x in doc.roles}
+		# Standardberichte lassen sich ohne Entwicklermodus nicht speichern (auf den Servern aus),
+		# daher die Rollenzeilen direkt anlegen statt doc.save().
+		for r in rollen:
+			if r in vorhanden:
+				continue
+			zeile = frappe.new_doc("Has Role", parent_doc=doc, parentfield="roles")
+			zeile.role = r
+			zeile.idx = len(doc.roles) + 1
+			zeile.db_insert()
+			doc.roles.append(zeile)
+		frappe.clear_cache(doctype="Report")
 
 
 def _modulprofil():

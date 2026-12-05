@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -126,6 +127,17 @@ class TestRechte(IntegrationTestCase):
 		self.assertFalse(darf(self.stb, "Customer", "write"))
 		self.assertIn("TC Steuerberater", [r.role for r in frappe.get_doc("Report", "DATEV").roles])
 
+	def test_bericht_rolle_ohne_entwicklermodus(self):
+		# Auf den Servern ist der Entwicklermodus aus; Standardberichte lassen sich dann nicht speichern.
+		from tc_backoffice.einrichtung import rechte
+
+		frappe.db.delete("Has Role", {"parenttype": "Report", "parent": "DATEV", "role": "TC Steuerberater"})
+		with patch.dict(frappe.conf, {"developer_mode": 0}):
+			rechte._berichte()
+			rechte._berichte()
+		rollen = [r.role for r in frappe.get_doc("Report", "DATEV").roles]
+		self.assertEqual(rollen.count("TC Steuerberater"), 1)
+
 	def test_hr_und_mitarbeitende_ohne_buchhaltung(self):
 		self.assertTrue(darf(self.hr, "Employee", "write"))
 		for user in (self.hr, self.ma):
@@ -142,6 +154,7 @@ class TestRechte(IntegrationTestCase):
 		# Logo mit dunklem Schriftzug (weißer Grund); Dunkelmodus und Suche regelt kopfzeile.css
 		for single in ("Website Settings", "Navbar Settings"):
 			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/logo-waagerecht-hell.svg"))
+		self.assertTrue(frappe.db.get_single_value("Website Settings", "splash_image").endswith("/logo-gestapelt-hell.svg"))
 
 	def test_insights_kachel_nur_mit_recht(self):
 		from frappe.boot import get_app_data

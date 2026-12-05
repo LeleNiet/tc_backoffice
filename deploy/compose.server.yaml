@@ -99,6 +99,7 @@ services:
       - "443:443/udp"
     environment:
       TC_DOMAIN: ${TC_DOMAIN:?TC_DOMAIN fehlt}
+      TC_WEITERE_ADRESSEN: ${TC_WEITERE_ADRESSEN:-}
       TC_ERLAUBTE_NETZE: ${TC_ERLAUBTE_NETZE:-0.0.0.0/0 ::/0}
       TC_ACME_MAIL: ${TC_ACME_MAIL:?TC_ACME_MAIL fehlt}
     volumes:
@@ -154,3 +155,6 @@ volumes:
 
 networks:
   tc:
+    # Mit IPv6 sieht Caddy die echte Adresse auch bei Zugriffen über IPv6 (sonst die des Docker-Proxys,
+    # und die IP-Freigabe sperrt alle IPv6-Zugriffe).
+    enable_ipv6: true

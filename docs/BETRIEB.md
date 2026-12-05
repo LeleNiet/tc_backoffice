@@ -33,7 +33,7 @@ Alle Geheimnisse liegen in 1Password (Tresor „Backoffice“) und auf dem Serve
 | `/etc/tc-backoffice/geheimnisse/sipgate_geheimnis`, `graph_geheimnis` | sipgate, Microsoft Graph |
 | `/etc/tc-backoffice/geheimnisse/anthropic_schluessel` | Claude API (nur test-office, nur Testdaten; Produktion mit EU-Anbieter) |
 | `/etc/tc-backoffice/sicherung.env` | `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE`, `TC_RESTIC_ZWEITE`, `TC_RESTIC_ZWEITE_PASSWORT_DATEI`, `TC_SICHERUNG_PUSH_URL`, `TC_SITE`, `TC_COMPOSE` |
-| `/etc/tc-backoffice/server.env` | `TC_SITE`, `TC_DOMAIN`, `TC_ACME_MAIL`, `TC_ERLAUBTE_NETZE`, `TC_IMAGE_DATEI=/etc/tc-backoffice/image.env`, `TC_RAUCHTEST_BENUTZER`, `TC_RAUCHTEST_PASSWORT` (Produktion: Konto ohne Rechte) |
+| `/etc/tc-backoffice/server.env` | `TC_SITE`, `TC_DOMAIN`, `TC_WEITERE_ADRESSEN` (frei lassbar, z. B. Übergangsadresse `<ip-mit-strichen>.sslip.io`), `TC_ACME_MAIL`, `TC_ERLAUBTE_NETZE`, `TC_IMAGE_DATEI=/etc/tc-backoffice/image.env`, `TC_RAUCHTEST_BENUTZER`, `TC_RAUCHTEST_PASSWORT` (Produktion: Konto ohne Rechte) |
 | `/etc/tc-backoffice/image.env` | `TC_IMAGE=ghcr.io/leleniet/tc_backoffice@sha256:…`, das laufende Image; schreibt `scripts/ausrollen.sh` |
 
 Zusätzlich offline (ausgedruckt im Tresor der Firma): das Passwort beider restic-Ablagen und der `encryption_key` aus `site_config.json`. Ohne den `encryption_key` sind nach einer Wiederherstellung alle in Frappe gespeicherten Passwörter und Schlüssel unlesbar; ohne das restic-Passwort ist die Sicherung wertlos.
@@ -48,7 +48,7 @@ Braucht Simons Ja je Server.
    - SSH (22) nur von den Adressen von Leo und Simon.
    - 80 und 443: office von überall, test-office nur aus den freigegebenen Netzen.
    - Sonst nichts eingehend. Die Hetzner-Firewall greift vor Docker; Docker umgeht die Firewall des Servers selbst.
-2. DNS: A- und AAAA-Eintrag auf den Server.
+2. DNS: A- und AAAA-Eintrag auf den Server, dazu `www.<Name>` (leitet auf den Namen ohne www).
 3. Repository nach `/opt/tc_backoffice` (Deploy-Schlüssel, nur lesen), dann `deploy/server/einrichten.sh office` (bzw. `test`).
 4. Geheimnisse und `server.env` füllen (siehe oben), `chmod 600`.
 5. Starten und Site anlegen:
