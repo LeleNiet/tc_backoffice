@@ -44,10 +44,10 @@ dc exec -T backend bench new-site "$TC_SITE" --mariadb-user-host-login-scope='%'
 if [ -n "$SICHERUNG" ]; then
   schritt="Sicherung des Vortags einspielen"; log "$schritt: $SICHERUNG"
   dc cp "$SICHERUNG/." backend:/tmp/sicherung
-  dc exec -T backend bash -c 'set -e; cd /tmp/sicherung
-    bench --site "$0" restore "$(ls *-database.sql.gz | head -1)" \
-      --with-public-files "$(ls *-files.tar | grep -v private | head -1)" \
-      --with-private-files "$(ls *-private-files.tar | head -1)" \
+  dc exec -T backend bash -c 'set -e; d=/tmp/sicherung
+    bench --site "$0" restore "$(ls "$d"/*-database.sql.gz | head -1)" \
+      --with-public-files "$(ls "$d"/*-files.tar | grep -v private-files | head -1)" \
+      --with-private-files "$(ls "$d"/*-private-files.tar | head -1)" \
       --db-root-username root --db-root-password "$1" --force' "$TC_SITE" "$TC_DB_ROOT_PASSWORD"
   bench_site set-admin-password "$ADMIN_PASSWORD"
 else

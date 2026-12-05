@@ -38,7 +38,7 @@ Mit Daten des Vortags: `make aktualisierungstest ALT=<Image> NEU=<Image> SICHERU
 
 `scripts/ausrollen.sh <Image>` (`make ausrollen NEU=…`) läuft dort, wo die Site läuft:
 
-1. Wartungsmodus an, Sicherung von Datenbank und Dateien nach `private/backups/vor-ausrollen-<Zeit>`.
+1. Wartungsmodus an, Sicherung von Datenbank und Dateien nach `private/vor-ausrollen/<Zeit>` (die letzten drei bleiben, `TC_SICHERUNGEN_BEHALTEN`).
 2. Neues Image starten, `bench migrate`, Rauchtest. In der Produktion liest der Rauchtest nur; mit `--schreiben` (Testumgebung) legt er Rechnung und Ticket an und nimmt beides zurück.
 3. Wartungsmodus aus, Rauchtest über HTTP, Meldung in Raven.
 

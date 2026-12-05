@@ -29,7 +29,10 @@ ALT=$(aktuelles_image)
 [ -n "$ALT" ] || { echo "Keine laufende Umgebung gefunden" >&2; exit 1; }
 if [ "$ALT" = "$NEU" ]; then log "Image $NEU läuft bereits"; exit 0; fi
 STAND=$(TZ=Europe/Berlin date +%Y%m%d-%H%M%S)
-ORDNER=/home/frappe/frappe-bench/sites/$TC_SITE/private/backups/vor-ausrollen-$STAND
+# Nicht unter private/backups: Frappe räumt dort Dateien auf und bricht an Unterordnern ab.
+ABLAGE=/home/frappe/frappe-bench/sites/$TC_SITE/private/vor-ausrollen
+ORDNER=$ABLAGE/$STAND
+BEHALTEN=${TC_SICHERUNGEN_BEHALTEN:-3}
 migriert=0
 schritt="Start"
 
@@ -43,10 +46,10 @@ ruecksprung() {
   starten "$ALT"
   if [ "$migriert" = 1 ]; then
     log "Datenbank wurde umgestellt: Sicherung $STAND einspielen"
-    dc exec -T backend bash -c 'set -e; cd "$0"
-      bench --site "$1" restore "$(ls *-database.sql.gz | head -1)" \
-        --with-public-files "$(ls *-files.tar | grep -v private | head -1)" \
-        --with-private-files "$(ls *-private-files.tar | head -1)" \
+    dc exec -T backend bash -c 'set -e; d="$0"
+      bench --site "$1" restore "$(ls "$d"/*-database.sql.gz | head -1)" \
+        --with-public-files "$(ls "$d"/*-files.tar | grep -v private-files | head -1)" \
+        --with-private-files "$(ls "$d"/*-private-files.tar | head -1)" \
         --db-root-username root --db-root-password "$2" --force' "$ORDNER" "$TC_SITE" "$TC_DB_ROOT_PASSWORD"
     local einspielen=$?
   else
@@ -87,5 +90,8 @@ fi
 
 trap - ERR
 festhalten "$NEU"
+# Nur die letzten Sicherungen vor einer Auslieferung bleiben hier; die dauerhafte Sicherung macht restic (BO-22).
+dc exec -T backend bash -c 'ls -1d "$0"/*/ | sort | head -n -"$1" | xargs -r rm -r --' "$ABLAGE" "$BEHALTEN" \
+  || log "Alte Sicherungen nicht aufgeräumt"
 raven "Backoffice: $NEU ausgeliefert (vorher $ALT), Sicherung $STAND, Rauchtest grün."
 log "Ausgeliefert: $NEU"
