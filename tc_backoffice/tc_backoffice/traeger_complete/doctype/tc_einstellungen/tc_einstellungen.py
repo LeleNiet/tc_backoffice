@@ -23,6 +23,7 @@ class TCEinstellungen(Document):
 			frappe.throw(_("Die erste Debitorennummer muss im DATEV-Bereich 10000 bis 69999 liegen."))
 		if self.revolut_lastschrift_aktiv and not self.revolut_aktiv:
 			frappe.throw(_("Die Lastschrift setzt die Anbindung an Revolut voraus."))
+		self._lastschrift()
 		# BO-17: Belege enthalten Geschäftsdaten, verarbeitet wird nur in der EU.
 		if not ki_region_in_eu(self.ki_region):
 			frappe.throw(
@@ -40,6 +41,20 @@ class TCEinstellungen(Document):
 		if (self.mahnung_abstand_tage or 0) < 1 or (self.mahnung_vorschlag_tage or 0) < 0:
 			frappe.throw(_("Der Abstand der Mahnstufen muss mindestens einen Tag betragen, der Vorschlag darf nicht davor liegen."))
 		self._buchbare_zeit()
+
+	def _lastschrift(self):
+		"""BO-16: Grenzen der Lastschrift über Revolut."""
+		if (self.mandat_aufbewahrung_monate or 0) < 14:
+			frappe.throw(_("Mandate sind mindestens 14 Monate nach dem letzten Einzug aufzubewahren."))
+		if (self.mandat_betrag or 0) <= 0:
+			frappe.throw(_("Der Betrag bei Erteilung des Mandats muss größer als 0 sein."))
+		if (self.mandat_link_gueltig_tage or 0) < 1:
+			frappe.throw(_("Der Link zum Mandat muss mindestens einen Tag gültig sein."))
+		for feld in ("lastschrift_gebuehr_prozent", "lastschrift_gebuehr_hoechstens", "lastschrift_gebuehr_fest"):
+			if (self.get(feld) or 0) < 0:
+				frappe.throw(_("{0} darf nicht negativ sein.").format(self.meta.get_label(feld)))
+		if self.revolut_merchant_url and not self.revolut_merchant_url.startswith("https://"):
+			frappe.throw(_("Die Adresse der Merchant API muss mit https:// beginnen."))
 
 	def _buchbare_zeit(self):
 		"""BO-18: buchbare Zeit für Termine als HH:MM, Beginn vor Ende."""

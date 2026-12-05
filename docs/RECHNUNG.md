@@ -11,7 +11,7 @@ Hook `after_einvoice_generation`.
 | Rechnungsformat | E-Rechnung | XRechnung (Standard) oder ZUGFeRD. Setzt das Profil der E-Rechnung (`XRECHNUNG` bzw. `EN 16931`). |
 | Leitweg-ID | E-Rechnung | Nur öffentliche Träger, mit Prüfziffer. Ist sie leer, ist die Debitorennummer die Käuferreferenz. |
 | Zahlungsweg | Träger Complete | Überweisung (Standard) oder Lastschrift (Feld aus BO-08). Setzt die Zahlungsbedingung „Überweisung“ bzw. „SEPA-Lastschrift“. |
-| Mandatsreferenz, IBAN des Mandats | Träger Complete | Füllt künftig das Mandatsverzeichnis (BO-16). Ohne Mandatsreferenz wird überwiesen. |
+| Mandatsreferenz, IBAN des Mandats | Träger Complete | Mandatsreferenz setzt das Mandatsverzeichnis (BO-16, `docs/LASTSCHRIFT.md`), sobald das Mandat aktiv ist. Ohne Mandatsreferenz wird überwiesen. Die volle IBAN kennt nur Revolut. |
 
 Profil und Käuferreferenz der App `eu_einvoice` sind am Kunden schreibgeschützt; sie folgen diesen Feldern.
 

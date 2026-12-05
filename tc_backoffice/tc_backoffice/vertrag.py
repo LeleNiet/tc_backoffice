@@ -455,6 +455,10 @@ def _gewonnen(vertrag):
 	frappe.db.set_value(
 		"Customer", kunde, {"tc_vertrag": vertrag.name, "tc_vertrag_fassungen": vertrag.fassungen}
 	)
+	# BO-16: Link zum Lastschriftmandat, wenn die Lastschrift eingeschaltet ist
+	from tc_backoffice.lastschrift import nach_unterschrift
+
+	nach_unterschrift(kunde, vertrag.unterzeichner_email)
 
 
 def _abgelehnt(vertrag, zeile, status: str):
