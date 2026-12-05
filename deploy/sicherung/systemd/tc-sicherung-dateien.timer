@@ -1,0 +1,11 @@
+# BO-22: Datenbank und Dateien täglich in der Nacht (vor dem nächtlichen Ausrollen um 3 Uhr)
+[Unit]
+Description=Sicherung Backoffice, Dateien täglich
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Europe/Berlin
+Persistent=true
+Unit=tc-sicherung@dateien.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,41 @@
+# BO-22 (Vorschlag aus dem Plan): kleiner eigener Server an einem anderen Hetzner-Standort.
+# Uptime Kuma überwacht office und test-office und alarmiert auch dann, wenn der Backoffice-Server
+# ganz ausfällt. rest-server nimmt die zweite Kopie der Sicherung nur an (--append-only): Vom
+# Backoffice-Server aus lässt sie sich weder löschen noch überschreiben; aufgeräumt wird hier.
+# Aufruf: docker compose -f deploy/ueberwachung/compose.yaml --env-file /etc/tc-ueberwachung/server.env up -d
+name: tc-ueberwachung
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.0.2@sha256:4c364ef96aaddac7ec4c85f5e5f31c3394d35f631381ccbbf93f18fd26ac7cba
+    volumes:
+      - kuma-daten:/app/data
+    restart: unless-stopped
+
+  rest-server:
+    image: restic/rest-server:0.14.0@sha256:d2aff06f47eb38637dff580c3e6bce4af98f386c396a25d32eb6727ec96214a5
+    environment:
+      # Zugang über .htpasswd im Datenordner (Benutzer „office“), nur Anhängen
+      OPTIONS: --append-only --private-repos
+    volumes:
+      - /srv/restic:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      TC_KUMA_DOMAIN: ${TC_KUMA_DOMAIN:?TC_KUMA_DOMAIN fehlt}
+      TC_RESTIC_DOMAIN: ${TC_RESTIC_DOMAIN:?TC_RESTIC_DOMAIN fehlt}
+      TC_ACME_MAIL: ${TC_ACME_MAIL:?TC_ACME_MAIL fehlt}
+      TC_RESTIC_NETZE: ${TC_RESTIC_NETZE:?Adressen des Backoffice-Servers fehlen}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+
+volumes:
+  kuma-daten:
+  caddy-data:

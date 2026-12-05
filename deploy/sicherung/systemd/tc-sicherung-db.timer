@@ -1,0 +1,12 @@
+# BO-22: Datenbank alle vier Stunden
+[Unit]
+Description=Sicherung Backoffice, Datenbank alle vier Stunden
+
+[Timer]
+OnCalendar=*-*-* 00/4:15:00 Europe/Berlin
+RandomizedDelaySec=5m
+Persistent=true
+Unit=tc-sicherung@db.service
+
+[Install]
+WantedBy=timers.target

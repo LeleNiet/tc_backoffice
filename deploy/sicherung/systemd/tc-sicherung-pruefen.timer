@@ -1,0 +1,11 @@
+# BO-22: Aufräumen nach Aufbewahrung und restic check, sonntags
+[Unit]
+Description=Sicherung Backoffice, wöchentliche Prüfung
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00 Europe/Berlin
+Persistent=true
+Unit=tc-sicherung@pruefen.service
+
+[Install]
+WantedBy=timers.target
