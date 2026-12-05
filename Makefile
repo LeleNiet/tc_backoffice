@@ -61,6 +61,8 @@ console: ## Python-Konsole der Site
 
 test: ## Tests der eigenen App (MODULE=… für ein Modul)
 	$(EXEC) bench --site $(SITE) set-config allow_tests 1
+	@# Frappe lässt je Stunde nur 60 neue Konten zu; wiederholte Testläufe überschreiten das (nur Test-Site).
+	$(EXEC) bench --site $(SITE) set-config -p throttle_user_limit 100000
 	$(EXEC) bench --site $(SITE) run-tests --app tc_backoffice $(if $(MODULE),--module $(MODULE),)
 
 sim-test: ## Tests des Produkt-Simulators (ohne Docker)
