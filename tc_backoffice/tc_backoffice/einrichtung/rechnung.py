@@ -16,9 +16,10 @@ from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen im
 DRUCKVORLAGE = "TC Rechnung"
 BANKKONTO = "Geschäftskonto"
 ZAHLUNGSBEDINGUNG = {UEBERWEISUNG: "Überweisung", LASTSCHRIFT: "SEPA-Lastschrift"}
+ZAHLUNGSART = {UEBERWEISUNG: "Überweisung", LASTSCHRIFT: "SEPA-Lastschrift"}
 # Codes aus UNTDID 4461 (Zahlungsart) und UN/ECE Rec. 20 (Einheit), Listen der App eu_einvoice
 ZAHLART_LISTE = "urn:cef.eu:names:identifier:Payment"
-ZAHLART_CODE = {UEBERWEISUNG: "58", LASTSCHRIFT: "59"}
+ZAHLART_CODE = {ZAHLUNGSART[UEBERWEISUNG]: "58", ZAHLUNGSART[LASTSCHRIFT]: "59"}
 EINHEIT_LISTE = "urn:cef.eu:names:identifier:Unit"
 EINHEIT_CODE = {"Monat": "MON", "UE": "C62", "Nos": "C62"}
 
@@ -57,15 +58,6 @@ def _felder():
 					"fieldtype": "Data",
 					"insert_after": "tc_rechnungsformat",
 					"description": "Nur öffentliche Träger. Leer: Die Kundennummer ist die Käuferreferenz.",
-				},
-				{
-					"fieldname": "tc_zahlungsweg",
-					"label": "Zahlungsweg",
-					"fieldtype": "Select",
-					"options": f"{UEBERWEISUNG}\n{LASTSCHRIFT}",
-					"default": UEBERWEISUNG,
-					"reqd": 1,
-					"insert_after": "payment_terms",
 				},
 				{
 					"fieldname": "tc_mandatsreferenz",
@@ -191,7 +183,7 @@ def bankkonto_abgleichen(e=None):
 
 def _zahlungsarten():
 	hauptbuch = _bank_konto_hauptbuch()
-	for art in (UEBERWEISUNG, LASTSCHRIFT):
+	for art in ZAHLUNGSART.values():
 		if not frappe.db.exists("Mode of Payment", art):
 			frappe.get_doc({"doctype": "Mode of Payment", "mode_of_payment": art, "type": "Bank"}).insert(
 				ignore_permissions=True
@@ -219,7 +211,7 @@ def _zahlungsbedingungen():
 					"invoice_portion": 100,
 					"due_date_based_on": "Day(s) after invoice date",
 					"credit_days": tage[art],
-					"mode_of_payment": art,
+					"mode_of_payment": ZAHLUNGSART[art],
 				}
 			).insert(ignore_permissions=True)
 		frappe.get_doc(
@@ -232,7 +224,7 @@ def _zahlungsbedingungen():
 						"invoice_portion": 100,
 						"due_date_based_on": "Day(s) after invoice date",
 						"credit_days": tage[art],
-						"mode_of_payment": art,
+						"mode_of_payment": ZAHLUNGSART[art],
 					}
 				],
 			}

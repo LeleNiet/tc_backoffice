@@ -21,7 +21,8 @@ from tc_backoffice.rechnung.pruefziffern import glaeubiger_id_gueltig, iban_guel
 from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import einstellungen
 
 UEBERWEISUNG = "Überweisung"
-LASTSCHRIFT = "SEPA-Lastschrift"
+# Werte des Feldes tc_zahlungsweg am Kunden (angelegt in BO-08, einrichtung/produkt.py)
+LASTSCHRIFT = "Lastschrift"
 MINDEST_VORLAUF = 2
 
 

@@ -19,6 +19,7 @@
   "bundesland_sitz",
   "dienste_tab",
   "produkt_aktiv",
+  "produkt_url",
   "documenso_aktiv",
   "revolut_aktiv",
   "revolut_lastschrift_aktiv",
@@ -131,6 +132,13 @@
    "fieldtype": "Check",
    "label": "Schnittstelle zum Produkt",
    "default": "0"
+  },
+  {
+   "fieldname": "produkt_url",
+   "fieldtype": "Data",
+   "label": "Adresse der Schnittstelle des Produkts",
+   "description": "z. B. https://app.traeger-complete.de/api/betreiber/v1. Der Schlüssel kommt aus dem Container, nie aus der Datenbank.",
+   "depends_on": "produkt_aktiv"
   },
   {
    "fieldname": "documenso_aktiv",

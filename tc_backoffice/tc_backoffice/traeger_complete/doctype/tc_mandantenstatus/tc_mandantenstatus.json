@@ -1,0 +1,238 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:30:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "kunde",
+  "kundennummer",
+  "kurzname",
+  "mandant_id",
+  "column_break_1",
+  "zustand",
+  "grund",
+  "laufzeit_ende",
+  "einrichtung_abschnitt",
+  "einrichtung_stand",
+  "einrichtung_schritt",
+  "einladung",
+  "erste_ue_am",
+  "paket_abschnitt",
+  "paket",
+  "paket_seit",
+  "naechstes_paket",
+  "naechstes_ab",
+  "column_break_2",
+  "mitarbeitende",
+  "teilnehmende",
+  "standorte_anzahl",
+  "standorte_abschnitt",
+  "standorte",
+  "abgleich_abschnitt",
+  "geaendert_am",
+  "abgeglichen_am"
+ ],
+ "fields": [
+  {
+   "fieldname": "kunde",
+   "fieldtype": "Link",
+   "label": "Kunde",
+   "options": "Customer",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kundennummer",
+   "fieldtype": "Data",
+   "label": "Kundennummer",
+   "reqd": 1,
+   "unique": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "kurzname",
+   "fieldtype": "Data",
+   "label": "Kurzname"
+  },
+  {
+   "fieldname": "mandant_id",
+   "fieldtype": "Data",
+   "label": "Mandanten-ID"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zustand",
+   "fieldtype": "Select",
+   "label": "Zustand",
+   "options": "\naktiv\nnur_lesen\ngesperrt\ntest",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "grund",
+   "fieldtype": "Select",
+   "label": "Grund",
+   "options": "\nzahlungsverzug\nvertragsende"
+  },
+  {
+   "fieldname": "laufzeit_ende",
+   "fieldtype": "Date",
+   "label": "Laufzeitende"
+  },
+  {
+   "fieldname": "einrichtung_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Einrichtung"
+  },
+  {
+   "fieldname": "einrichtung_stand",
+   "fieldtype": "Select",
+   "label": "Einrichtungsstand",
+   "options": "\neingeladen\nlaeuft\nabgeschlossen",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "einrichtung_schritt",
+   "fieldtype": "Data",
+   "label": "Schritt"
+  },
+  {
+   "fieldname": "einladung",
+   "fieldtype": "Select",
+   "label": "Einladung",
+   "options": "\noffen\nangenommen"
+  },
+  {
+   "fieldname": "erste_ue_am",
+   "fieldtype": "Date",
+   "label": "Erste UE am"
+  },
+  {
+   "fieldname": "paket_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Paket und Zahlen"
+  },
+  {
+   "fieldname": "paket",
+   "fieldtype": "Select",
+   "label": "Paket",
+   "options": "\nbasic\npremium\nultra",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "paket_seit",
+   "fieldtype": "Date",
+   "label": "Paket seit"
+  },
+  {
+   "fieldname": "naechstes_paket",
+   "fieldtype": "Select",
+   "label": "Nächstes Paket",
+   "options": "\nbasic\npremium\nultra"
+  },
+  {
+   "fieldname": "naechstes_ab",
+   "fieldtype": "Date",
+   "label": "Nächstes Paket ab"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mitarbeitende",
+   "fieldtype": "Int",
+   "label": "Mitarbeitende"
+  },
+  {
+   "fieldname": "teilnehmende",
+   "fieldtype": "Int",
+   "label": "Teilnehmende"
+  },
+  {
+   "fieldname": "standorte_anzahl",
+   "fieldtype": "Int",
+   "label": "Standorte"
+  },
+  {
+   "fieldname": "standorte_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Standorte"
+  },
+  {
+   "fieldname": "standorte",
+   "fieldtype": "Table",
+   "label": "Standorte",
+   "options": "TC Mandantenstandort"
+  },
+  {
+   "fieldname": "abgleich_abschnitt",
+   "fieldtype": "Section Break",
+   "label": "Abgleich"
+  },
+  {
+   "fieldname": "geaendert_am",
+   "fieldtype": "Datetime",
+   "label": "Im Produkt geändert am"
+  },
+  {
+   "fieldname": "abgeglichen_am",
+   "fieldtype": "Datetime",
+   "label": "Abgeglichen am"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:30:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Mandantenstatus",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Vertrieb",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "TC Buchhaltung",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:kundennummer",
+ "title_field": "kunde",
+ "description": "Zustand eines Mandanten im Produkt, laufend abgeglichen. Wird nur vom Abgleich geschrieben."
+}

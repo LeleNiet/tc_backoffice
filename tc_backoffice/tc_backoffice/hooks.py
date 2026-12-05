@@ -7,13 +7,13 @@ app_license = "mit"
 
 required_apps = ["frappe/erpnext"]
 
-# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk. Der Workspace entsteht in BO-04.
+# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk; führt in den Workspace „Träger Complete“.
 add_to_apps_screen = [
 	{
 		"name": "tc_backoffice",
 		"logo": "/assets/tc_backoffice/images/marke/app-symbol.svg",
 		"title": "Träger Complete",
-		"route": "/app/traeger-complete",
+		"route": "/desk/traeger-complete",
 	}
 ]
 
@@ -25,7 +25,11 @@ doc_events = {
 			"tc_backoffice.einrichtung.debitoren.vergeben",
 			"tc_backoffice.rechnung.formate.kunde_pruefen",
 			"tc_backoffice.rechnung.zahlung.kunde_zahlungsweg",
-		]
+		],
+		# BO-05: HD-Kunde zu jedem Kunden
+		"on_update": "tc_backoffice.support.kunde_abgleichen",
+		# BO-09: Stand des Mandanten beim Öffnen auffrischen
+		"onload": "tc_backoffice.abgleich.kunde_geoeffnet",
 	},
 	# BO-06: Lastschrift und Einzugstag vor der Prüfung der E-Rechnung festhalten; die E-Rechnung über
 	# den öffentlichen Hook der App eu_einvoice ergänzen
@@ -38,6 +42,28 @@ doc_events = {
 		"validate": "tc_backoffice.rechnung.zahlung.einstellungen_pruefen",
 		"on_update": "tc_backoffice.rechnung.zahlung.einstellungen_uebernehmen",
 	},
+	# BO-05: Vertrieb in Frappe CRM, Kontakte im Helpdesk
+	"CRM Lead": {
+		"before_insert": "tc_backoffice.vertrieb.lead_vor_anlage",
+		"validate": "tc_backoffice.vertrieb.lead_pruefen",
+		"after_insert": "tc_backoffice.vertrieb.lead_nach_anlage",
+		"on_update": "tc_backoffice.vertrieb.lead_geaendert",
+	},
+	"CRM Deal": {
+		"validate": "tc_backoffice.vertrieb.deal_pruefen",
+		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
+	},
+	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
+}
+
+scheduler_events = {
+	"cron": {
+		# BO-08: fällige Aufträge an das Produkt
+		"* * * * *": ["tc_backoffice.produkt.auftraege_abarbeiten"],
+		# BO-09: Abgleich aller Mandanten
+		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
+	},
+	"daily": ["tc_backoffice.abgleich.tagesstand"],
 }
 
 # BO-06: Zahlungsblock und GiroCode für die Druckvorlage „TC Rechnung“
