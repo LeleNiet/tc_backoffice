@@ -1,54 +1,20 @@
-/* App Control (Wunsch Nutzer 5.12.2026): Pakete als umrandete Karten in der Farbe ihres Pakets und
-   leicht farbiger Hintergrund der Startseite. Nur Farbwerte von Frappe, Akzente wie die Karten der Startseite. */
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
-	--paket: var(--blue-500, #2563eb);
-	position: relative;
-	margin: 0 8px 4px;
-	padding: 20px 16px 8px;
-	flex: 1 1 0;
-	max-width: none;
-	border: 1px solid color-mix(in srgb, var(--paket) 35%, var(--border-color));
-	border-radius: 12px;
-	background: color-mix(in srgb, var(--paket) 5%, var(--card-bg, var(--bg-color)));
-	overflow: hidden;
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname="premium_spalte"] {
-	--paket: var(--purple-500, #7c3aed);
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname="ultra_spalte"] {
-	--paket: var(--orange-500, #d97706);
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"]::before {
-	content: "";
-	position: absolute;
-	inset: 0 0 auto 0;
-	height: 4px;
-	background: var(--paket);
-}
-[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] > .column-label {
-	color: var(--paket);
-	font-size: var(--text-lg, 16px);
-	font-weight: 600;
-}
+/* App Control (Wunsch Nutzer 5.12.2026): Basic, Premium und Ultra je in einem umrandeten Feld nebeneinander,
+   ruhig wie die Karten von ERPNext: neutrale Fläche, grauer Rand, Felder im Standard von Frappe. */
 [data-fieldname="pakete_section"] .section-body {
 	flex-wrap: nowrap;
+	gap: 16px;
 }
-
-/* Startseite von App Control: ganze Fläche leicht getönt, Karten und Kennzahlen heben sich ab. */
-body[data-route="Workspaces/Traeger Complete"],
-body[data-route="Workspaces/Traeger Complete"] .page-container,
-body[data-route="Workspaces/Traeger Complete"] .layout-main-section,
-body[data-route="Workspaces/Traeger Complete"] .page-head {
-	background: color-mix(in srgb, var(--blue-500, #2563eb) 5%, var(--bg-color));
+[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
+	flex: 1 1 0;
+	max-width: none;
+	padding: 16px 16px 4px;
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md, 8px);
+	background: var(--card-bg, var(--bg-color));
 }
-body[data-route="Workspaces/Traeger Complete"] .custom-block-widget-box {
-	background: transparent;
-	border-color: transparent;
-	box-shadow: none;
-}
-[data-theme="dark"] body[data-route="Workspaces/Traeger Complete"],
-[data-theme="dark"] body[data-route="Workspaces/Traeger Complete"] .page-container,
-[data-theme="dark"] body[data-route="Workspaces/Traeger Complete"] .layout-main-section,
-[data-theme="dark"] body[data-route="Workspaces/Traeger Complete"] .page-head {
-	background: color-mix(in srgb, var(--blue-500, #2563eb) 9%, var(--bg-color));
+[data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] > .column-label {
+	margin-bottom: 12px;
+	color: var(--heading-color, var(--text-color));
+	font-size: var(--text-base, 14px);
+	font-weight: 600;
 }

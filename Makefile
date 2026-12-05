@@ -93,6 +93,7 @@ skript-test: ## Tests der Betriebsskripte (ohne Docker)
 	python3 scripts/test_pin_apps.py
 	python3 scripts/test_waechter.py
 	python3 scripts/test_raven_melden.py
+	python3 scripts/test_konfliktmarker.py
 	bash -n scripts/aktualisierungstest.sh scripts/ausrollen.sh scripts/rauchtest_http.sh scripts/fingerabdruck.sh scripts/python_stand.sh
 
 waechter: ## Prüfen, dass tc_backoffice keine fremde App ersetzt oder ändert
