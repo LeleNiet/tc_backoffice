@@ -103,6 +103,34 @@ Vierteljährlich üben und unten festhalten.
 
 Die erste Übung auf test-office folgt, sobald der Server steht.
 
+## Bestandsträger übernehmen
+
+Beim Umschalten werden die Träger, die es im Produkt schon gibt, als Kunde mit Abo angelegt (BO-23, `tc_backoffice/bestand.py`). Der Abgleich hat für jeden Mandanten schon einen „TC Mandantenstatus“ angelegt; offen ist ein Mandant, solange er keinen Kunden hat.
+
+1. Liste „TC Mandantenstatus“, Knopf „Bestandsträger übernehmen“ (nur Geschäftsführung), Laufzeit und Vertragsbeginn wählen (leer: nächster Monatserster). Einzeln geht es im Formular mit „Träger Complete“ > „Als Kunde übernehmen“.
+2. Je Mandant entsteht ein Kunde mit Name, Kurzname und Mandanten-ID aus dem Produkt, Debitorennummer = Kundennummer, Zahlungsweg Überweisung, Rechnung zentral, dazu das Haupt-Abo mit dem Paket aus dem Produkt. Ein Auftrag „Mandant anlegen“ entsteht nicht; der Mandant besteht schon.
+3. Nicht übernommen und mit Grund gemeldet: Testmandanten und Kundennummern außerhalb des Debitorenbereichs (TC Einstellungen, „Erste Debitorennummer“ bis 69999). Diese klärt die Geschäftsführung mit dem Produkt; danach den Knopf noch einmal drücken. Ein zweiter Lauf legt nichts doppelt an.
+4. Danach je Kunde nachtragen, was das Produkt nicht kennt: Rechnungsanschrift, Ansprechpartner, bei Lastschrift das Mandat.
+
+## Monatsprobelauf
+
+Vor der Produktion läuft auf test-office ein ganzer Monat mit Testdaten, damit in der Produktion keine Testrechnung die Nummernkreise belegt. Nur auf test-office, nur mit der Testinstanz des Produkts.
+
+| Schritt | Was | Erwartet |
+| --- | --- | --- |
+| 1 | Zwei Test-Deals bis „Gewonnen“, Vertrag über Documenso unterschreiben | Kunde, Haupt-Abo, Auftrag „Mandant anlegen“ erledigt |
+| 2 | Im Produkt (Testinstanz) UE erfassen, ein Standort mit eigenem Abo | Abgleich zeigt Einrichtungsstand und Zahlen |
+| 3 | Paketwechsel mitten im Monat, Kündigung zum 15. bei einem dritten Kunden | Paketstände am Abo, Laufzeitende im Produkt |
+| 4 | Am 2. Werktag des Folgemonats: Monatslauf | Nutzungsmeldungen, Rechnungen geprüft und gebucht, versendet (nur an Testadressen), im Produkt abgelegt |
+| 5 | Eine Rechnung bezahlen (Bankumsatz der Attrappe), eine offen lassen | Zahlung zugeordnet; offene Rechnung: Erinnerung, 1. und 2. Mahnung nach den Fristen (Datum vorstellen) |
+| 6 | Vorschlag „nur lesen“ freigeben, danach zahlen | Mandant „nur lesen“, nach der Zahlung wieder aktiv |
+
+Danach in der Konsole: `bench --site <site> execute tc_backoffice.probelauf.bericht --kwargs '{"monat": "JJJJ-MM"}'`. Der Bericht zählt Verträge, Mandanten, Meldungen, Rechnungen, Zahlungen, Mahnungen und Nur-Lese-Schritte und listet jede Ausnahme im Rechnungslauf, jeden fehlgeschlagenen Produktauftrag und jeden Eintrag im Fehlerprotokoll. Abgenommen ist der Probelauf, wenn `ohne_handarbeit` wahr ist. Ergebnis unten festhalten.
+
+| Monat | Umgebung | Ergebnis |
+| --- | --- | --- |
+| | | (folgt auf test-office) |
+
 ## Überwachung
 
 Uptime Kuma auf dem Überwachungsserver (`deploy/ueberwachung/compose.yaml`). Monitore:

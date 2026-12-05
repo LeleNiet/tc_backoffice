@@ -10,6 +10,7 @@ from tc_backoffice.einrichtung import (
 	abo,
 	abrechnung,
 	bank_belege,
+	bestand,
 	grunddaten,
 	lastschrift,
 	mahnung,
@@ -43,4 +44,5 @@ def einrichten():
 	vertrag.einrichten()
 	lastschrift.einrichten()
 	mahnung.einrichten()  # braucht die Firma aus grunddaten
+	bestand.einrichten()
 	frappe.db.commit()
