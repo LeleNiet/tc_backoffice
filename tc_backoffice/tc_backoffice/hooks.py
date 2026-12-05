@@ -40,6 +40,8 @@ app_include_js = [_mit_stand("plattform_ui.js")]
 
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
+# Symbole im App-Umschalter von CRM, Helpdesk und Lernen wie die Kacheln (Antwort von frappe.apps.get_apps)
+after_request = ["tc_backoffice.einrichtung.oberflaeche.umschalter_symbole"]
 
 # Nicht benötigte Bereiche nach jeder Aktualisierung wieder aus der Leiste links ausblenden
 after_migrate = [

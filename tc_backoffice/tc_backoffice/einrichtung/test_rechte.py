@@ -187,6 +187,34 @@ class TestRechte(IntegrationTestCase):
 		self.assertEqual(titel["tc_backoffice"], "App Control")
 		self.assertFalse(frappe.get_hooks("override_whitelisted_methods", app_name="tc_backoffice"))
 
+	def test_umschalter_symbole(self):
+		"""Die Antwort von frappe.apps.get_apps trägt dieselben Symbole wie die Kacheln; andere Antworten bleiben gleich."""
+		import json
+
+		from frappe.apps import get_apps
+		from werkzeug.test import EnvironBuilder
+		from werkzeug.wrappers import Request, Response
+
+		from tc_backoffice.einrichtung.oberflaeche import umschalter_symbole
+
+		self.assertIn("tc_backoffice.einrichtung.oberflaeche.umschalter_symbole", frappe.get_hooks("after_request"))
+
+		def antwort(pfad, inhalt):
+			response = Response(json.dumps(inhalt), mimetype="application/json")
+			umschalter_symbole(response=response, request=Request(EnvironBuilder(path=pfad, method="POST").get_environ()))
+			return json.loads(response.get_data())
+
+		apps = [dict(a) for a in get_apps()]
+		self.assertTrue(next(a for a in apps if a["name"] == "working_time")["logo"].endswith("/working_time/img/logo.png"))
+		for pfad, schluessel in (("/api/method/frappe.apps.get_apps", "message"), ("/api/v2/method/frappe.apps.get_apps", "data")):
+			logos = {a["name"]: a["logo"] for a in antwort(pfad, {schluessel: apps})[schluessel]}
+			self.assertTrue(logos["working_time"].endswith("/kachel-arbeitszeit.svg"))
+			self.assertTrue(logos["sipgate"].endswith("/kachel-sipgate.svg"))
+			self.assertTrue(logos["tc_backoffice"].endswith("/app-kachel.svg"))
+			self.assertEqual(logos["erpnext"], next(a for a in apps if a["name"] == "erpnext")["logo"])
+		# andere Aufrufe bleiben unberührt
+		self.assertEqual(antwort("/api/method/frappe.client.get_list", {"message": apps}), {"message": apps})
+
 	def test_kacheln(self):
 		from frappe.boot import get_app_data
 

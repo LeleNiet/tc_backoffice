@@ -4,6 +4,8 @@ BO-22: Auf test-office steht in der site_config.json „tc_umgebung": "test". Da
 rotes Band „TEST“ und der Name den Zusatz, damit niemand Test und Produktion verwechselt.
 """
 
+import json
+
 import frappe
 
 NAME = "Träger Complete"
@@ -79,6 +81,35 @@ TITEL = {
 # App-Umschalter in CRM, Helpdesk und Lernen (frappe.apps.get_apps übersetzt die Titel aus
 # add_to_apps_screen): dieselben Namen wie die Kacheln, ohne fremde Funktionen zu ersetzen.
 UMSCHALTER = {"ERPNext": "ERP", "Frappe HR": "Personalwesen", "Working Time": "Arbeitszeit", "Sipgate": "sipgate"}
+UMSCHALTER_PFADE = {"/api/method/frappe.apps.get_apps", "/api/v2/method/frappe.apps.get_apps"}
+
+
+def umschalter_symbole(response=None, request=None):
+	"""Hook after_request: Symbole im App-Umschalter von CRM, Helpdesk und Lernen wie auf den Kacheln.
+
+	frappe.apps.get_apps nimmt das Symbol aus add_to_apps_screen der jeweiligen App; Arbeitszeit und
+	sipgate bringen dort das Herstellerlogo mit. Das Original läuft unverändert, danach wird in seiner
+	Antwort nur das Feld „logo“ der Apps aus KACHELN ersetzt. Übersteht Aktualisierungen, weil kein
+	fremder Code und keine fremde Datei geändert wird."""
+	if response is None or request is None or request.path not in UMSCHALTER_PFADE or response.status_code != 200:
+		return
+	if response.mimetype != "application/json":
+		return
+	try:
+		daten = json.loads(response.get_data())
+	except ValueError:
+		return
+	apps = daten.get("message") if "message" in daten else daten.get("data")
+	if not isinstance(apps, list):
+		return
+	geaendert = False
+	for app in apps:
+		logo = isinstance(app, dict) and KACHELN.get(app.get("name"), {}).get("app_logo_url")
+		if logo and app.get("logo") != logo:
+			app["logo"] = logo
+			geaendert = True
+	if geaendert:
+		response.set_data(json.dumps(daten, separators=(",", ":"), ensure_ascii=False))
 
 
 def einrichten():
