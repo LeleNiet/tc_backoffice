@@ -8,7 +8,8 @@ class TCZugangscheckliste(Document):
 	"""Persönliche Checkliste beim Ein- oder Austritt (tc_backoffice.team).
 
 	Entsteht automatisch am Mitarbeiter oder von Hand: Eine neue Checkliste ohne Punkte wird beim
-	Speichern aus den Vorlagen gefüllt (Eintritt) bzw. aus der Eintritts-Checkliste (Austritt).
+	Speichern aus den gewählten Vorlagen gefüllt (vorbelegt aus den Rollen), beim Austritt dazu
+	aus der Eintritts-Checkliste der Person.
 	"""
 
 	def before_insert(self):
@@ -29,6 +30,17 @@ class TCZugangscheckliste(Document):
 				punkt.erledigt_von = None
 				punkt.erledigt_am = None
 		self.status = "Erledigt" if self.punkte and all(p.erledigt for p in self.punkte) else "Offen"
+
+	@frappe.whitelist()
+	def punkte_uebernehmen(self) -> int:
+		"""Knopf „Punkte aus Vorlagen übernehmen“: fehlende Punkte der gewählten Vorlagen anhängen."""
+		from tc_backoffice import team
+
+		self.check_permission("write")
+		neu = team.punkte_ergaenzen(self)
+		if neu:
+			self.save()
+		return neu
 
 	def _doppelte_verhindern(self):
 		andere = frappe.db.exists("TC Zugangscheckliste", {"mitarbeiter": self.mitarbeiter, "art": self.art, "name": ("!=", self.name)})

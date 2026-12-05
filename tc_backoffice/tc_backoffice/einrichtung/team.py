@@ -28,7 +28,14 @@ FELDER = {
 			"options": ZUORDNUNG,
 			"insert_after": "designation",
 			"description": "Leer = Rollenprofile der Stelle. Profile mit System Manager vergibt die Technik von Hand.",
-		}
+		},
+		{"fieldname": "tc_ein_austritt_tab", "label": "Ein- und Austritt", "fieldtype": "Tab Break", "insert_after": "old_parent"},
+		{
+			"fieldname": "tc_erhalten_html",
+			"label": "Erhaltene Zugänge und Gegenstände",
+			"fieldtype": "HTML",
+			"insert_after": "tc_ein_austritt_tab",
+		},
 	],
 	"Role Profile": [
 		{
@@ -175,6 +182,8 @@ def einrichten():
 			}
 		).insert(ignore_permissions=True)
 	personalwesen()
+	if frappe.conf.get("developer_mode"):
+		beispiel()
 
 
 SEITENLEISTE = "Ein- und Austritt"
@@ -204,3 +213,39 @@ def personalwesen():
 	else:
 		zeilen.append({"link_type": "Sidebar", "link_to": SEITENLEISTE, "icon": "clipboard-check", "title": SEITENLEISTE, "added": 1, "hidden": 0})
 	save_site_dock("hrms", zeilen)
+
+
+BEISPIEL_MAIL = "beispiel.neu@beispiel.invalid"
+
+
+def beispiel():
+	"""Nur in Entwicklungsumgebungen: erfundene Person (SDR und Vertrieb) mit Eintritts-Checkliste, damit der
+	Ablauf sichtbar ist. Start in vier Wochen, daher noch ohne Frappe-Konto; zwei Punkte schon erledigt."""
+	from frappe.utils import add_days, today
+
+	from tc_backoffice import team
+	from tc_backoffice.einrichtung.grunddaten import firma
+
+	if frappe.db.exists("Employee", {"company_email": BEISPIEL_MAIL}) or not frappe.db.exists("Company", firma()):
+		return
+	geschlecht = frappe.get_all("Gender", pluck="name", limit=1)
+	ma = frappe.get_doc(
+		{
+			"doctype": "Employee",
+			"first_name": "Beispiel",
+			"last_name": "Neu",
+			"gender": geschlecht[0] if geschlecht else None,
+			"date_of_birth": "1995-05-05",
+			"date_of_joining": add_days(today(), 28),
+			"company": firma(),
+			"status": "Active",
+			"company_email": BEISPIEL_MAIL,
+			"tc_rollenprofile": [{"rollenprofil": p} for p in ("TC SDR", "TC Vertrieb (AE)") if frappe.db.exists("Role Profile", p)],
+		}
+	).insert(ignore_permissions=True)
+	liste = team.checkliste(ma.name, "Eintritt")
+	if liste:
+		for punkt in liste.punkte:
+			if punkt.aufgabe.startswith(("Arbeitsvertrag", "Laptop ausgeben")):
+				punkt.erledigt = 1
+		liste.save(ignore_permissions=True)

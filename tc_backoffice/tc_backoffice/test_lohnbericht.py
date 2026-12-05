@@ -9,6 +9,7 @@ from tc_backoffice import lohnbericht
 from tc_backoffice.einrichtung import einrichten
 from tc_backoffice.einrichtung.apps import FEIERTAGE
 from tc_backoffice.einrichtung.grunddaten import firma
+from tc_backoffice.einrichtung.test_mahnung import postausgang
 
 FELDER = ("lohnbericht_aktiv", "lohnbericht_empfaenger", "lohnbericht_tag", "lohnbericht_zuletzt")
 
@@ -104,9 +105,7 @@ class TestLohnbericht(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Report", "TC Lohnbericht"))
 
 	def test_versand_einmal_je_monat_und_nur_mit_schalter(self):
-		from tc_backoffice.einrichtung.test_mahnung import postausgang
-
-		postausgang()  # ohne ausgehendes Postfach lehnt Frappe den Versand ab (frische Site, Gesamtlauf)
+		postausgang()  # sonst hängt der Test davon ab, ob ein anderer Test vorher ein Mailkonto angelegt hat
 		frappe.db.set_single_value(
 			"TC Einstellungen",
 			{"lohnbericht_aktiv": 0, "lohnbericht_empfaenger": "stb@example.org", "lohnbericht_tag": 3, "lohnbericht_zuletzt": ""},

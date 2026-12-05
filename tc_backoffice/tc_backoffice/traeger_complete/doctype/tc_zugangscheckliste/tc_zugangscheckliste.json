@@ -14,8 +14,8 @@
   "konto",
   "eintritt",
   "rollen_section",
+  "vorlagenwahl",
   "rollenprofile",
-  "vorlagen",
   "column_break_2",
   "betreiber_stufe",
   "punkte_section",
@@ -90,19 +90,20 @@
   {
    "fieldname": "rollen_section",
    "fieldtype": "Section Break",
-   "label": "Rollen und Vorlagen",
-   "collapsible": 1
+   "label": "Vorlagen",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "vorlagenwahl",
+   "fieldtype": "Table MultiSelect",
+   "label": "Vorlagen",
+   "options": "TC Checklistenvorlage Zuordnung",
+   "description": "Vorbelegt aus den Rollen des Mitarbeiters, frei änderbar (z. B. SDR und Vertrieb). Mit „Punkte aus Vorlagen übernehmen“ kommen fehlende Punkte dazu."
   },
   {
    "fieldname": "rollenprofile",
    "fieldtype": "Small Text",
    "label": "Rollenprofile",
-   "read_only": 1
-  },
-  {
-   "fieldname": "vorlagen",
-   "fieldtype": "Small Text",
-   "label": "Verwendete Vorlagen",
    "read_only": 1
   },
   {
@@ -130,7 +131,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 17:00:00",
+ "modified": "2026-12-05 19:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Zugangscheckliste",
