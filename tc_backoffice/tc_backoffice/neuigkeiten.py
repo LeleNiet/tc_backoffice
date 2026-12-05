@@ -152,3 +152,10 @@ def nach_erfolg_wartung(auftrag, _antwort):
 	if name and frappe.db.exists("TC Aktualisierung", name):
 		stand = {"eintragen": "Eingetragen", "absagen": "Abgesagt"}[nutzlast["aktion"]]
 		frappe.db.set_value("TC Aktualisierung", name, "stand_im_produkt", stand, update_modified=False)
+		# Glocke wie in der Plattform: „Neu im System“ erst, wenn das Produkt das Zeitfenster kennt.
+		from tc_backoffice import glocke
+
+		if stand == "Eingetragen":
+			glocke.aktualisierung_angekuendigt(name)
+		else:
+			glocke.aktualisierung_abgesagt(name)

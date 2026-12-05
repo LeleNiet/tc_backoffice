@@ -241,3 +241,13 @@ p.tcp-gedaempft { margin: 0; }
 .tcp-leerstand svg { width: 48px !important; height: 48px !important; padding: 12px; border-radius: 50%; background: var(--tcp-akzent-leise); color: var(--tcp-akzent); }
 .tcp-leerstand strong { font-weight: 600; }
 .tcp-tabelle code { font-size: 13px; background: transparent; color: var(--tcp-text); }
+
+/* Fenster mit Schritten (Träger anlegen) und Prüfpunkte im Fenster „Träger löschen“: liegen außerhalb von .tcp-seite. */
+.tcp-schrittfolge { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 8px; flex-wrap: wrap; }
+.tcp-schrittfolge li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--subtle-fg); color: var(--text-muted); font-size: 13px; }
+.tcp-schrittfolge li span { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fg-color); font-size: 12px; }
+.tcp-schrittfolge li.tcp-aktuell { background: var(--blue-50, #eef4ff); color: var(--blue-700, #1d4ed8); font-weight: 600; }
+.tcp-schrittfolge li.tcp-erledigt { color: var(--text-color); }
+.tcp-pruefliste { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.tcp-pruefliste .tcp-kapsel { white-space: normal; }
+.tcp-pruefliste + .tcp-knoepfe { margin-bottom: 16px; }

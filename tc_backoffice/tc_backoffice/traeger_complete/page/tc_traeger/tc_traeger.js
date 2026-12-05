@@ -55,7 +55,7 @@ function tctListe(s) {
 				{ titel: __("In Einrichtung"), wert: oderLeer(anzahl((x) => x.einrichtung_stand === "laeuft")), symbol: "gear", ton: "info", filter: "einrichtung", gedrueckt: s.filter === "einrichtung" },
 				{ titel: __("Testträger"), wert: oderLeer(anzahl((x) => x.zustand === "test")), symbol: "monitor", ton: "info", filter: "test", gedrueckt: s.filter === "test" },
 			];
-			const anlegen = d.darf_anlegen ? tcp.knopf(__("Träger anlegen"), { art: "haupt", symbol: "plus", aktion: "anlegen" }) : "";
+			const anlegen = d.darf_anlegen || d.darf_handeln ? tcp.knopf(__("Träger anlegen"), { art: "haupt", symbol: "plus", aktion: "anlegen" }) : "";
 			$inhalt.html(
 				tcp.kopf({ symbol: "building", titel: __("Träger"), beschreibung: tcp.esc(__("Alle Träger auf der Plattform mit Zustand, Paket und Stand der Einrichtung.")), aktionen: anlegen }) +
 					tcp.kennzahlen(kacheln) +
@@ -94,7 +94,7 @@ function tctListe(s) {
 				s.gesperrt = e.target.checked;
 				zeichnen();
 			});
-			$inhalt.find('[data-aktion="anlegen"]').on("click", () => tctAnlegen());
+			$inhalt.find('[data-aktion="anlegen"]').on("click", () => tctAnlegen(s, d));
 		};
 		zeichnen();
 	}, (e) => tcp.fehler($inhalt, e, () => tctListe(s)));
@@ -105,22 +105,133 @@ function tctZustand(x) {
 	return tcp.kapsel(__(text), ton);
 }
 
-// Im Backoffice entsteht ein Träger aus dem Vertrieb: Deal mit Anschrift und Rechtlichem, bei „Gewonnen“ legen
-// Kunde, Abo und Mandant sich selbst an. „Träger anlegen“ führt deshalb dorthin.
-function tctAnlegen() {
-	const d = new frappe.ui.Dialog({
+// Fenster „Träger anlegen“ wie in der Plattform: fünf Schritte Träger, Anschrift, Rechtliches, Paket und Weg,
+// verwaltende Person. Testträger legt das Fenster direkt an (Hinweisband, keine E-Mails). Echte Träger entstehen
+// im Backoffice mit dem Vertrag im CRM („Gewonnen“), damit Kunde, Abo und Rechnung passen; das Fenster führt dorthin.
+const TCT_SCHRITTE = [
+	["traeger", "Träger", ["name", "kurzname", "zeitzone", "art", "echt_hinweis"]],
+	["anschrift", "Anschrift", ["strasse", "plz", "ort", "email", "telefon"]],
+	["rechtliches", "Rechtliches", ["rechtliches_text", "rechtsform", "vertretung", "registergericht", "registernummer"]],
+	["paket", "Paket und Weg", ["paket", "paket_ab", "weg"]],
+	["person", "Verwaltende Person", ["person_text", "gf_vorname", "gf_nachname", "gf_email", "danach"]],
+];
+const TCT_PFLICHT = {
+	traeger: ["name", "kurzname", "art"], anschrift: ["strasse", "plz", "ort", "email"], rechtliches: [],
+	paket: ["paket", "paket_ab", "weg"], person: ["gf_vorname", "gf_nachname", "gf_email"],
+};
+const TCT_RECHTSFORMEN = ["GmbH", "gGmbH", "e. V.", "UG (haftungsbeschränkt)", "GmbH & Co. KG", "Einzelunternehmen", "Andere"];
+
+// Inhalt eines Frappe-Fensters mit den Farben der Plattform (die Variablen hängen an .tcp-wrapper).
+function tctFenster(html) {
+	return `<div class="tcp-wrapper">${html}</div>`;
+}
+
+function tctKurzname(name) {
+	return (name || "").trim().toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+		.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40).replace(/-+$/, "");
+}
+
+function tctAnlegen(s, liste) {
+	const heute = frappe.datetime.get_today();
+	const zonen = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+	let schritt = 0;
+	let eigenerKurzname = false;
+	let gleicherNameOk = null;
+	const dlg = new frappe.ui.Dialog({
 		title: __("Träger anlegen"),
-		fields: [{
-			fieldtype: "HTML",
-			options: `<p>${tcp.esc(__("Ein Träger entsteht im Backoffice aus dem Vertrieb: Legen Sie einen Deal mit Anschrift und rechtlichen Angaben an. Sobald der Deal auf „Gewonnen“ steht, entstehen Kunde, Abo und der Träger auf der Plattform mit der Einladung an die verwaltende Person."))}</p>`,
-		}],
-		primary_action_label: __("Deal anlegen"),
-		primary_action: () => {
-			d.hide();
-			window.location.href = "/crm/deals";
-		},
+		size: "large",
+		fields: [
+			{ fieldname: "schritte", fieldtype: "HTML" },
+			{ fieldname: "name", fieldtype: "Data", label: __("Name"), description: __("So wie im Register, zum Beispiel „Lernhafen Süd gGmbH“."),
+				onchange: () => { if (!eigenerKurzname) dlg.set_value("kurzname", tctKurzname(dlg.get_value("name"))); } },
+			{ fieldname: "kurzname", fieldtype: "Data", label: __("Kurzname"), description: __("3 bis 40 Zeichen: Kleinbuchstaben, Ziffern und Bindestrich. Für die Anmeldung; bleibt fest."),
+				onchange: () => { if (dlg.get_value("kurzname") !== tctKurzname(dlg.get_value("name"))) eigenerKurzname = true; } },
+			{ fieldname: "zeitzone", fieldtype: "Autocomplete", label: __("Zeitzone"), options: zonen.includes("Europe/Berlin") ? zonen : ["Europe/Berlin"].concat(zonen), default: "Europe/Berlin" },
+			{ fieldname: "art", fieldtype: "Select", label: __("Art des Trägers"), options: [{ value: "", label: __("Bitte wählen") }, { value: "echt", label: __("Echter Träger") }, { value: "test", label: __("Testträger (Hinweisband, keine E-Mails)") }],
+				onchange: () => zeigen() },
+			{ fieldname: "echt_hinweis", fieldtype: "HTML", options: tctFenster(tcp.hinweis(tcp.esc(__("Echte Träger entstehen im Backoffice mit dem Vertrag: Legen Sie im CRM einen Deal mit Anschrift und rechtlichen Angaben an. Mit „Gewonnen“ entstehen Kunde, Abo und der Träger auf der Plattform mit der Einladung an die verwaltende Person.")), "info")) },
+			{ fieldname: "strasse", fieldtype: "Data", label: __("Straße und Hausnummer") },
+			{ fieldname: "plz", fieldtype: "Data", label: __("PLZ") },
+			{ fieldname: "ort", fieldtype: "Data", label: __("Ort") },
+			{ fieldname: "email", fieldtype: "Data", options: "Email", label: __("E-Mail-Adresse des Trägers") },
+			{ fieldname: "telefon", fieldtype: "Data", options: "Phone", label: __("Telefon") },
+			{ fieldname: "rechtliches_text", fieldtype: "HTML", options: `<p class="tcp-gedaempft">${tcp.esc(__("Für Rechnungen und das Impressum des Trägers. Fehlendes ergänzt der Träger später unter Stammdaten."))}</p>` },
+			{ fieldname: "rechtsform", fieldtype: "Select", label: __("Rechtsform"), options: [""].concat(TCT_RECHTSFORMEN) },
+			{ fieldname: "vertretung", fieldtype: "Data", label: __("Vertretungsberechtigt") },
+			{ fieldname: "registergericht", fieldtype: "Data", label: __("Registergericht") },
+			{ fieldname: "registernummer", fieldtype: "Data", label: __("Registernummer") },
+			{ fieldname: "paket", fieldtype: "Select", label: __("Paket"), options: [{ value: "", label: __("Bitte wählen") }].concat(Object.entries(TCT_PAKET).map(([value, label]) => ({ value, label }))) },
+			{ fieldname: "paket_ab", fieldtype: "Select", label: __("Paket gilt ab"), description: __("Die erste Zuordnung geht an jedem Tag."), options: [{ value: heute, label: __("Heute, {0}", [frappe.datetime.str_to_user(heute)]) }], default: heute },
+			{ fieldname: "weg", fieldtype: "Select", label: __("Weg der Einrichtung"), description: __("Beim Wechsel übernimmt der Träger seine Daten aus AZAV Pilot; sonst richtet er alles selbst ein."),
+				options: [{ value: "", label: __("Bitte wählen") }, { value: "azav_pilot", label: __("Wechsel von AZAV Pilot") }, { value: "manuell", label: __("Manuell einrichten") }] },
+			{ fieldname: "person_text", fieldtype: "HTML", options: `<p class="tcp-gedaempft">${tcp.esc(__("Diese Person verwaltet den Träger zuerst und lädt weitere ein. Sie erhält die Einladung zur Einrichtung."))}</p>` },
+			{ fieldname: "gf_vorname", fieldtype: "Data", label: __("Vorname") },
+			{ fieldname: "gf_nachname", fieldtype: "Data", label: __("Nachname") },
+			{ fieldname: "gf_email", fieldtype: "Data", options: "Email", label: __("E-Mail-Adresse") },
+			{ fieldname: "danach", fieldtype: "Select", label: __("Danach"), options: [{ value: "invite", label: __("Einladung erfassen (Testträger: kein Versand)") }], default: "invite" },
+		],
+		secondary_action_label: __("Zurück"),
+		secondary_action: () => { if (schritt > 0) { schritt -= 1; zeigen(); } },
+		primary_action: () => weiter(),
 	});
-	d.show();
+	const pflicht = new Set(Object.values(TCT_PFLICHT).flat());
+	const zeigen = () => {
+		const [id] = TCT_SCHRITTE[schritt];
+		const echt = id === "traeger" && dlg.get_value("art") === "echt";
+		TCT_SCHRITTE.forEach(([sid, , felder]) => felder.forEach((f) => {
+			// Nur ändern, was sich ändert: set_df_property zeichnet das Feld neu und verwirft sonst eine Eingabe,
+			// die Frappe noch nicht übernommen hat.
+			const sichtbar = sid === id && (f !== "echt_hinweis" || echt);
+			const df = dlg.fields_dict[f].df;
+			if (!!df.hidden === sichtbar) dlg.set_df_property(f, "hidden", sichtbar ? 0 : 1);
+			if (pflicht.has(f) && !!df.reqd !== sichtbar) dlg.set_df_property(f, "reqd", sichtbar ? 1 : 0);
+		}));
+		dlg.fields_dict.schritte.$wrapper.html(`<ol class="tcp-schrittfolge">${TCT_SCHRITTE.map(([, titel], i) =>
+			`<li class="${i === schritt ? "tcp-aktuell" : i < schritt ? "tcp-erledigt" : ""}"><span>${i + 1}</span>${tcp.esc(__(titel))}</li>`).join("")}</ol>`);
+		const letzter = schritt === TCT_SCHRITTE.length - 1;
+		dlg.set_primary_action(echt ? __("Deal im CRM anlegen") : letzter ? __("Träger anlegen") : __("Weiter"), () => weiter());
+		dlg.get_secondary_btn().toggle(schritt > 0);
+	};
+	const fehlt = () => {
+		const [id] = TCT_SCHRITTE[schritt];
+		const leer = TCT_PFLICHT[id].filter((f) => !String(dlg.get_value(f) || "").trim());
+		leer.forEach((f) => dlg.fields_dict[f].$wrapper.addClass("has-error"));
+		if (leer.length) frappe.show_alert({ message: __("Bitte füllen Sie dieses Feld aus: {0}", [leer.map((f) => dlg.fields_dict[f].df.label).join(", ")]), indicator: "red" });
+		return leer.length > 0;
+	};
+	const weiter = () => {
+		const [id] = TCT_SCHRITTE[schritt];
+		if (id === "traeger" && dlg.get_value("art") === "echt") {
+			dlg.hide();
+			window.location.href = "/crm/deals";
+			return;
+		}
+		if (fehlt()) return;
+		if (id === "traeger") {
+			const name = dlg.get_value("name").trim().toLocaleLowerCase("de");
+			const gleich = (liste.zeilen || []).find((z) => (z.traeger || "").trim().toLocaleLowerCase("de") === name);
+			if (gleich && gleicherNameOk !== name) {
+				frappe.confirm(`<strong>${tcp.esc(__("Träger mit gleichem Namen vorhanden"))}</strong><p>${tcp.esc(__("Den Träger „{0}“ gibt es schon (Kurzname {1}). Ein zweiter Träger mit gleichem Namen ist meist ein Versehen.", [gleich.traeger, gleich.kurzname || ""]))}</p>`,
+					() => { gleicherNameOk = name; schritt += 1; zeigen(); });
+				return;
+			}
+		}
+		if (schritt < TCT_SCHRITTE.length - 1) {
+			schritt += 1;
+			zeigen();
+			return;
+		}
+		const werte = dlg.get_values(true);
+		frappe.call({ method: TCT + "anlegen", args: { werte }, freeze: true }).then((r) => {
+			const e = r.message || {};
+			dlg.hide();
+			frappe.show_alert({ message: __("Träger angelegt; die Einladung an {0} ist erfasst, nicht versendet.", [e.email]), indicator: "green" }, 8);
+			tctListe(s);
+		});
+	};
+	dlg.$wrapper.on("input change", ".has-error input, .has-error select", (e) => $(e.target).closest(".has-error").removeClass("has-error"));
+	dlg.show();
+	zeigen();
 }
 
 // --- Akte ----------------------------------------------------------------------------------
@@ -242,7 +353,7 @@ function tctPaket(st, rechte) {
 		{ name: __("Herkunft"), wert: st.kunde ? __("Abo im ERP") : "" },
 	];
 	if (st.naechstes_paket) angaben.push({ name: __("Geplant"), wert: __("Wechsel zu {0} ab {1}", [TCT_PAKET[st.naechstes_paket], tcp.datum(st.naechstes_ab)]) });
-	const aktion = rechte.paket && st.kunde ? tcp.knopf(__("Paket wechseln"), { aktion: "paket", klein: true }) : "";
+	const aktion = rechte.paket && st.zustand !== "gesperrt" && (st.kunde || st.zustand === "test") ? tcp.knopf(__("Paket wechseln"), { aktion: "paket", klein: true }) : "";
 	const zurueck = rechte.paket && st.naechstes_paket ? `<div class="tcp-knoepfe">${tcp.knopf(__("Wechsel zurücknehmen"), { aktion: "wechsel-zurueck", klein: true })}</div>` : "";
 	return tcp.karte({ symbol: "box", titel: __("Paket"), aktion, inhalt: `<div class="tcp-liste-angaben">${angaben.map((x) => `<div><span class="tcp-fett">${tcp.esc(x.name)}</span><span>${tcp.esc(x.wert || "—")}</span></div>`).join("")}</div>${zurueck}` });
 }
@@ -522,23 +633,45 @@ function tctAkteAktionen(s, kn, d) {
 	}));
 
 	auf("paket", () => {
+		const anzeige = (v) => {
+			if (!v) return `<p class="tcp-gedaempft">${tcp.esc(__("Wählen Sie das neue Paket."))}</p>`;
+			const ab = `<p><span class="tcp-fett">${tcp.esc(__("Gilt ab"))}:</span> ${tcp.esc(tcp.datum(v.ab))}${v.vorgemerkt ? ` ${tcp.kapsel(__("vorgemerkt bis nach dem Laufzeitende"), "warten")}` : ""}</p>
+				<p class="tcp-gedaempft">${tcp.esc(v.upgrade ? __("Regel „Paketwechsel ab“: ein größeres Paket gilt ab heute.") : __("Regel „Paketwechsel ab“: ein kleineres Paket frühestens einen Monat nach Eingang, ab dem 16. oder ab dem 1."))}</p>`;
+			const weg = v.wegfallend.length
+				? `<p><strong>${tcp.esc(__("Danach ausgeblendet:"))}</strong> ${tcp.esc(__("{0}. Die Daten dazu bleiben erhalten und sind nach einem Wechsel zurück wieder da.", [v.wegfallend.join(", ")]))}</p>`
+				: `<p class="tcp-gedaempft">${tcp.esc(__("Es kommen Funktionen hinzu; nichts fällt weg. Der Träger schaltet sie unter Funktionen ein."))}</p>`;
+			return ab + weg;
+		};
+		let vorschau = null;
 		const dlg = new frappe.ui.Dialog({
 			title: __("Paket wechseln"),
 			fields: [
-				{ fieldname: "paket", fieldtype: "Select", label: __("Neues Paket"), reqd: 1, options: ["Basic", "Premium", "Ultra"].filter((p) => p.toLowerCase() !== st.paket) },
-				{ fieldtype: "HTML", options: `<p class="text-muted">${tcp.esc(__("Der Wechsel geht über das Abo im ERP; den Tag legt die Regel „Paketwechsel ab“ fest."))}</p>` },
+				{ fieldname: "paket", fieldtype: "Select", label: __("Neues Paket"), reqd: 1,
+					options: [{ value: "", label: __("Bitte wählen") }].concat(Object.entries(TCT_PAKET).filter(([value]) => value !== st.paket).map(([value, label]) => ({ value, label }))),
+					onchange: () => {
+						const paket = dlg.get_value("paket");
+						vorschau = null;
+						dlg.fields_dict.vorschau.$wrapper.html(tctFenster(anzeige(null)));
+						if (paket) frappe.call(TCT + "wechsel_vorschau", { name: kn, paket }).then((r) => {
+							vorschau = r.message;
+							dlg.fields_dict.vorschau.$wrapper.html(tctFenster(anzeige(vorschau)));
+						});
+					} },
+				{ fieldname: "vorschau", fieldtype: "HTML", options: tctFenster(anzeige(null)) },
+				{ fieldtype: "HTML", options: `<p class="text-muted">${tcp.esc(st.kunde ? __("Der Wechsel geht über das Abo im ERP, damit Rechnung und Plattform gleich bleiben.") : __("Testträger ohne Abo: Der Wechsel geht direkt an die Plattform."))}</p>` },
 			],
 			primary_action_label: __("Wechsel planen"),
 			primary_action: (w) => {
 				dlg.hide();
-				tctRufen("paket_wechseln", { name: kn, paket: w.paket }, __("Wechsel geplant"), s, kn);
+				const ab = vorschau ? tcp.datum(vorschau.ab) : "";
+				tctRufen("paket_wechseln", { name: kn, paket: w.paket }, __("Wechsel zu {0} ab {1} geplant", [TCT_PAKET[w.paket], ab]), s, kn);
 			},
 		});
 		dlg.show();
 	});
 	auf("wechsel-zurueck", () => frappe.prompt([{ fieldname: "grund", fieldtype: "Small Text", label: __("Grund"), reqd: 1 }],
 		(w) => tctRufen("wechsel_zuruecknehmen", { name: kn, grund: w.grund }, __("Wechsel zurückgenommen"), s, kn),
-		__("Geplanten Wechsel zurücknehmen?"), __("Zurücknehmen")));
+		__("Geplanten Wechsel zurücknehmen?"), __("Wechsel zurücknehmen")));
 
 	auf("smart", () => tctRufen("smart_speichern", {
 		name: kn,
@@ -575,13 +708,141 @@ function tctAkteAktionen(s, kn, d) {
 		} else if (aktion === "freischalten") {
 			frappe.confirm(__("Danach ist der Träger kein Testträger mehr und das Hinweisband entfällt."),
 				() => tctRufen("zustand_aendern", { name: kn, aktion, stand: a.stand }, __("Der Träger ist freigeschaltet."), s, kn));
+		} else if (aktion === "loeschen") {
+			tctLoeschen(s, kn, d, kurz, zweitePerson);
 		} else {
-			const loeschen = aktion === "loeschen";
 			beantragen(aktion, [
-				{ fieldtype: "HTML", options: tcp.hinweis(tcp.esc(loeschen ? __("Der Träger wird mit allen Daten, Dateien und Konten gelöscht. Es gibt keine Wiederherstellung.") : __("Alle Daten, Dateien und Konten werden entfernt. Der Träger beginnt die Einrichtung neu.")), "fehler") },
+				{ fieldtype: "HTML", options: tctFenster(tcp.hinweis(tcp.esc(__("Alle Daten, Dateien und Konten werden entfernt. Der Träger beginnt die Einrichtung neu.")), "fehler")) },
 				{ fieldname: "bestaetigung", fieldtype: "Data", label: __("Zur Bestätigung den Kurznamen „{0}“ eingeben", [kurz]), reqd: 1 },
 				{ fieldname: "grund", fieldtype: "Small Text", label: __("Grund") },
-			], loeschen ? __("„{0}“ endgültig löschen?", [d.name]) : __("Einrichtung von „{0}“ zurücksetzen?", [d.name]));
+			], __("Einrichtung von „{0}“ zurücksetzen?", [d.name]));
 		}
 	});
+}
+
+// --- Träger löschen ------------------------------------------------------------------------
+// Wie das Fenster „Träger löschen“ der Plattform: Prüfpunkte (Testträger, Aufbewahrung, Übergabe der Daten mit
+// „Übergabe erfassen“), „Was gelöscht wird“, Haken „verstanden“ und Kurzname; danach „Letzte Bestätigung“. Im Backoffice
+// führt die zweite Person beim Betreiber aus (Antrag im Produkt), deshalb nennt die letzte Bestätigung sie.
+
+const TCT_WEG_UEBERGABE = { EXPORT: "Gesamtexport", VERZICHT: "Verzicht" };
+
+function tctPruefpunkte(l) {
+	const u = l.uebergabe || {};
+	const tag = u.am ? tcp.datum(u.am) : "";
+	const weg = u.weg ? __(TCT_WEG_UEBERGABE[u.weg]) : "";
+	const uebergabe = l.test ? [__("Übergabe der Daten: bei Testträgern nicht nötig"), "aus"]
+		: !u.erfasst ? [__("Übergabe der Daten an den Träger noch nicht erfasst"), "warnung"]
+			: u.nachweis ? [__("Daten an den Träger übergeben am {0} ({1})", [tag, weg]), "erfolg"]
+				: [__("Daten an den Träger übergeben am {0} ({1}), Nachweis fehlt", [tag, weg]), "warnung"];
+	const zeilen = [
+		l.test ? [__("Testträger"), "erfolg"] : [__("Echter Träger, kein Testträger"), "warnung"],
+		l.aufbewahrung ? [__("Unterlagen mit laufender Aufbewahrungsfrist, zum Beispiel Rechnungen (10 Jahre)"), "warnung"] : [__("Keine Unterlagen mit laufender Aufbewahrungsfrist"), "erfolg"],
+		uebergabe,
+	];
+	const knopf = !l.test && (!u.erfasst || !u.nachweis) ? `<div class="tcp-knoepfe">${tcp.knopf(__("Übergabe erfassen"), { aktion: "uebergabe", klein: true })}</div>` : "";
+	return `<ul class="tcp-pruefliste">${zeilen.map(([t, ton]) => `<li>${tcp.kapsel(t, ton)}</li>`).join("")}</ul>${knopf}`;
+}
+
+function tctWasGeloeschtWird(l) {
+	const z = l.zahlen || {};
+	const zeilen = [[__("Konten"), z.konten], [__("Teilnehmer"), z.teilnehmer], [__("Teilnahmen"), z.teilnahmen], [__("Dateien"), z.dateien], [__("Einrichtungsrunden"), z.runden]];
+	return `<table class="tcp-tabelle tcp-klein"><thead><tr><th>${tcp.esc(__("Bereich"))}</th><th class="tcp-zahl">${tcp.esc(__("Anzahl"))}</th></tr></thead><tbody>${zeilen.map(([b, n]) => `<tr><td>${tcp.esc(b)}</td><td class="tcp-zahl">${tcp.zahl(n || 0)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function tctLoeschen(s, kn, d, kurz, zweitePerson) {
+	let l = (d.akte || {}).loeschen || { test: d.status.zustand === "test", aufbewahrung: true, uebergabe: {}, zahlen: {} };
+	const dlg = new frappe.ui.Dialog({
+		title: __("„{0}“ endgültig löschen?", [d.name]),
+		fields: [
+			{ fieldtype: "HTML", options: `<p>${tcp.esc(__("Der Träger wird mit allen Daten, Dateien und Konten gelöscht. Es gibt keine Wiederherstellung."))}</p>` },
+			{ fieldtype: "HTML", options: `<h5>${tcp.esc(__("Prüfpunkte"))}</h5>` },
+			{ fieldname: "pruefpunkte", fieldtype: "HTML" },
+			{ fieldtype: "HTML", options: `<h5>${tcp.esc(__("Was gelöscht wird"))}</h5>` },
+			{ fieldname: "was", fieldtype: "HTML" },
+			{ fieldname: "verstanden", fieldtype: "Check", label: __("Ich habe verstanden: Das Löschen ist endgültig."), onchange: () => pruefen() },
+			{ fieldname: "bestaetigung", fieldtype: "Data", label: __("Zur Bestätigung den Kurznamen „{0}“ eingeben", [kurz]), onchange: () => pruefen() },
+		],
+		primary_action_label: __("Weiter"),
+		primary_action: (w) => {
+			if (!w.verstanden || (w.bestaetigung || "").trim() !== kurz) return;
+			dlg.hide();
+			tctLetzteBestaetigung(s, kn, d, (w.bestaetigung || "").trim(), zweitePerson);
+		},
+	});
+	const zeichnen = () => {
+		dlg.fields_dict.pruefpunkte.$wrapper.html(tctFenster(tctPruefpunkte(l)));
+		dlg.fields_dict.was.$wrapper.html(tctFenster(tctWasGeloeschtWird(l)));
+		dlg.fields_dict.pruefpunkte.$wrapper.find('[data-aktion="uebergabe"]').on("click", () => tctUebergabe(kn, () =>
+			frappe.call(TCT + "akte", { name: kn }).then((r) => {
+				l = ((r.message || {}).akte || {}).loeschen || l;
+				zeichnen();
+			})));
+	};
+	const pruefen = () => {
+		const bereit = dlg.get_value("verstanden") && (dlg.get_value("bestaetigung") || "").trim() === kurz;
+		dlg.get_primary_btn().prop("disabled", !bereit).removeClass("btn-primary").addClass("btn-danger");
+	};
+	dlg.show();
+	zeichnen();
+	pruefen();
+	dlg.$wrapper.on("input", '[data-fieldname="bestaetigung"] input', pruefen);
+}
+
+function tctLetzteBestaetigung(s, kn, d, kurzname, zweitePerson) {
+	zweitePerson().then((personen) => {
+		let sekunden = 5;
+		const dlg = new frappe.ui.Dialog({
+			title: __("Letzte Bestätigung"),
+			fields: [
+				{ fieldtype: "HTML", options: `<p>${tcp.esc(__("„{0}“ wird endgültig gelöscht, sobald die zweite Person beim Betreiber bestätigt. Der Löschlauf lässt sich dann nicht anhalten.", [d.name]))}</p>` },
+				{ fieldname: "zweite_person", fieldtype: "Select", label: __("Zweite Person beim Betreiber"), reqd: 1, options: [""].concat(personen.map((p) => p.value)),
+					description: __("Nur aktive Konten mit Technik oder System Manager, nicht Ihr eigenes.") },
+				{ fieldname: "grund", fieldtype: "Small Text", label: __("Grund") },
+			],
+			primary_action_label: __("Träger jetzt löschen · {0} s", [sekunden]),
+			primary_action: (w) => {
+				if (sekunden > 0) return;
+				dlg.hide();
+				tctRufen("beantragen", { name: kn, art: "loeschen", bestaetigung: kurzname, zweite_person: w.zweite_person, grund: w.grund },
+					__("Anfrage an {0} gesendet", [w.zweite_person]), s, kn);
+			},
+		});
+		const knopf = dlg.get_primary_btn().removeClass("btn-primary").addClass("btn-danger").prop("disabled", true);
+		const uhr = setInterval(() => {
+			sekunden -= 1;
+			if (sekunden <= 0) {
+				clearInterval(uhr);
+				knopf.prop("disabled", false).text(__("Träger jetzt löschen"));
+			} else knopf.text(__("Träger jetzt löschen · {0} s", [sekunden]));
+		}, 1000);
+		dlg.onhide = () => clearInterval(uhr);
+		dlg.show();
+	});
+}
+
+function tctUebergabe(kn, fertig) {
+	const heute = frappe.datetime.get_today();
+	const dlg = new frappe.ui.Dialog({
+		title: __("Übergabe der Daten erfassen"),
+		fields: [
+			{ fieldname: "weg", fieldtype: "Select", label: __("Weg"), reqd: 1,
+				options: [{ value: "", label: __("Bitte wählen") }, { value: "EXPORT", label: __("Gesamtexport an die Geschäftsführung") }, { value: "VERZICHT", label: __("Träger verzichtet schriftlich") }] },
+			{ fieldname: "am", fieldtype: "Date", label: __("Am"), reqd: 1, default: heute, max_date: frappe.datetime.str_to_obj(heute) },
+			{ fieldname: "nachweis", fieldtype: "Attach", label: __("Nachweis"), description: __("Empfangsbestätigung oder Verzicht als PDF, höchstens 10 MB."), options: { restrictions: { allowed_file_types: [".pdf"], max_file_size: 10 * 1024 * 1024 } } },
+		],
+		primary_action_label: __("Erfassen"),
+		primary_action: (w) => {
+			if (w.am > heute) {
+				frappe.msgprint(__("Bitte geben Sie den Tag der Übergabe an."));
+				return;
+			}
+			frappe.call({ method: TCT + "uebergabe_erfassen", args: { name: kn, weg: w.weg, am: w.am, nachweis: w.nachweis || null }, freeze: true }).then(() => {
+				dlg.hide();
+				frappe.show_alert({ message: w.nachweis ? __("Übergabe erfasst") : __("Übergabe erfasst; der Nachweis fehlt noch"), indicator: "green" });
+				fertig();
+			});
+		},
+	});
+	dlg.show();
 }

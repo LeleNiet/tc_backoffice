@@ -608,6 +608,27 @@ paths:
       summary: Neue Rechte in den Vorlagenrollen ergänzen; bewusst entzogene bleiben entzogen
       responses:
         '200': {description: ok}
+  /mandanten/{kundennummer}/uebergabe:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    post:
+      operationId: uebergabeErfassen
+      summary: Übergabe der Daten vor dem Löschen erfassen (Prüfpunkt der Löschvorschau, kein Sperrgrund; Kopf X-Betreiber)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weg, am]
+              properties:
+                weg: {type: string, enum: [EXPORT, VERZICHT], description: Gesamtexport an die Geschäftsführung oder schriftlicher Verzicht}
+                am: {type: string, format: date, description: Tag der Übergabe, höchstens heute (Zeitzone des Trägers)}
+                nachweis_pdf: {type: string, description: 'Nachweis als PDF (Base64, höchstens 10 MB), wahlweise'}
+      responses:
+        '201': {description: erfasst, content: {application/json: {schema: {$ref: '#/components/schemas/Uebergabe'}}}}
+        '409': {description: 'nicht_noetig (Testträger)', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
   /mandanten/{kundennummer}/uebernahme/bericht:
     parameters:
       - {$ref: '#/components/parameters/Kundennummer'}
@@ -719,6 +740,14 @@ components:
         voraussetzungen: {type: object}
         quellen: {type: array, description: 'Quellsysteme mit Schritten in fester Reihenfolge und dem Zustand je Art', items: {type: object}}
         grunddaten: {type: [object, 'null']}
+        loeschen:
+          type: object
+          description: Vorschau „Träger löschen“ (Prüfpunkte und „Was gelöscht wird“)
+          properties:
+            test: {type: boolean}
+            aufbewahrung: {type: boolean, description: Unterlagen mit laufender Aufbewahrungsfrist}
+            uebergabe: {$ref: '#/components/schemas/Uebergabe'}
+            zahlen: {type: object, properties: {konten: {type: integer}, teilnehmer: {type: integer}, teilnahmen: {type: integer}, dateien: {type: integer}, runden: {type: integer}}}
         smart: {type: object, description: 'an/aus, Modell, Standardmodell, Anfragen und Kosten des Monats, aktive Nutzer (Zahl), Verlauf 7 Tage'}
     Antrag:
       type: object
@@ -780,6 +809,15 @@ components:
             name: {type: string, maxLength: 140}
             email: {type: string, format: email}
         laufzeit_ende: {type: [string, 'null'], format: date}
+        test: {type: boolean, description: 'Testträger (Hinweisband, keine E-Mails, Einladung nur erfasst); Antwort nennt einladung = erfasst'}
+        zeitzone: {type: string, description: 'Zeitzone des Trägers, Vorgabe Europe/Berlin'}
+    Uebergabe:
+      type: object
+      properties:
+        erfasst: {type: boolean}
+        weg: {type: [string, 'null'], enum: [EXPORT, VERZICHT, null]}
+        am: {type: [string, 'null'], format: date}
+        nachweis: {type: boolean}
     Mandant:
       type: object
       required: [kundennummer, mandant_id, zustand, einrichtung, paket, zahlen, standorte, geaendert_am]

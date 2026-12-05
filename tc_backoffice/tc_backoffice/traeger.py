@@ -244,10 +244,10 @@ def beantragen(name: str, art: str, zweite_person: str, bestaetigung: str | None
 	except ProduktFehler as e:
 		frappe.throw(_("Das Produkt hat abgelehnt: {0}").format(FEHLERTEXT.get(e.kennung) or e.meldung or e.kennung), title=_("Nicht ausgeführt"))
 	doc.add_comment("Info", _("{0} beantragt, wartet auf Bestätigung durch {1}").format(ANTRAGSARTEN[art], zweite_person))
-	frappe.get_doc({
-		"doctype": "Notification Log", "for_user": zweite_person, "type": "Alert", "document_type": "TC Mandantenstatus",
-		"document_name": doc.name, "subject": _("{0} für {1} bitte bestätigen").format(ANTRAGSARTEN[art], doc.kurzname or doc.name),
-	}).insert(ignore_permissions=True)
+	from tc_backoffice import glocke
+
+	glocke.bestaetigung_angefragt(doc.name, doc.traeger_name or _kunde_name(doc.kunde) or doc.kurzname or doc.name,
+	                              ANTRAGSARTEN[art], zweite_person, (antwort or {}).get("id") or "")
 	return antwort
 
 
@@ -267,6 +267,9 @@ def antrag_entscheiden(name: str, antrag: str, aktion: str) -> dict:
 	antwort = _rufen("POST", f"/mandanten/{doc.name}/antraege/{antrag}/{aktion}", {})
 	art = ANTRAGSARTEN.get((antwort or {}).get("art"), "")
 	doc.add_comment("Info", {"bestaetigen": _("{0} bestätigt und ausgeführt"), "ablehnen": _("{0} abgelehnt"), "abbrechen": _("{0} abgebrochen")}[aktion].format(art))
+	from tc_backoffice import glocke
+
+	glocke.antrag_erledigt(doc.name, antrag)
 	if aktion == "bestaetigen":
 		try:
 			abgleich.einzeln(doc.name)
@@ -375,18 +378,84 @@ def vorlagen_abgleichen(name: str):
 # --- Paket des Trägers ----------------------------------------------------------------------
 
 
+PAKETE = ("basic", "premium", "ultra")
+
+
+def wechsel_ab(alt: str, neu: str, eingang, laufzeit_ende=None) -> tuple:
+	"""Tag, ab dem ein Paketwechsel gilt, nach der Regel des Vertrags (/mandanten/{kn}/paketwechsel).
+
+	Upgrade ab dem Eingang. Downgrade frühestens einen Monat nach Eingang, zur Monatsmitte oder zum Monatsende
+	(ab dem 16. oder ab dem 1.); mit Laufzeitende frühestens am Tag danach (dann vorgemerkt). Das Produkt rechnet
+	beim Ausführen selbst; hier nur die Vorschau im Fenster. Ergebnis: (Tag, vorgemerkt).
+	"""
+	from frappe.utils import add_days, add_months, getdate
+
+	eingang = getdate(eingang)
+	if PAKETE.index(neu) > PAKETE.index(alt):
+		return eingang, False
+	frist = getdate(add_months(eingang, 1))
+	ab = frist.replace(day=16) if frist.day <= 15 else getdate(add_months(frist.replace(day=1), 1))
+	if laufzeit_ende:
+		nach = getdate(add_days(laufzeit_ende, 1))
+		if ab < nach:
+			return nach, True
+	return ab, False
+
+
+def _funktionen_je_paket() -> tuple[dict, dict]:
+	"""Zusatzfunktionen je Paket und Bezeichnungen aus „TC Pakete“ (Grundfunktionen bleiben bei jedem Paket)."""
+	je = {p: set() for p in PAKETE}
+	namen = {}
+	if not frappe.db.exists("DocType", "TC Pakete"):
+		return je, namen
+	for z in frappe.get_single("TC Pakete").funktionen:
+		namen[z.funktion] = z.bezeichnung or z.funktion
+		for p in PAKETE:
+			if z.get(p):
+				je[p].add(z.funktion)
+	return je, namen
+
+
+@frappe.whitelist()
+def wechsel_vorschau(name: str, paket: str) -> dict:
+	"""Fenster „Paket wechseln“: ab wann das neue Paket gilt und welche Funktionen danach ausgeblendet sind."""
+	from frappe.utils import nowdate
+
+	_status(name)
+	doc = frappe.get_doc("TC Mandantenstatus", name)
+	paket = (paket or "").lower()
+	if paket not in PAKETE or not doc.paket:
+		frappe.throw(_("Bitte wählen Sie ein Paket."))
+	ab, vorgemerkt = wechsel_ab(doc.paket, paket, nowdate(), doc.laufzeit_ende)
+	je, namen = _funktionen_je_paket()
+	weg = sorted(je[doc.paket] - je[paket], key=lambda f: namen.get(f, f).lower())
+	return {"ab": str(ab), "vorgemerkt": vorgemerkt, "upgrade": PAKETE.index(paket) > PAKETE.index(doc.paket),
+	        "wegfallend": [namen.get(f, f) for f in weg]}
+
+
 @frappe.whitelist(methods=["POST"])
-def paket_wechseln(name: str, paket: str) -> str:
-	"""„Paket wechseln“: geht über das Abo (wechsel.py), das Produkt legt den Tag fest."""
+def paket_wechseln(name: str, paket: str) -> str | dict:
+	"""„Paket wechseln“: bei Trägern mit Kunde über das Abo (wechsel.py), damit Rechnung und Produkt gleich bleiben;
+	bei Testträgern ohne Kunden direkt im Produkt. Den Tag legt in beiden Fällen die Regel des Vertrags fest."""
+	from frappe.utils import nowdate
+
 	from tc_backoffice import wechsel
 
 	frappe.only_for(wechsel.WUNSCH_ROLLEN)
 	doc = _status(name)
-	if not doc.kunde:
-		frappe.throw(_("Der Träger hat noch keinen Kunden im ERP."))
+	paket = (paket or "").lower()
+	if paket not in PAKETE:
+		frappe.throw(_("Bitte wählen Sie ein Paket."))
 	if paket == doc.paket and not doc.naechstes_paket:
 		frappe.throw(_("Der Träger hat dieses Paket schon."))
-	return wechsel.wunsch_weitergeben(doc.kunde, paket, abo=wechsel.haupt_abo_des_kunden(doc.kunde))
+	if doc.kunde:
+		return wechsel.wunsch_weitergeben(doc.kunde, paket, abo=wechsel.haupt_abo_des_kunden(doc.kunde))
+	if doc.zustand != "test":
+		frappe.throw(_("Der Träger hat noch keinen Kunden im ERP. Ein Paket wechselt bei echten Trägern über das Abo."))
+	antwort = _rufen("POST", f"/mandanten/{doc.name}/paketwechsel", {"paket": paket, "eingang": nowdate()})
+	doc.add_comment("Info", _("Paket {0} ab {1} (Testträger, ohne Abo)").format(paket, (antwort or {}).get("ab")))
+	_neu_laden(doc.name)
+	return antwort
 
 
 @frappe.whitelist(methods=["POST"])
@@ -399,13 +468,119 @@ def wechsel_zuruecknehmen(name: str, grund: str) -> str:
 	grund = (grund or "").strip()
 	if len(grund) < 3 or len(grund) > 500 or "@" in grund:
 		frappe.throw(_("Bitte geben Sie eine Begründung mit 3 bis 500 Zeichen ohne E-Mail-Adresse an."))
-	if not doc.naechstes_paket or not doc.kunde:
+	if not doc.naechstes_paket:
 		frappe.throw(_("Es ist kein Wechsel geplant."))
 	doc.add_comment("Info", _("Geplanten Wechsel zu {0} zurückgenommen: {1}").format(doc.naechstes_paket, grund))
-	return wechsel.wunsch_weitergeben(doc.kunde, doc.paket, abo=wechsel.haupt_abo_des_kunden(doc.kunde))
+	if doc.kunde:
+		return wechsel.wunsch_weitergeben(doc.kunde, doc.paket, abo=wechsel.haupt_abo_des_kunden(doc.kunde))
+	from frappe.utils import nowdate
+
+	antwort = _rufen("POST", f"/mandanten/{doc.name}/paketwechsel", {"paket": doc.paket, "eingang": nowdate()})
+	_neu_laden(doc.name)
+	return antwort
 
 
 @frappe.whitelist()
 def plattform_link(name: str) -> str | None:
 	doc = _status(name)
 	return produkt.plattform_link(doc.kunde) if doc.kunde else None
+
+
+# --- Träger anlegen (Testträger) --------------------------------------------------------------
+
+RECHTSFORMEN = ("GmbH", "gGmbH", "e. V.", "UG (haftungsbeschränkt)", "GmbH & Co. KG", "Einzelunternehmen", "Andere")
+FEHLERTEXT.update({
+	"kurzname_vergeben": _("Diesen Kurznamen gibt es schon."),
+	"daten_abweichend": _("Diesen Kurznamen gibt es schon."),
+})
+
+
+def _pflicht(werte: dict, feld: str, text: str, hoechstens: int) -> str:
+	wert = (werte.get(feld) or "").strip()
+	if not wert:
+		frappe.throw(text)
+	if len(wert) > hoechstens:
+		frappe.throw(_("Höchstens {0} Zeichen.").format(hoechstens))
+	return wert
+
+
+@frappe.whitelist(methods=["POST"])
+def anlegen(werte: str | dict) -> dict:
+	"""Fenster „Träger anlegen“ in fünf Schritten wie in der Plattform. Direkt im Produkt angelegt werden nur
+	Testträger (Hinweisband, keine E-Mails, keine Rechnung). Echte Träger entstehen mit dem Abschluss im CRM
+	(„Gewonnen“), damit Kunde, Abo und Rechnung zum Träger passen; das Fenster führt dorthin."""
+	import json
+	import re
+
+	_darf()
+	werte = json.loads(werte) if isinstance(werte, str) else werte
+	if werte.get("art") != "test":
+		frappe.throw(_("Echte Träger entstehen mit dem Abschluss im CRM („Gewonnen“). Hier legen Sie nur Testträger an."))
+	name = _pflicht(werte, "name", _("Bitte füllen Sie dieses Feld aus."), 200)
+	if "@" in name:
+		frappe.throw(_("Diese Angabe ist nicht gültig. Bitte prüfen Sie sie."))
+	kurz = _pflicht(werte, "kurzname", _("Bitte füllen Sie dieses Feld aus."), 40)
+	if not re.match(r"^[a-z0-9][a-z0-9-]{2,39}$", kurz):
+		frappe.throw(_("3 bis 40 Zeichen: Kleinbuchstaben, Ziffern und Bindestrich."))
+	plz = _pflicht(werte, "plz", _("Bitte füllen Sie dieses Feld aus."), 5)
+	if not re.match(r"^[0-9]{5}$", plz):
+		frappe.throw(_("Bitte 5 Ziffern."))
+	email = _pflicht(werte, "email", _("Bitte füllen Sie dieses Feld aus."), 254)
+	gf_email = _pflicht(werte, "gf_email", _("Bitte füllen Sie dieses Feld aus."), 254)
+	for adresse in (email, gf_email):
+		if not frappe.utils.validate_email_address(adresse):
+			frappe.throw(_("Bitte eine gültige E-Mail-Adresse."))
+	paket = (werte.get("paket") or "").lower()
+	if paket not in PAKETE:
+		frappe.throw(_("Bitte wählen Sie ein Paket."))
+	weg = werte.get("weg")
+	if weg not in ("manuell", "azav_pilot"):
+		frappe.throw(_("Bitte wählen Sie den Weg der Einrichtung."))
+	gf = " ".join(_pflicht(werte, f, _("Bitte füllen Sie dieses Feld aus."), 99) for f in ("gf_vorname", "gf_nachname"))
+	if werte.get("rechtsform") and werte["rechtsform"] not in RECHTSFORMEN:
+		frappe.throw(_("Diese Angabe ist nicht gültig. Bitte prüfen Sie sie."))
+	kundennummer = f"TEST-{kurz}"[:40]
+	daten = {
+		"kundennummer": kundennummer, "kurzname": kurz, "name": name, "paket": paket, "weg": weg, "test": True,
+		"zeitzone": (werte.get("zeitzone") or "Europe/Berlin").strip(),
+		"einrichtung": {"name": gf, "email": gf_email},
+		"hauptsitz": {"strasse": _pflicht(werte, "strasse", _("Bitte füllen Sie dieses Feld aus."), 200), "plz": plz,
+		              "ort": _pflicht(werte, "ort", _("Bitte füllen Sie dieses Feld aus."), 200), "email": email,
+		              **({"telefon": werte["telefon"].strip()[:50]} if (werte.get("telefon") or "").strip() else {})},
+		"rechtliches": {k: (werte.get(f) or "").strip()[:n] for k, f, n in (
+			("rechtsform", "rechtsform", 100), ("vertretungsberechtigt", "vertretung", 1000),
+			("registergericht", "registergericht", 100), ("registernummer", "registernummer", 50)) if (werte.get(f) or "").strip()},
+	}
+	if not daten["rechtliches"]:
+		daten.pop("rechtliches")
+	try:
+		antwort = produkt.aufruf("POST", "/mandanten", daten, kennung=f"anlegen-{kundennummer}")[1] or {}
+	except ProduktFehler as e:
+		frappe.throw(FEHLERTEXT.get(e.kennung) or e.meldung or e.kennung, title=_("Nicht angelegt"))
+	abgleich.uebernehmen(antwort)
+	frappe.get_doc("TC Mandantenstatus", kundennummer).add_comment("Info", _("Testträger angelegt"))
+	return {"kundennummer": kundennummer, "einladung": antwort.get("einladung") or "erfasst", "email": gf_email}
+
+
+# --- Übergabe der Daten vor dem Löschen -------------------------------------------------------
+
+
+@frappe.whitelist(methods=["POST"])
+def uebergabe_erfassen(name: str, weg: str, am: str, nachweis: str | None = None) -> dict:
+	"""Fenster „Übergabe der Daten erfassen“: Weg (Gesamtexport an die Geschäftsführung oder schriftlicher Verzicht),
+	Tag bis heute und wahlweise der Nachweis als PDF. Prüfpunkt beim Löschen, kein Sperrgrund (wie in der Plattform)."""
+	from frappe.utils import getdate, nowdate
+
+	frappe.only_for(ZUGANG_ROLLEN)
+	doc = _status(name)
+	if weg not in ("EXPORT", "VERZICHT"):
+		frappe.throw(_("Bitte wählen Sie den Weg der Übergabe."))
+	if not am or getdate(am) > getdate(nowdate()):
+		frappe.throw(_("Bitte geben Sie den Tag der Übergabe an."))
+	daten = {"weg": weg, "am": str(getdate(am))}
+	if nachweis:
+		daten["nachweis_pdf"] = _pdf_base64(nachweis)
+	antwort = _rufen("POST", f"/mandanten/{doc.name}/uebergabe", daten)
+	doc.add_comment("Info", _("Übergabe der Daten erfasst: {0} am {1}{2}").format(
+		_("Gesamtexport") if weg == "EXPORT" else _("Verzicht"), frappe.utils.formatdate(am), "" if nachweis else _(", Nachweis fehlt")))
+	return antwort

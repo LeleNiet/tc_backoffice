@@ -586,9 +586,17 @@ class Handler(BaseHTTPRequestHandler):
 			return self.fehler(409, "daten_abweichend", "Die Kundennummer besteht schon mit anderen Daten")
 		if any(m["kurzname"] == d["kurzname"] for m in zustand["mandanten"].values()):
 			return self.fehler(409, "kurzname_vergeben", "Der Kurzname ist vergeben")
-		m = neuer_mandant(d)
+		if d.get("zeitzone") and not re.match(r"^[A-Za-z]+(?:/[A-Za-z0-9_+-]+)+$", d["zeitzone"]):
+			return self.fehler(422, "zeitzone_ungueltig", "Zeitzone unbekannt")
+		m = neuer_mandant(d, test=bool(d.get("test")))
 		zustand["mandanten"][d["kundennummer"]] = m
-		return self.antwort(201, oeffentlich(m))
+		# Angaben der Trägerakte aus der Anlage (Zeitzone; Testträger: Einladung nur erfasst, kein Versand)
+		if "akte" not in zustand:
+			betreiber_sim.vorbelegen(zustand, jetzt())
+		akte = zustand["akte"].setdefault(d["kundennummer"], {})
+		akte["zeitzone"] = d.get("zeitzone") or "Europe/Berlin"
+		akte["angelegt_am"] = heute().isoformat()
+		return self.antwort(201, oeffentlich(m) | {"einladung": "erfasst" if d.get("test") else "gesendet"})
 
 	def paketwechsel(self, m: dict, d: dict):
 		neu = d["paket"]

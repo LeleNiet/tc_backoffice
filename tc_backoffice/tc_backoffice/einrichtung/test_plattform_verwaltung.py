@@ -27,7 +27,9 @@ def _pdf():
 	return puffer.getvalue()
 
 
-class TestPlattformVerwaltung(IntegrationTestCase):
+class _Grundlage(IntegrationTestCase):
+	"""Simulator zurücksetzen, Produkt einschalten, SIM-00001 abgleichen."""
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -50,6 +52,9 @@ class TestPlattformVerwaltung(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.umgebung.stop()
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
+
+
+class TestPlattformVerwaltung(_Grundlage):
 
 	# --- Träger ------------------------------------------------------------------------------
 
@@ -196,3 +201,106 @@ class TestPlattformVerwaltung(IntegrationTestCase):
 			plattform_verwaltung.betreiber_deaktivieren(eigenes["id"])
 		zweites = next(k for k in d["konten"] if k["aktiv"] and not k["eigenes"])
 		self.assertFalse(plattform_verwaltung.betreiber_deaktivieren(zweites["id"])["aktiv"])
+
+
+class TestPlattformVerwaltungNachtrag(_Grundlage):
+	"""Träger anlegen (Testträger), Übergabe der Daten, Paket wechseln mit „Gilt ab“, Glocke."""
+
+	def _testtraeger(self, **extra):
+		kurz = "test-" + frappe.generate_hash(length=6).lower()
+		werte = {"art": "test", "name": f"Testträger {kurz}", "kurzname": kurz, "zeitzone": "Europe/Berlin", "strasse": "Beispielweg 1",
+		         "plz": "10115", "ort": "Berlin", "email": "traeger@example.invalid", "rechtsform": "gGmbH", "paket": "premium",
+		         "paket_ab": frappe.utils.today(), "weg": "manuell", "gf_vorname": "Erika", "gf_nachname": "Beispiel",
+		         "gf_email": "gf@example.invalid"} | extra
+		return traeger.anlegen(werte), kurz
+
+	def test_testtraeger_anlegen(self):
+		ergebnis, kurz = self._testtraeger()
+		kn = ergebnis["kundennummer"]
+		self.assertEqual(kn, f"TEST-{kurz}")
+		self.assertEqual(ergebnis["einladung"], "erfasst", "Testträger: Einladung nur erfasst, kein Versand")
+		st = frappe.get_doc("TC Mandantenstatus", kn)
+		self.assertEqual((st.zustand, st.paket, st.traeger_name), ("test", "premium", f"Testträger {kurz}"))
+		self.assertEqual(traeger.akte(kn)["akte"]["zeitzone"], "Europe/Berlin")
+		# Echte Träger entstehen im CRM
+		with self.assertRaises(frappe.ValidationError):
+			traeger.anlegen({"art": "echt", "name": "X"})
+		# Pflichtangaben und Form
+		for falsch in ({"plz": "123"}, {"gf_email": "keine-adresse"}, {"kurzname": "A B"}, {"paket": "gold"}, {"weg": None}, {"strasse": ""}):
+			with self.subTest(falsch=falsch), self.assertRaises(frappe.ValidationError):
+				self._testtraeger(**falsch)
+		# Vertrieb darf keinen Testträger anlegen
+		frappe.set_user(self.vertrieb)
+		with self.assertRaises(frappe.PermissionError):
+			self._testtraeger()
+
+	def test_wechsel_ab_nach_vertrag(self):
+		self.assertEqual(traeger.wechsel_ab("basic", "ultra", "2027-03-10")[0], frappe.utils.getdate("2027-03-10"))
+		self.assertEqual(traeger.wechsel_ab("ultra", "basic", "2027-03-10")[0], frappe.utils.getdate("2027-04-16"))
+		self.assertEqual(traeger.wechsel_ab("ultra", "basic", "2027-03-15")[0], frappe.utils.getdate("2027-04-16"))
+		self.assertEqual(traeger.wechsel_ab("ultra", "basic", "2027-03-20")[0], frappe.utils.getdate("2027-05-01"))
+		self.assertEqual(traeger.wechsel_ab("ultra", "basic", "2027-03-20", "2027-12-31"), (frappe.utils.getdate("2028-01-01"), True))
+
+	def test_paket_wechseln_testtraeger_mit_vorschau(self):
+		ergebnis, _kurz = self._testtraeger(paket="ultra")
+		kn = ergebnis["kundennummer"]
+		v = traeger.wechsel_vorschau(kn, "basic")
+		self.assertFalse(v["upgrade"])
+		ultra_only = [z.bezeichnung for z in frappe.get_single("TC Pakete").funktionen if z.ultra and not z.basic]
+		self.assertEqual(sorted(v["wegfallend"]), sorted(ultra_only))
+		antwort = traeger.paket_wechseln(kn, "basic")
+		self.assertEqual(antwort["ab"], v["ab"], "Vorschau und Produkt rechnen denselben Tag")
+		st = frappe.get_doc("TC Mandantenstatus", kn)
+		self.assertEqual((st.paket, st.naechstes_paket), ("ultra", "basic"))
+		traeger.wechsel_zuruecknehmen(kn, "Versehen beim Wechsel")
+		self.assertFalse(frappe.db.get_value("TC Mandantenstatus", kn, "naechstes_paket"))
+		# Echter Träger ohne Kunde: nur über das Abo
+		with self.assertRaises(frappe.ValidationError):
+			traeger.paket_wechseln(KN, "ultra")
+
+	def test_uebergabe_vor_dem_loeschen(self):
+		self.assertFalse(traeger.akte(KN)["akte"]["loeschen"]["uebergabe"]["erfasst"])
+		morgen = frappe.utils.add_days(frappe.utils.today(), 1)
+		with self.assertRaises(frappe.ValidationError):
+			traeger.uebergabe_erfassen(KN, "EXPORT", morgen)
+		with self.assertRaises(frappe.ValidationError):
+			traeger.uebergabe_erfassen(KN, "PER_POST", frappe.utils.today())
+		traeger.uebergabe_erfassen(KN, "VERZICHT", frappe.utils.today())
+		u = traeger.akte(KN)["akte"]["loeschen"]["uebergabe"]
+		self.assertEqual((u["erfasst"], u["weg"], u["nachweis"]), (True, "VERZICHT", False))
+		datei = frappe.get_doc({"doctype": "File", "file_name": "nachweis.pdf", "content": _pdf(), "is_private": 1}).insert()
+		traeger.uebergabe_erfassen(KN, "EXPORT", frappe.utils.today(), datei.file_url)
+		self.assertTrue(traeger.akte(KN)["akte"]["loeschen"]["uebergabe"]["nachweis"])
+		# Testträger brauchen keine Übergabe; Vertrieb darf nicht erfassen
+		ergebnis, _kurz = self._testtraeger()
+		self.assertTrue(traeger.akte(ergebnis["kundennummer"])["akte"]["loeschen"]["test"])
+		with self.assertRaises(frappe.ValidationError):
+			traeger.uebergabe_erfassen(ergebnis["kundennummer"], "EXPORT", frappe.utils.today())
+		frappe.set_user(self.vertrieb)
+		with self.assertRaises(frappe.PermissionError):
+			traeger.uebergabe_erfassen(KN, "EXPORT", frappe.utils.today())
+
+	def test_glocke(self):
+		from tc_backoffice import glocke
+
+		antrag = traeger.beantragen(KN, "einrichtung_zuruecksetzen", self.technik, bestaetigung="sim-1")
+		offen = frappe.get_all("Notification Log", filters={"for_user": self.technik, "link": f"/app/tc-traeger/{KN}", "read": 0},
+		                       fields=["subject", "email_content"])
+		self.assertEqual(len(offen), 1)
+		self.assertIn("Bestätigung von", offen[0].subject)
+		self.assertIn("„Beispielträger 1“", offen[0].subject)
+		self.assertEqual(offen[0].email_content, "In der Trägerakte prüfen und bestätigen.")
+		traeger.antrag_entscheiden(KN, antrag["id"], "abbrechen")
+		self.assertFalse(frappe.get_all("Notification Log", filters={"for_user": self.technik, "link": f"/app/tc-traeger/{KN}", "read": 0}))
+		# Aktualisierung: „Neu im System“, einmal je Person, ohne Punkt an der Glocke; Absagen nimmt sie wieder heraus
+		akt = frappe.get_doc({"doctype": "TC Aktualisierung", "beginn": frappe.utils.add_days(frappe.utils.now_datetime(), 3),
+		                      "ende": frappe.utils.add_days(frappe.utils.now_datetime(), 3.1), "zustand": "Entwurf"}).insert()
+		glocke.aktualisierung_angekuendigt(akt.name)
+		glocke.aktualisierung_angekuendigt(akt.name)
+		logs = frappe.get_all("Notification Log", filters={"document_type": "TC Aktualisierung", "document_name": akt.name, "for_user": self.technik},
+		                      fields=["subject", "read", "link"])
+		self.assertEqual(len(logs), 1)
+		self.assertEqual((logs[0].subject, logs[0].read, logs[0].link), ("Geplante Aktualisierung", 1, f"/app/tc-aktualisierung/{akt.name}"))
+		self.assertFalse(frappe.get_all("Notification Log", filters={"document_name": akt.name, "for_user": self.vertrieb}))
+		glocke.aktualisierung_abgesagt(akt.name)
+		self.assertFalse(frappe.get_all("Notification Log", filters={"document_type": "TC Aktualisierung", "document_name": akt.name}))

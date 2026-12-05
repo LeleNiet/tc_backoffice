@@ -336,5 +336,24 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(self.ruf("POST", f"/betreiber/{eigen['id']}/deaktivieren", {})[1]["fehler"], "eigenes_konto")
 
 
+	def test_testtraeger_anlegen(self):
+		code, m = self.neu("TEST-abc", test=True, zeitzone="Europe/Vienna")
+		self.assertEqual((code, m["zustand"], m["einladung"]), (201, "test", "erfasst"))
+		self.assertEqual(self.ruf("GET", "/mandanten/TEST-abc/akte")[1]["zeitzone"], "Europe/Vienna")
+		self.assertEqual(self.neu("TEST-abd", kurzname="test-abd", zeitzone="Mond")[0], 422)
+
+	def test_uebergabe_vor_dem_loeschen(self):
+		pfad = "/mandanten/SIM-00001/uebergabe"
+		morgen = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+		self.assertEqual(self.ruf("POST", pfad, {"weg": "EXPORT", "am": morgen})[0], 422)
+		self.assertEqual(self.ruf("POST", pfad, {"weg": "POST", "am": dt.date.today().isoformat()})[0], 422)
+		self.assertEqual(self.ruf("POST", pfad, {"weg": "EXPORT", "am": dt.date.today().isoformat()}, betreiber=None)[0], 400)
+		code, u = self.ruf("POST", pfad, {"weg": "VERZICHT", "am": dt.date.today().isoformat()})
+		self.assertEqual((code, u["erfasst"], u["nachweis"]), (201, True, False))
+		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/akte")[1]["loeschen"]["uebergabe"]["weg"], "VERZICHT")
+		self.neu("TEST-x", kurzname="test-x", test=True)
+		self.assertEqual(self.ruf("POST", "/mandanten/TEST-x/uebergabe", {"weg": "EXPORT", "am": dt.date.today().isoformat()})[1]["fehler"], "nicht_noetig")
+
+
 if __name__ == "__main__":
 	unittest.main()

@@ -124,6 +124,13 @@ def akte(zustand: dict, m: dict) -> dict:
 				 "angelegt": 0, "geaendert": 0} for art, name in arten]}
 			for sid, label, arten in SCHRITTE]}],
 		"grunddaten": a.get("grunddaten"),
+		"loeschen": {
+			"test": m["zustand"] == "test",
+			"aufbewahrung": m["zustand"] != "test",
+			"uebergabe": a.get("uebergabe") or {"erfasst": False, "weg": None, "am": None, "nachweis": False},
+			"zahlen": {"konten": ma + 1, "teilnehmer": int(zahlen.get("teilnehmende") or 0), "teilnahmen": int(zahlen.get("teilnehmende") or 0),
+			           "dateien": _zahl(kn + "d", 0, 40), "runden": 1},
+		},
 		"smart": {"aktiv": ki_eigen["aktiv"], "modell": ki_eigen.get("modell"), "standardmodell": (zustand.get("ki") or {}).get("modell") or "claude-haiku-5-5",
 		          "global_aktiv": bool((zustand.get("ki") or {}).get("aktiv")), "anfragen_monat": monat_anfragen,
 		          "kosten_mikro_usd": monat_anfragen * 3100, "aktive_nutzer": _zahl(kn + "n", 0, 9),
@@ -136,7 +143,7 @@ def _stand(m: dict) -> str:
 	return m.get("geaendert_am") or "0"
 
 
-AKTE_PFADE = {"akte", "zustand", "stammdaten", "zugang", "verwaltung", "vorlagenrollen", "antraege", "uebernahme", "loeschbestaetigung"}
+AKTE_PFADE = {"akte", "zustand", "stammdaten", "zugang", "verwaltung", "vorlagenrollen", "antraege", "uebernahme", "loeschbestaetigung", "uebergabe"}
 ANTRAGSARTEN = ("notfallweg", "zugang_zuruecksetzen", "einrichtung_zuruecksetzen", "loeschen")
 
 
@@ -184,6 +191,34 @@ def _antrag_neu(h, zustand, m, a, d, jetzt):
 	return h.antwort(201, _antrag_aussen(x))
 
 
+def _uebergabe(h, m, a, d, jetzt):
+	"""Übergabe der Daten vor dem Löschen: Weg, Tag bis heute, Nachweis als PDF wahlweise. Prüfpunkt, kein Sperrgrund."""
+	import base64
+
+	if m["zustand"] == "test":
+		return h.fehler(409, "nicht_noetig", "Bei Testträgern ist keine Übergabe nötig")
+	weg, am = d.get("weg"), d.get("am")
+	if weg not in ("EXPORT", "VERZICHT"):
+		return h.fehler(422, "ungueltig", "Weg der Übergabe unbekannt")
+	try:
+		tag = dt.date.fromisoformat(am or "")
+	except ValueError:
+		return h.fehler(422, "ungueltig", "Tag der Übergabe fehlt")
+	if tag > jetzt.date():
+		return h.fehler(422, "ungueltig", "Der Tag der Übergabe liegt in der Zukunft")
+	nachweis = False
+	if d.get("nachweis_pdf"):
+		try:
+			pdf = base64.b64decode(d["nachweis_pdf"], validate=True)
+		except ValueError:
+			return h.fehler(422, "ungueltig", "PDF nicht lesbar")
+		if not pdf.startswith(b"%PDF") or len(pdf) > 10 * 1024 * 1024:
+			return h.fehler(422, "ungueltig", "Nur PDF bis 10 MB")
+		nachweis = True
+	a["uebergabe"] = {"erfasst": True, "weg": weg, "am": tag.isoformat(), "nachweis": nachweis}
+	return h.antwort(201, a["uebergabe"])
+
+
 def _ausfuehren(zustand, m, a, x, jetzt) -> dict:
 	"""Vier Augen, Schritt 2: mit der Bestätigung der zweiten Person ausführen."""
 	if x["art"] in ("notfallweg", "zugang_zuruecksetzen"):
@@ -198,6 +233,7 @@ def _ausfuehren(zustand, m, a, x, jetzt) -> dict:
 		a.update({"verwaltende": 0, "zugang": "kein"})
 		return {"zurueckgesetzt": True}
 	bestaetigung = {"kurzname": m["kurzname"], "geloescht_am": jetzt.isoformat(), "beantragt_von": x["beantragt_von"],
+	                "uebergabe": a.get("uebergabe"),
 	                "freigegeben_von": x["zweite_person"], "zahlen": {"konten": 3, "dateien": 0, "zeilen": 120}}
 	m.update({"zustand": "gesperrt", "name": "Gelöschter Träger", "zahlen": {"mitarbeitende": 0, "teilnehmende": 0, "standorte": 0}, "standorte": []})
 	m["_geloescht"] = bestaetigung
@@ -447,6 +483,8 @@ def _akte_route(h, zustand, m, methode, rest, d, jetzt):
 			x.update({"zustand": "ausgefuehrt", "erledigt_am": jetzt.isoformat()})
 			geaendert()
 			return h.antwort(200, _antrag_aussen(x))
+	if rest == ["uebergabe"] and methode == "POST":
+		return _uebergabe(h, m, a, d, jetzt)
 	if rest == ["uebernahme", "bericht"] and methode == "GET":
 		zeilen = ["Schritt;Art;Zustand;Läufe;Angewendet;Angelegt;Geändert"] + [
 			f"{st['label']};{u['label']};{u['zustand']};{u['laeufe']};{u['angewendet']};{u['angelegt']};{u['geaendert']}"
