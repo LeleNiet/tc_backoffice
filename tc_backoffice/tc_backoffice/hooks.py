@@ -88,6 +88,8 @@ scheduler_events = {
 		"tc_backoffice.abo.jahresvertraege_verlaengern",
 		# BO-10: nach dem Vertragsende nur lesen
 		"tc_backoffice.wechsel.vertragsende_pruefen",
+		# BO-11: ab dem 2. Werktag Verbrauchszeilen an die Entwürfe des Vormonats
+		"tc_backoffice.abrechnung.monatslauf",
 	],
 	"hourly": [
 		# BO-17: Umsätze und Belege von Revolut
