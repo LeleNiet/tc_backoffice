@@ -9,6 +9,8 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
+    # BO-17: Claude Haiku über Amazon Bedrock oder Google Vertex AI (EU-Region)
+    "anthropic[bedrock,vertex]>=2.17,<3",
 ]
 
 [build-system]
