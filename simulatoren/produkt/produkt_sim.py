@@ -283,7 +283,8 @@ class Handler(BaseHTTPRequestHandler):
 			if len(rest) == 2 and rest[0] == "nutzung" and methode == "GET":
 				if not re.match(r"^\d{4}-\d{2}$", rest[1]):
 					return self.fehler(422, "ungueltig", "Monat als YYYY-MM")
-				if rest[1] >= heute().strftime("%Y-%m"):
+				# Eine fest vorgegebene Nutzung (POST /sim/nutzung) gilt auch für künftige Monate, für Tests mit festen Daten
+				if rest[1] >= heute().strftime("%Y-%m") and (m["kundennummer"], rest[1]) not in zustand["nutzung"]:
 					return self.fehler(425, "monat_offen", "Der Monat ist noch nicht abgelaufen")
 				return self.antwort(200, nutzung(m, rest[1]))
 		return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")

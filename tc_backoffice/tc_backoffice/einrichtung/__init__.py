@@ -8,6 +8,7 @@ import frappe
 
 from tc_backoffice.einrichtung import (
 	abo,
+	abrechnung,
 	bank_belege,
 	grunddaten,
 	oberflaeche,
@@ -30,6 +31,7 @@ def einrichten():
 	bank_belege.einrichten()
 	abo.einrichten()
 	wechsel.einrichten()  # braucht die Abo-Felder aus abo
+	abrechnung.einrichten()
 	rechnung.einrichten()
 	team.einrichten()
 	termine_telefonie.einrichten()
