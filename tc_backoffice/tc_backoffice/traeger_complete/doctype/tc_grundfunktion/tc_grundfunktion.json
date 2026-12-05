@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 17:10:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "links": [],
+ "modified": "2026-12-05 17:10:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Grundfunktion",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": [],
+ "description": "Zeile der Tabelle „Funktion je Paket“.",
+ "fields": [
+  {
+   "fieldname": "bezeichnung",
+   "fieldtype": "Data",
+   "label": "Funktion",
+   "in_list_view": 1,
+   "read_only": 1,
+   "columns": 6
+  },
+  {
+   "fieldname": "funktion",
+   "fieldtype": "Data",
+   "label": "Schlüssel",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bereich_zusatz",
+   "fieldtype": "Data",
+   "label": "Bereich als Zusatzfunktion",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "fest",
+   "fieldtype": "Check",
+   "label": "Grundfunktion",
+   "default": "1",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Fest in jedem Paket. Abwählen verschiebt sie zu den Zusatzfunktionen."
+  }
+ ],
+ "field_order": [
+  "bezeichnung",
+  "funktion",
+  "bereich_zusatz",
+  "fest"
+ ]
+}

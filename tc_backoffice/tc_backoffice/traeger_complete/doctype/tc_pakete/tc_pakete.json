@@ -27,10 +27,10 @@
   "gilt_ab",
   "funktionen_spalte",
   "geplant",
+  "grund_section",
+  "grund",
   "tabelle_section",
   "funktionen",
-  "grund_section",
-  "grundfunktionen",
   "abgleich_section",
   "uebergabe",
   "abgeglichen_am",
@@ -165,7 +165,7 @@
    "fieldname": "funktionen_section",
    "fieldtype": "Section Break",
    "label": "Funktion je Paket",
-   "description": "Was im kleineren Paket ist, ist auch im größeren: Ein Haken bei Basic setzt ihn auch bei Premium und Ultra."
+   "description": "Was im kleineren Paket ist, ist auch im größeren: Ein Haken bei Basic setzt ihn auch bei Premium und Ultra. Der Haken „Grundfunktion“ verschiebt eine Funktion zwischen Grund- und Zusatzfunktionen."
   },
   {
    "fieldname": "gilt_ab",
@@ -187,27 +187,28 @@
    "no_copy": 1
   },
   {
+   "fieldname": "grund_section",
+   "fieldtype": "Section Break",
+   "label": "Grundfunktionen",
+   "collapsible": 1,
+   "description": "Fest in jedem Paket. Aufklappen zeigt die Tabelle."
+  },
+  {
+   "fieldname": "grund",
+   "fieldtype": "Table",
+   "label": "Grundfunktionen",
+   "options": "TC Grundfunktion"
+  },
+  {
    "fieldname": "tabelle_section",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "Zusatzfunktionen"
   },
   {
    "fieldname": "funktionen",
    "fieldtype": "Table",
    "label": "Zusatzfunktionen",
    "options": "TC Paket Funktion"
-  },
-  {
-   "fieldname": "grund_section",
-   "fieldtype": "Section Break",
-   "label": "Grundfunktionen (fest in jedem Paket)",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "grundfunktionen",
-   "fieldtype": "Small Text",
-   "label": "Grundfunktionen",
-   "read_only": 1,
-   "no_copy": 1
   },
   {
    "fieldname": "abgleich_section",
@@ -243,7 +244,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 15:00:00",
+ "modified": "2026-12-05 17:10:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Pakete",

@@ -173,6 +173,29 @@ class SimTest(unittest.TestCase):
 		pakete[1]["name"] = "Noch anders"
 		self.assertEqual(self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": pakete})[1]["fehler"], "stand_veraltet")
 
+	def test_grundfunktion_verschieben(self):
+		_c, u = self.ruf("GET", "/pakete")
+		grund = [f["schluessel"] for f in u["grundfunktionen"]]
+		self.assertEqual(len(grund), 19)
+		# Vorlagen wird Zusatzfunktion (nur Ultra), Smart wird Grundfunktion
+		neu_grund = [f for f in grund if f != "templates"] + ["smart"]
+		ohne_smart = lambda p: [f for f in p["zusatzfunktionen"] if f != "smart"]
+		pakete = self._pakete()
+		for p in pakete:
+			p["zusatzfunktionen"] = ohne_smart(p) + (["templates"] if p["paket"] == "ultra" else [])
+		code, u = self.ruf("PUT", "/pakete", {"ab": "sofort", "grundfunktionen": neu_grund, "pakete": pakete})
+		self.assertEqual(code, 200)
+		self.assertIn("smart", [f["schluessel"] for f in u["grundfunktionen"]])
+		vorlagen = next(f for f in u["zusatzfunktionen"] if f["schluessel"] == "templates")
+		self.assertIsNone(vorlagen["gruppe"])
+		self.assertEqual([p["stand"] for p in u["pakete"]], [2, 2, 2])
+		self.assertIn("templates", u["pakete"][2]["zusatzfunktionen"])
+		# Grundfunktion in einem Paket: 422
+		pakete = self._pakete()
+		pakete[2]["zusatzfunktionen"].append("smart")
+		code, f = self.ruf("PUT", "/pakete", {"ab": "sofort", "grundfunktionen": neu_grund, "pakete": pakete})
+		self.assertEqual((code, f["fehler"]), (422, "grundfunktion_im_paket"))
+
 	def test_pakete_regeln(self):
 		code, f = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": self._pakete(basic={"zusatzfunktionen": ["sales"]})})
 		self.assertEqual((code, f["fehler"]), (422, "paket_reihenfolge"))
@@ -180,7 +203,7 @@ class SimTest(unittest.TestCase):
 		self.assertEqual((code, f["fehler"]), (422, "funktion_unbekannt"))
 		code, u = self.ruf("PUT", "/pakete", {"ab": "monatserster", "pakete": self._pakete(premium={"zusatzfunktionen": ["leave", "time_tracking"]})})
 		self.assertEqual(code, 200)
-		self.assertIn("smart", u["pakete"][1]["zusatzfunktionen"])  # gilt erst ab dem Monatsersten
+		self.assertIn("surveys", u["pakete"][1]["zusatzfunktionen"])  # gilt erst ab dem Monatsersten
 		self.assertEqual(u["pakete"][1]["geplant"]["zusatzfunktionen"], ["leave", "time_tracking"])
 		self.assertTrue(u["pakete"][1]["geplant"]["ab"].endswith("-01"))
 
@@ -200,7 +223,7 @@ class SimTest(unittest.TestCase):
 		self.assertTrue(stand)
 		# Wiederholung mit altem Stand, gleicher Inhalt: 200
 		self.assertEqual(self.ruf("PUT", "/ki", {**e, "aktiv": True, "modell": "claude-sonnet-5-5"})[0], 200)
-		self.assertEqual(self.ruf("PUT", "/ki", {**e, "aufwand": "hoch"})[1]["fehler"], "stand_veraltet")
+		self.assertEqual(self.ruf("PUT", "/ki", {**e, "aufwand": "high"})[1]["fehler"], "stand_veraltet")
 		code, f = self.ruf("PUT", "/ki", {**k["einstellungen"], "anbieter": "bedrock", "region": "us-east-1"})
 		self.assertEqual(f["fehler"], "ki_bedrock_region")
 		self.assertEqual(self.ruf("PUT", "/ki", {**k["einstellungen"], "fachquellen": ["kein domain"]})[1]["fehler"], "fachquelle_ungueltig")

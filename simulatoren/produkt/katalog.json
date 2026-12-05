@@ -1,5 +1,5 @@
 {
- "_quelle": "nomicon_academy src/lib/feature-catalog.ts (FEATURE_CATALOG, PLAN_EXTRA_GROUPS) und src/lib/plans.ts (FIXED_PLAN_BASE, FIXED_PLAN_DEFAULTS), Stand 5.12.2026",
+ "_quelle": "nomicon_academy src/lib/feature-catalog.ts (FEATURE_CATALOG, PLAN_EXTRA_GROUPS) und src/lib/plans.ts (FIXED_PLAN_BASE, FIXED_PLAN_DEFAULTS), Stand 5.12.2026; Smart nur in Ultra wie in der Plattform des Nutzers (5.12.2026)",
  "grundfunktionen": [
   {
    "schluessel": "coaching",
@@ -162,8 +162,7 @@
     "onboarding",
     "qualifications",
     "participant_access",
-    "surveys",
-    "smart"
+    "surveys"
    ]
   },
   {

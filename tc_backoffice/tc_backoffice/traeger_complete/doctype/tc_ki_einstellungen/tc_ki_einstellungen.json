@@ -11,14 +11,16 @@
   "anbieter",
   "modell",
   "region",
-  "aufwand",
-  "berater",
+  "fachquellen",
   "modell_spalte",
   "websuchen_je_tag",
   "kostenwarnung_an",
   "waehrung",
   "kostenwarnung",
-  "fachquellen",
+  "technik_section",
+  "berater",
+  "technik_spalte",
+  "aufwand",
   "schluessel_tab",
   "schluessel_smart_section",
   "schluessel_hinweis",
@@ -66,8 +68,8 @@
    "fieldname": "anbieter",
    "fieldtype": "Select",
    "label": "Anbieter",
-   "options": "Claude API\nAWS Bedrock",
-   "default": "Claude API",
+   "options": "Claude-API\nAWS Bedrock",
+   "default": "Claude-API",
    "reqd": 1
   },
   {
@@ -86,20 +88,10 @@
    "description": "Nur für AWS Bedrock, nur Regionen in der EU. Leer heißt eu-central-1 (Frankfurt)."
   },
   {
-   "fieldname": "aufwand",
-   "fieldtype": "Select",
-   "label": "Aufwand beim Nachdenken",
-   "options": "Niedrig\nMittel\nHoch",
-   "default": "Mittel",
-   "description": "Höher heißt langsamer und teurer."
-  },
-  {
-   "fieldname": "berater",
-   "fieldtype": "Select",
-   "label": "Beratung durch ein stärkeres Modell",
-   "options": "Aus\nClaude Opus 5.5\nClaude Sonnet 5.5",
-   "default": "Aus",
-   "description": "Höchstens zweimal je Antwort."
+   "fieldname": "fachquellen",
+   "fieldtype": "Small Text",
+   "label": "Freigegebene Fachquellen",
+   "description": "Eine Adresse je Zeile, zum Beispiel arbeitsagentur.de. Nur hier sucht Smart im Internet."
   },
   {
    "fieldname": "modell_spalte",
@@ -130,18 +122,37 @@
   {
    "fieldname": "kostenwarnung",
    "fieldtype": "Currency",
-   "label": "Kostenwarnung je Tag und Träger (US-Dollar)",
+   "label": "Kostenwarnung je Tag und Träger",
    "options": "waehrung",
    "default": "20",
    "non_negative": 1,
    "depends_on": "kostenwarnung_an",
-   "description": "Ab diesem Betrag erscheint eine Warnung. Smart wird dadurch nicht gesperrt."
+   "description": "Ab diesem Betrag in US-Dollar erscheint eine Warnung. Smart wird dadurch nicht gesperrt."
   },
   {
-   "fieldname": "fachquellen",
-   "fieldtype": "Small Text",
-   "label": "Freigegebene Fachquellen",
-   "description": "Eine Adresse je Zeile, zum Beispiel arbeitsagentur.de. Nur hier sucht Smart im Internet."
+   "fieldname": "technik_section",
+   "fieldtype": "Section Break",
+   "label": "Beratung und Aufwand"
+  },
+  {
+   "fieldname": "berater",
+   "fieldtype": "Select",
+   "label": "Beratung durch ein stärkeres Modell",
+   "options": "Aus\nSonnet 5.5\nOpus 5.5",
+   "default": "Aus",
+   "description": "Ein stärkeres Modell berät Smart bei schwierigen Fragen, höchstens zweimal je Antwort. Kostet je Antwort mehr."
+  },
+  {
+   "fieldname": "technik_spalte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "aufwand",
+   "fieldtype": "Select",
+   "label": "Aufwand beim Nachdenken",
+   "options": "Niedrig\nMittel\nHoch",
+   "default": "Mittel",
+   "description": "Wie gründlich Smart vor der Antwort nachdenkt. Höher heißt langsamer und teurer."
   },
   {
    "fieldname": "schluessel_tab",
@@ -272,7 +283,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 15:00:00",
+ "modified": "2026-12-05 17:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC KI Einstellungen",

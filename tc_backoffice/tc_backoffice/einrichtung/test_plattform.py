@@ -73,8 +73,8 @@ class TestPlattformPflege(IntegrationTestCase):
 		self.assertEqual((p.basic_name, p.premium_name, p.ultra_name), ("Basic", "Premium", "Ultra"))
 		self.assertEqual((p.premium_stand, p.premium_traeger, p.uebergabe), (1, 1, "Im Produkt"))
 		smart = next(z for z in p.funktionen if z.funktion == "smart")
-		self.assertEqual((smart.gruppe, smart.basic, smart.premium, smart.ultra), ("KI", 0, 1, 1))
-		self.assertIn("Kurse", p.grundfunktionen)
+		self.assertEqual((smart.gruppe, smart.basic, smart.premium, smart.ultra), ("KI", 0, 0, 1))
+		self.assertIn("Kurse", [z.bezeichnung for z in p.grund])
 		self.assertIsNotNone(p.basic_preis)
 		self.assertEqual(p.gilt_ab, "Ab dem nächsten Monatsersten")
 
@@ -95,22 +95,25 @@ class TestPlattformPflege(IntegrationTestCase):
 
 	def test_ab_monatserster_wird_geplant(self):
 		p = pakete()
-		haken(p, "smart", "premium", False)
-		haken(p, "smart", "basic", False)
+		haken(p, "leave", "premium", False)
+		haken(p, "leave", "basic", False)
 		p.save()
 		alle_ausfuehren("pakete")
 		p = pakete()
 		self.assertIn("Premium ab", p.geplant)
-		self.assertFalse(next(z for z in p.funktionen if z.funktion == "smart").premium)
-		self.assertIn("smart", produkt("GET", "/pakete")["pakete"][1]["zusatzfunktionen"])
+		self.assertFalse(next(z for z in p.funktionen if z.funktion == "leave").premium)
+		self.assertIn("leave", produkt("GET", "/pakete")["pakete"][1]["zusatzfunktionen"])
 
 	def test_alle_funktionen_wie_im_produkt(self):
 		p = pakete()
-		self.assertEqual(len(p.funktionen), 13)
+		# Wie die Seite „Pakete“ der Plattform: oben 19 Grundfunktionen (aufklappbar), darunter 13 Zusatzfunktionen in fünf Bereichen
+		self.assertEqual((len(p.grund), len(p.funktionen)), (19, 13))
+		self.assertEqual((p.grund[0].bezeichnung, p.grund[0].fest), ("Coaching und Anwesenheit", 1))
+		self.assertEqual(list(dict.fromkeys(z.gruppe for z in p.funktionen)), ["Personal", "Teilnehmende", "Vertrieb und Vermittlung", "Website und Anbindungen", "KI"])
 		self.assertEqual([z.bezeichnung for z in p.funktionen][:2], ["Zeiterfassung", "Urlaub und Abwesenheit"])
-		self.assertEqual(sum(z.premium for z in p.funktionen), 7)
+		self.assertEqual([z.funktion for z in p.funktionen if z.premium], ["time_tracking", "leave", "onboarding", "qualifications", "participant_access", "surveys"])
+		self.assertEqual([z.funktion for z in p.funktionen if not z.premium], ["sales", "leads", "applications", "newsletter", "web_form", "integrations", "smart"])
 		self.assertEqual((p.premium_beschreibung, p.basic_beschreibung), ("Basic und Zusatzfunktionen", "Alle Grundfunktionen"))
-		self.assertIn("Coaching und Anwesenheit", p.grundfunktionen)
 
 	def test_vorgabe_ohne_produkt(self):
 		"""Frische Site ohne eingeschaltetes Produkt: Funktion je Paket steht trotzdem da (Vorgabe wie im Produkt)."""
@@ -118,15 +121,46 @@ class TestPlattformPflege(IntegrationTestCase):
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 		p = pakete()
 		p.set("funktionen", [])
+		p.set("grund", [])
 		p.flags.tc_abgleich = True
 		p.save(ignore_permissions=True)
 		plattform.pakete_anlegen()
 		p = pakete()
-		self.assertEqual(len(p.funktionen), 13)
+		self.assertEqual((len(p.grund), len(p.funktionen)), (19, 13))
 		smart = next(z for z in p.funktionen if z.funktion == "smart")
-		self.assertEqual((smart.basic, smart.premium, smart.ultra), (0, 1, 1))
+		self.assertEqual((smart.basic, smart.premium, smart.ultra), (0, 0, 1))
 		self.assertEqual((p.uebergabe, p.premium_stand), ("", 0))
 		self.assertEqual(p.premium_beschreibung, "Basic und Zusatzfunktionen")
+
+	def test_grundfunktion_wird_zusatzfunktion_und_umgekehrt(self):
+		p = pakete()
+		# Vorlagen: Haken „Grundfunktion“ in der oberen Tabelle abwählen
+		next(z for z in p.grund if z.funktion == "templates").fest = 0
+		# Smart: Haken „Grundfunktion“ in den Zusatzfunktionen setzen
+		next(z for z in p.funktionen if z.funktion == "smart").fest = 1
+		p.gilt_ab = "Sofort"
+		p.save()
+		p = pakete()
+		self.assertIn("smart", [z.funktion for z in p.grund])
+		self.assertNotIn("smart", [z.funktion for z in p.funktionen])
+		vorlagen = p.funktionen[-1]
+		self.assertEqual((vorlagen.funktion, vorlagen.gruppe, vorlagen.basic, vorlagen.premium, vorlagen.ultra), ("templates", "Weitere Funktionen", 0, 0, 1))
+		[auftrag] = alle_ausfuehren("pakete")
+		self.assertEqual(auftrag.status, "Erledigt", auftrag.letzter_fehler)
+		im_produkt = produkt("GET", "/pakete")
+		self.assertIn("smart", [f["schluessel"] for f in im_produkt["grundfunktionen"]])
+		self.assertEqual(im_produkt["pakete"][2]["zusatzfunktionen"].count("templates"), 1)
+		self.assertNotIn("templates", im_produkt["pakete"][1]["zusatzfunktionen"])
+		self.assertNotIn("smart", im_produkt["pakete"][2]["zusatzfunktionen"])
+		p = pakete()
+		self.assertEqual((p.uebergabe, len(p.grund), len(p.funktionen)), ("Im Produkt", 19, 13))
+		# Zurück: Vorlagen wieder Grundfunktion
+		next(z for z in p.funktionen if z.funktion == "templates").fest = 1
+		next(z for z in p.grund if z.funktion == "smart").fest = 0
+		p.gilt_ab = "Sofort"
+		p.save()
+		alle_ausfuehren("pakete")
+		self.assertIn("templates", [f["schluessel"] for f in produkt("GET", "/pakete")["grundfunktionen"]])
 
 	def test_kleineres_paket_im_groesseren(self):
 		p = pakete()
@@ -183,14 +217,14 @@ class TestPlattformPflege(IntegrationTestCase):
 		self.assertEqual(Decimal(str(ki.kostenwarnung)), Decimal("20"))
 		ki.modell = "claude-sonnet-5-5"
 		ki.aufwand = "Hoch"
-		ki.berater = "Claude Opus 5.5"
+		ki.berater = "Opus 5.5"
 		ki.kostenwarnung = 35.5
 		ki.fachquellen = "https://www.arbeitsagentur.de/\nsgb2.info\nsgb2.info"
 		ki.save()
 		[auftrag] = alle_ausfuehren("ki")
 		self.assertEqual(auftrag.status, "Erledigt")
 		e = produkt("GET", "/ki")["einstellungen"]
-		self.assertEqual((e["modell"], e["aufwand"], e["berater"], e["kostenwarnung_cent"]), ("claude-sonnet-5-5", "hoch", "claude-opus-5-5", 3550))
+		self.assertEqual((e["modell"], e["aufwand"], e["berater"], e["kostenwarnung_cent"]), ("claude-sonnet-5-5", "high", "claude-opus-5-5", 3550))
 		self.assertEqual(e["fachquellen"], ["arbeitsagentur.de", "sgb2.info"])
 		ki.reload()
 		self.assertEqual((ki.stand, ki.uebergabe), (e["stand"], "Im Produkt"))

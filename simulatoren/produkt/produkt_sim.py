@@ -43,6 +43,8 @@ KATALOG = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__))
 GRUNDFUNKTIONEN = {f["schluessel"]: f["name"] for f in KATALOG["grundfunktionen"]}
 ZUSATZFUNKTIONEN = {f["schluessel"]: f["gruppe"] for f in KATALOG["zusatzfunktionen"]}
 FUNKTIONSNAMEN = {**GRUNDFUNKTIONEN, **{f["schluessel"]: f["name"] for f in KATALOG["zusatzfunktionen"]}}
+# Bereich jeder Funktion, falls sie Zusatzfunktion ist (Grundfunktionen des Katalogs: keiner, also „Weitere Funktionen“)
+HEIMAT = {f: ZUSATZFUNKTIONEN.get(f) for f in FUNKTIONSNAMEN}
 MODELLE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5"}
 EU_REGIONEN = {"eu-central-1", "eu-central-2", "eu-west-1", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2"}
 ANWEISUNG_1 = "Du bist Smart, der Assistent von Träger Complete. (Fassung im Code, Beispieltext des Simulators)"
@@ -111,6 +113,7 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 				p["paket"]: {"name": p["name"], "beschreibung": p["beschreibung"], "stand": 1, "zusatzfunktionen": sorted(p["zusatzfunktionen"]), "geplant": None}
 				for p in KATALOG["pakete"]
 			},
+			"grund": {"liste": list(GRUNDFUNKTIONEN), "geplant": None},
 			"ki": None,
 			"ki_schluessel": {"smart": None, "pruefstand": None},
 			"anweisungen": [],
@@ -166,22 +169,30 @@ def ziel_funktionen(paket: str) -> list:
 	return (p["geplant"] or p)["zusatzfunktionen"]
 
 
+def ziel_grund() -> list:
+	g = zustand["grund"]
+	return (g["geplant"] or g)["liste"]
+
+
 def pakete_uebersicht() -> dict:
-	for p in zustand["pakete"].values():
+	for p in [*zustand["pakete"].values(), zustand["grund"]]:
 		if p["geplant"] and dt.date.fromisoformat(p["geplant"]["ab"]) <= heute():
-			p["zusatzfunktionen"], p["geplant"] = p["geplant"]["zusatzfunktionen"], None
+			schluessel = "liste" if "liste" in p else "zusatzfunktionen"
+			p[schluessel], p["geplant"] = p["geplant"][schluessel], None
 	zahl_je_paket = {k: sum(1 for m in zustand["mandanten"].values() if m["paket"]["aktuell"] == k) for k in PAKETE}
+	grund = zustand["grund"]["liste"]
 	return {
-		"grundfunktionen": [{"schluessel": f, "name": n} for f, n in GRUNDFUNKTIONEN.items()],
-		"zusatzfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": g} for f, g in ZUSATZFUNKTIONEN.items()],
+		"grundfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": HEIMAT[f]} for f in grund],
+		"zusatzfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": HEIMAT[f]} for f in FUNKTIONSNAMEN if f not in grund],
+		"grundfunktionen_geplant": zustand["grund"]["geplant"],
 		"pakete": [{"paket": k, **{f: v for f, v in zustand["pakete"][k].items()}, "traeger": zahl_je_paket[k]} for k in PAKETE],
 	}
 
 
 KI_VORBELEGUNG = {
-	"stand": None, "aktiv": False, "anbieter": "claude_api", "modell": "claude-haiku-5-5", "region": None,
-	"fachquellen": ["arbeitsagentur.de", "gesetze-im-internet.de"], "websuchen_je_tag": 50, "kostenwarnung_cent": 2000,
-	"aufwand": "mittel", "berater": "aus",
+	"stand": None, "aktiv": False, "anbieter": "anthropic", "modell": "claude-haiku-5-5", "region": None,
+	"fachquellen": ["gesetze-im-internet.de", "arbeitsagentur.de", "dakks.de", "bmas.de", "bibb.de"], "websuchen_je_tag": 50, "kostenwarnung_cent": 2000,
+	"aufwand": "medium", "berater": "aus",
 }
 
 
@@ -413,12 +424,17 @@ class Handler(BaseHTTPRequestHandler):
 		if d["ab"] not in ("sofort", "monatserster") or sorted(p["paket"] for p in d["pakete"]) != sorted(PAKETE):
 			return self.fehler(422, "ungueltig", "ab oder Pakete ungültig")
 		neu = {p["paket"]: p for p in d["pakete"]}
+		grund = sorted(set(d["grundfunktionen"])) if d.get("grundfunktionen") is not None else sorted(ziel_grund())
+		if any(f not in FUNKTIONSNAMEN for f in grund):
+			return self.fehler(422, "funktion_unbekannt", "Unbekannte Grundfunktion")
 		for p in neu.values():
 			if not p["name"].strip() or len(p["name"]) > 80:
 				return self.fehler(422, "ungueltig", "Name ungültig")
 			for f in p["zusatzfunktionen"]:
-				if f not in ZUSATZFUNKTIONEN:
+				if f not in FUNKTIONSNAMEN:
 					return self.fehler(422, "funktion_unbekannt", f"Unbekannte Funktion {f}")
+				if f in grund:
+					return self.fehler(422, "grundfunktion_im_paket", f"{f} ist Grundfunktion und steht in jedem Paket")
 		for klein, gross in zip(PAKETE, PAKETE[1:]):
 			if not set(neu[klein]["zusatzfunktionen"]) <= set(neu[gross]["zusatzfunktionen"]):
 				return self.fehler(422, "paket_reihenfolge", f"{klein} muss in {gross} enthalten sein")
@@ -427,12 +443,19 @@ class Handler(BaseHTTPRequestHandler):
 			and zustand["pakete"][k]["beschreibung"] == neu[k]["beschreibung"]
 			and sorted(ziel_funktionen(k)) == sorted(neu[k]["zusatzfunktionen"])
 		)
-		if all(gleich(k) for k in PAKETE):
+		grund_gleich = grund == sorted(ziel_grund())
+		if grund_gleich and all(gleich(k) for k in PAKETE):
 			return self.antwort(200, pakete_uebersicht())
 		if any(zustand["pakete"][k]["stand"] != neu[k]["stand"] for k in PAKETE):
 			return self.fehler(409, "stand_veraltet", "Die Pakete wurden inzwischen geändert")
+		if not grund_gleich:
+			# Andere Grundfunktionen ändern alle drei Pakete
+			if d["ab"] == "sofort":
+				zustand["grund"].update({"liste": grund, "geplant": None})
+			else:
+				zustand["grund"]["geplant"] = {"ab": plus_monat(heute().replace(day=1)).isoformat(), "liste": grund}
 		for k in PAKETE:
-			if gleich(k):
+			if gleich(k) and grund_gleich:
 				continue
 			p = zustand["pakete"][k]
 			p.update({"name": neu[k]["name"], "beschreibung": neu[k]["beschreibung"], "stand": p["stand"] + 1})
@@ -447,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
 	def ki_speichern(self, d: dict):
 		felder = {"aktiv", "anbieter", "modell", "region", "fachquellen", "websuchen_je_tag", "kostenwarnung_cent", "aufwand", "berater"}
 		neu = {k: d[k] for k in felder}
-		if neu["anbieter"] not in ("claude_api", "bedrock") or neu["aufwand"] not in ("niedrig", "mittel", "hoch"):
+		if neu["anbieter"] not in ("anthropic", "bedrock") or neu["aufwand"] not in ("low", "medium", "high"):
 			return self.fehler(422, "ungueltig", "anbieter oder aufwand ungültig")
 		if neu["berater"] not in ("aus", "claude-opus-5-5", "claude-sonnet-5-5") or neu["modell"] not in MODELLE:
 			return self.fehler(422, "ungueltig", "Modell oder Berater ungültig")
@@ -471,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
 			return self.fehler(409, "stand_veraltet", "Die Einstellungen wurden inzwischen geändert")
 		# Eine Transaktion: erst alles prüfen, dann Schlüssel und Einstellungen speichern
 		smart_danach = schluessel_neu.get("smart") or zustand["ki_schluessel"]["smart"]
-		if neu["aktiv"] and neu["anbieter"] == "claude_api" and not smart_danach:
+		if neu["aktiv"] and neu["anbieter"] == "anthropic" and not smart_danach:
 			return self.fehler(409, "ki_schluessel_fehlt", "Zum Einschalten fehlt der Schlüssel")
 		if neu["aktiv"] and neu["anbieter"] == "bedrock":
 			return self.fehler(409, "ki_bedrock_zugang_fehlt", "Zum Einschalten fehlt der Zugang zu AWS Bedrock")
