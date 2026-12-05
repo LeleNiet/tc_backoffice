@@ -35,6 +35,11 @@ class TCEinstellungen(Document):
 			frappe.throw(_("Der Vorlauf für das Frappe-Konto muss zwischen 0 und 30 Werktagen liegen."))
 		if not 0 <= (self.austritt_sperre_tage or 0) <= 30:
 			frappe.throw(_("Die Sperre nach dem Austritt muss zwischen 0 und 30 Tagen liegen."))
+		# BO-15: Mahnstufen
+		if (self.mahnung_erinnerung_tage or 0) < 1:
+			frappe.throw(_("Die Zahlungserinnerung kommt frühestens einen Tag nach der Fälligkeit."))
+		if (self.mahnung_abstand_tage or 0) < 1 or (self.mahnung_vorschlag_tage or 0) < 0:
+			frappe.throw(_("Der Abstand der Mahnstufen muss mindestens einen Tag betragen, der Vorschlag darf nicht davor liegen."))
 		self._buchbare_zeit()
 
 	def _lastschrift(self):

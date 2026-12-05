@@ -15,6 +15,7 @@ Steuerung für Tests (ohne Schlüssel nicht erreichbar):
 
 import calendar
 import datetime as dt
+import base64
 import hashlib
 import json
 import os
@@ -28,6 +29,7 @@ PREFIX = "/api/betreiber/v1"
 PAKETE = ["basic", "premium", "ultra"]
 GRUENDE = {"zahlungsverzug", "vertragsende"}
 SCHLUESSEL = os.environ.get("SIM_SCHLUESSEL", "sim-schluessel")
+MAX_PDF = 5 * 1024 * 1024
 NUR_LESEN_JE_STUNDE = int(os.environ.get("SIM_NUR_LESEN_JE_STUNDE", "20"))
 KUNDENNUMMER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -90,7 +92,7 @@ def neuer_mandant(daten: dict, test: bool = False) -> dict:
 
 def zuruecksetzen(anzahl: int | None = None) -> None:
 	zustand.clear()
-	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": []})
+	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
 	for i in range(anzahl if anzahl is not None else int(os.environ.get("SIM_MANDANTEN", "3"))):
 		kn = f"SIM-{i + 1:05d}"
 		m = neuer_mandant(
@@ -280,6 +282,11 @@ class Handler(BaseHTTPRequestHandler):
 				return self.antwort(200, oeffentlich(m))
 			if rest == ["einschraenkung"] and methode == "PUT":
 				return self.einschraenkung(m, d)
+			if rest == ["rechnungen"] and methode == "GET":
+				liste = sorted(zustand["rechnungen"].get(m["kundennummer"], {}).values(), key=lambda r: (r["datum"], r["nummer"]), reverse=True)
+				return self.antwort(200, liste)
+			if len(rest) == 2 and rest[0] == "rechnungen" and methode == "PUT":
+				return self.rechnung_ablegen(m, rest[1], d)
 			if len(rest) == 2 and rest[0] == "nutzung" and methode == "GET":
 				if not re.match(r"^\d{4}-\d{2}$", rest[1]):
 					return self.fehler(422, "ungueltig", "Monat als YYYY-MM")
@@ -331,6 +338,25 @@ class Handler(BaseHTTPRequestHandler):
 			m["paket"]["naechstes"] = {"paket": neu, "ab": ab.isoformat()}
 		geaendert(m)
 		return self.antwort(200, {"art": art, "paket": neu, "ab": ab.isoformat(), "vorgemerkt": vorgemerkt})
+
+	def rechnung_ablegen(self, m: dict, nummer: str, d: dict):
+		if d["nummer"] != nummer or d["art"] not in ("rechnung", "gutschrift") or not re.match(r"^-?\d+\.\d{2}$", d["betrag"]):
+			return self.fehler(422, "ungueltig", "Nummer, Art oder Betrag ungültig")
+		pdf = base64.b64decode(d["pdf"], validate=True)
+		if not pdf.startswith(b"%PDF") or len(pdf) > MAX_PDF:
+			return self.fehler(422, "ungueltig", "Kein PDF oder größer als 5 MB")
+		if hashlib.sha256(pdf).hexdigest() != d["sha256"]:
+			return self.fehler(422, "ungueltig", "Prüfsumme passt nicht zum PDF")
+		ablage = zustand["rechnungen"].setdefault(m["kundennummer"], {})
+		alt = ablage.get(nummer)
+		if alt:
+			if alt["sha256"] != d["sha256"]:
+				return self.fehler(409, "rechnung_unveraenderlich", "Eine abgelegte Rechnung ändert sich nicht")
+			return self.antwort(200, alt)
+		kopf = {k: d.get(k) for k in ("nummer", "art", "datum", "faellig_am", "leistungsmonat", "betrag", "sha256")}
+		kopf["abgelegt_am"] = iso(jetzt())
+		ablage[nummer] = kopf
+		return self.antwort(201, kopf)
 
 	def einschraenkung(self, m: dict, d: dict):
 		ziel, grund = d["zustand"], d["grund"]
