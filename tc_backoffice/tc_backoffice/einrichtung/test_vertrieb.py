@@ -104,24 +104,31 @@ class TestVertrieb(IntegrationTestCase):
 		doc.status = "Vertrag"
 		self.assertRaises(frappe.ValidationError, doc.save)
 
+	def abgelehnt(self, doc, **werte):
+		"""Speichern scheitert an der fachlichen Prüfung. Ein gescheiterter Versuch verstellt den Zeitstempel im Speicher,
+		deshalb vorher und nachher neu laden: Sonst scheitert jeder weitere Versuch schon am Zeitstempel."""
+		doc.reload()
+		doc.update(werte)
+		with self.assertRaises(frappe.ValidationError) as fehler:
+			doc.save()
+		self.assertNotIsInstance(fehler.exception, frappe.TimestampMismatchError)
+		doc.reload()
+
 	def test_kurzname_in_der_form_des_produkts(self):
 		"""Das Produkt nimmt als Kurzname nur 3 bis 40 Zeichen aus Kleinbuchstaben, Ziffern und Bindestrich."""
 		doc = deal()
 		for falsch in ("ab", "-abc", "träger", "a_b_c", "zwei worte", "a" * 41):
-			doc.tc_kurzname = falsch
-			self.assertRaises(frappe.ValidationError, doc.save)
-		doc.tc_kurzname = "  Traeger-Sued 2 ".replace(" 2", "-2")
+			self.abgelehnt(doc, tc_kurzname=falsch)
+		doc.tc_kurzname = "  Traeger-Sued-2 "
 		doc.save()
 		self.assertEqual(doc.tc_kurzname, "traeger-sued-2")
 
 	def test_anschrift_und_rechtliches_wie_in_der_plattform(self):
 		"""Felder wie im Fenster „Träger anlegen“ der Plattform; optional, aber nur vollständig und in gültiger Form."""
 		doc = deal()
-		doc.tc_strasse = "Musterstraße 1"
-		self.assertRaises(frappe.ValidationError, doc.save)  # Straße, PLZ und Ort gehören zusammen
-		doc.update({"tc_plz": "1011", "tc_ort": "Berlin"})
-		self.assertRaises(frappe.ValidationError, doc.save)  # PLZ fünfstellig
-		doc.tc_plz = "10115"
+		self.abgelehnt(doc, tc_strasse="Musterstraße 1")  # Straße, PLZ und Ort gehören zusammen
+		self.abgelehnt(doc, tc_strasse="Musterstraße 1", tc_plz="1011", tc_ort="Berlin")  # PLZ fünfstellig
+		doc.update({"tc_strasse": "Musterstraße 1", "tc_plz": "10115", "tc_ort": "Berlin"})
 		doc.save()
 		for feld, falsch in (
 			("tc_strasse", "Musterstraße"),
@@ -130,15 +137,10 @@ class TestVertrieb(IntegrationTestCase):
 			("tc_registergericht", "Berlin"),
 			("tc_ort", "x" * 201),
 		):
-			vorher = doc.get(feld)
-			doc.set(feld, falsch)
-			self.assertRaises(frappe.ValidationError, doc.save)
-			doc.set(feld, vorher)
+			self.abgelehnt(doc, **{feld: falsch})
 		doc.update({"tc_traeger_email": "info@traeger-nord.invalid", "tc_telefon": "030 1234567", "tc_rechtsform": "gGmbH", "tc_registergericht": "Amtsgericht Berlin"})
 		doc.save()
-		ohne = deal()
-		ohne.tc_rechtsform = "GmbH"
-		self.assertRaises(frappe.ValidationError, ohne.save)  # Rechtliches nur zusammen mit der Anschrift
+		self.abgelehnt(deal(), tc_rechtsform="GmbH")  # Rechtliches nur zusammen mit der Anschrift
 		self.assertEqual([o for o in frappe.get_meta("CRM Deal").get_field("tc_rechtsform").options.split("\n") if o], ["GmbH", "gGmbH", "e. V.", "UG (haftungsbeschränkt)", "GmbH & Co. KG", "Einzelunternehmen", "Andere"])
 
 	def test_preisrechner_cent_genau(self):
