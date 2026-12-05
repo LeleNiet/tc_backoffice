@@ -30,6 +30,10 @@ class TCEinstellungen(Document):
 			)
 		if (self.beleg_toleranz or 0) < 0:
 			frappe.throw(_("Die Rundungstoleranz darf nicht negativ sein."))
+		if not 0 <= (self.eintritt_vorlauf_werktage or 0) <= 30:
+			frappe.throw(_("Der Vorlauf für das Frappe-Konto muss zwischen 0 und 30 Werktagen liegen."))
+		if not 0 <= (self.austritt_sperre_tage or 0) <= 30:
+			frappe.throw(_("Die Sperre nach dem Austritt muss zwischen 0 und 30 Tagen liegen."))
 
 	def _vorgaben_fuer_neue_felder(self):
 		"""Felder, die nach dem ersten Speichern hinzukamen, haben in der Datenbank noch keinen Wert."""
