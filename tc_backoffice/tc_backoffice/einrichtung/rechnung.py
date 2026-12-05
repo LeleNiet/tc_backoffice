@@ -28,6 +28,7 @@ def einrichten():
 	if "eu_einvoice" not in frappe.get_installed_apps():
 		return
 	_felder()
+	_einstellungen_vorbelegen()
 	if not frappe.db.exists("Company", firma()):
 		return
 	bankkonto_abgleichen()
@@ -127,6 +128,29 @@ def _felder():
 		"Small Text",
 		validate_fields_for_doctype=False,
 	)
+
+
+EINSTELLUNGEN_FELDER = (
+	"zahlung_iban",
+	"zahlung_bic",
+	"zahlung_bank",
+	"zahlungsziel_tage",
+	"glaeubiger_id",
+	"lastschrift_vorlauf_tage",
+)
+
+
+def _einstellungen_vorbelegen():
+	"""Auf Sites, die TC Einstellungen schon vor BO-06 hatten, stehen die neuen Felder nicht in der
+	Datenbank. Einmalig (solange die IBAN fehlt) die Vorgaben eintragen, auch die freiwillige BIC."""
+	if frappe.db.get_single_value("TC Einstellungen", "zahlung_iban"):
+		return
+	meta = frappe.get_meta("TC Einstellungen")
+	for feld in EINSTELLUNGEN_FELDER:
+		df = meta.get_field(feld)
+		if df and df.default and frappe.db.get_single_value("TC Einstellungen", feld) in (None, ""):
+			frappe.db.set_single_value("TC Einstellungen", feld, frappe.utils.cast(df.fieldtype, df.default))
+	frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 
 
 def _bank_konto_hauptbuch() -> str | None:
