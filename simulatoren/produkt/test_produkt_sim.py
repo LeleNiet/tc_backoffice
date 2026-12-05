@@ -300,6 +300,13 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(self.ruf("POST", "/neuigkeiten", eintrag)[0], 200)
 		self.assertEqual(self.ruf("POST", "/neuigkeiten", {**eintrag, "titel": "Anders"})[1]["fehler"], "nicht_entwurf")
 		self.assertEqual({f["schluessel"] for f in self.ruf("GET", "/funktionen")[1]}, set(sim.FUNKTIONSNAMEN))
+		# Übergänge wie im Produkt: veröffentlicht → zurückgezogen → Entwurf; kein Sprung zurück zu „veröffentlicht“
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/veroeffentlichen")[0], 200)  # Wiederholung
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/entwurf")[1]["fehler"], "falscher_zustand")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/zurueckziehen")[1]["zustand"], "zurueckgezogen")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/veroeffentlichen")[1]["fehler"], "falscher_zustand")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/entwurf")[1]["zustand"], "entwurf")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten", {**eintrag, "titel": "Anders"})[1]["titel"], "Anders")
 
 	def test_geplante_aktualisierung_wie_im_produkt(self):
 		fenster = {"beginn": "2027-01-10T22:00:00+01:00", "ende": "2027-01-10T23:00:00+01:00", "hinweis": "Kurz"}

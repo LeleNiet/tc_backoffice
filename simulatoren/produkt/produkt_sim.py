@@ -73,6 +73,11 @@ lock = threading.Lock()
 zustand: dict = {}
 
 
+def vorlauf_gueltig(wert) -> bool:
+	"""Vorlauf der Ankündigung (platform.maintenance_lead_hours): ganze Stunden von 1 bis 168."""
+	return isinstance(wert, int) and not isinstance(wert, bool) and 1 <= wert <= 168
+
+
 def jetzt() -> dt.datetime:
 	return dt.datetime.now(dt.UTC).replace(microsecond=0)
 
@@ -160,7 +165,7 @@ def anschrift_fehler(d: dict) -> str | None:
 
 def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> None:
 	zustand.clear()
-	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "vorlauf": 24, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
+	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
 	zustand.update(
 		{
 			"pakete": {
@@ -177,6 +182,7 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 				"plans.change_on": {"wert": "any_day", "stand": 0, "geaendert_am": None},
 				"mail.blocked_domains": {"wert": ["azav-pilot.de"], "stand": 0, "geaendert_am": None},
 				"startseite.wetter": {"wert": False, "stand": 0, "geaendert_am": None},
+				"platform.maintenance_lead_hours": {"wert": 24, "stand": 0, "geaendert_am": None},
 			},
 		}
 	)
@@ -421,9 +427,14 @@ class Handler(BaseHTTPRequestHandler):
 			eintrag = zustand["neuigkeiten"].get(t[1])
 			if not eintrag:
 				return self.fehler(404, "nicht_gefunden", "Eintrag unbekannt")
-			if t[2] == "entwurf" and eintrag["zustand"] != "zurueckgezogen":
-				return self.fehler(409, "nicht_zurueckgezogen", "Nur ein zurückgezogener Eintrag wird wieder Entwurf")
-			eintrag["zustand"] = {"veroeffentlichen": "veroeffentlicht", "zurueckziehen": "zurueckgezogen", "entwurf": "entwurf"}[t[2]]
+			# Übergänge wie im Produkt (changelog/entries.ts); schon im Zielzustand: 200 (Wiederholung eines Auftrags)
+			uebergang = {"veroeffentlichen": ("entwurf", "veroeffentlicht"), "zurueckziehen": ("veroeffentlicht", "zurueckgezogen"), "entwurf": ("zurueckgezogen", "entwurf")}
+			if t[2] not in uebergang:
+				return self.fehler(404, "nicht_gefunden", "Unbekannte Aktion")
+			von, nach = uebergang[t[2]]
+			if eintrag["zustand"] not in (von, nach):
+				return self.fehler(409, "falscher_zustand", f"Aus „{eintrag['zustand']}“ geht „{t[2]}“ nicht")
+			eintrag["zustand"] = nach
 			return self.antwort(200, eintrag)
 		if t == ["wartung"] and methode == "PUT":
 			beginn, ende = dt.datetime.fromisoformat(d["beginn"]), dt.datetime.fromisoformat(d["ende"])
@@ -436,10 +447,12 @@ class Handler(BaseHTTPRequestHandler):
 			if len(hinweis) > 200 or EMAIL_IM_TEXT.search(hinweis) or TELEFON.search(hinweis):
 				return self.fehler(422, "ungueltig", "Hinweis zu lang oder mit Kontaktdaten")
 			# Vorlauf der Ankündigung: Einstellung der Plattform, 1 bis 168 Stunden; ohne Angabe bleibt sie
-			vorlauf = d.get("vorlauf_stunden", zustand["vorlauf"])
-			if isinstance(vorlauf, bool) or not isinstance(vorlauf, int) or not 1 <= vorlauf <= 168:
+			einstellung = zustand["einstellungen"]["platform.maintenance_lead_hours"]
+			vorlauf = d.get("vorlauf_stunden", einstellung["wert"])
+			if not vorlauf_gueltig(vorlauf):
 				return self.fehler(422, "ungueltig", "Vorlauf zwischen 1 und 168 Stunden")
-			zustand["vorlauf"] = vorlauf
+			if vorlauf != einstellung["wert"]:
+				einstellung.update({"wert": vorlauf, "stand": einstellung["stand"] + 1, "geaendert_am": iso(jetzt())})
 			zustand["wartung"] = {"beginn": d["beginn"], "ende": d["ende"], "hinweis": d.get("hinweis", ""), "vorlauf_stunden": vorlauf}
 			return self.antwort(200, zustand["wartung"])
 		if t == ["wartung"] and methode == "DELETE":
@@ -546,6 +559,7 @@ class Handler(BaseHTTPRequestHandler):
 			"plans.change_on": lambda w: w in ("any_day", "month_start"),
 			"mail.blocked_domains": lambda w: isinstance(w, list) and len(w) <= 50 and len(set(w)) == len(w) and all(isinstance(x, str) and DOMAIN.match(x) for x in w),
 			"startseite.wetter": lambda w: isinstance(w, bool),
+			"platform.maintenance_lead_hours": vorlauf_gueltig,
 		}[schluessel]
 		if not gueltig(wert):
 			return self.fehler(422, "ungueltig", f"Wert für {schluessel} ungültig")

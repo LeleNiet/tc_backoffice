@@ -15,6 +15,14 @@ App Control steuert nur das Produkt. Was Frappe schon kann, regelt Frappe: Betre
 | Plattform-Einstellungen | `/app/tc-plattform-einstellungen` | Paketwechsel ab, gesperrte E-Mail-Domains, Wetter. |
 | Technik | | Aufträge ans Produkt, Schnittstellenprotokoll, Tagesstand, Einstellungen. |
 
+## Was ist neu? (Pflege)
+
+Wie in der Plattform: Entwurf → Veröffentlichen → Zurückziehen → Wieder zum Entwurf; bearbeitet wird nur der Entwurf, gelöscht nur ein Entwurf, der noch nicht im Produkt ist. Jeder Übergang fragt mit genannter Folge nach („„Titel“ erscheint sofort bei allen Trägern …“) und trägt den gelesenen Stand; hat jemand inzwischen geändert, lehnt der Server ab und die Maske lädt neu. Art (Neu, Verbessert, Behoben) muss gewählt werden; Titel einzeilig bis 120, Text bis 4000 Zeichen, ohne E-Mail-Adressen, Steuer- und Formatzeichen. „Nur bei Funktion“ kommt aus dem Produkt; ist die Liste nicht lesbar, sagt die Maske, dass neue Einträge für alle Träger gelten. Bei einem Konflikt beim Speichern behält Frappe die Eingaben im Formular (in der Plattform: „Ihre Eingaben sind erhalten“).
+
+## Geplante Aktualisierung
+
+Es gibt immer nur eine Ankündigung. „Ankündigen“ zeigt vorher, wie es die Träger sehen, und fragt „Bestehende Ankündigung ersetzen?“, wenn schon eine angekündigt ist; „Zurücknehmen“ nimmt den Hinweis bei allen Trägern weg. Zustände: Entwurf, Angekündigt, Zurückgenommen, Ersetzt. Zusatz für die Träger mit Vorgabe „Speichern Sie vorher Ihre Arbeit.“, höchstens 200 Zeichen ohne E-Mail-Adresse, Telefonnummer und Steuerzeichen. Das Fenster dauert höchstens 24 echte Stunden; Uhrzeiten, die es wegen der Zeitumstellung nicht oder doppelt gibt, lehnt der Server ab. Der Vorlauf der Ankündigung ist eine eigene Plattform-Einstellung (`platform.maintenance_lead_hours`, 1 bis 168 Stunden, Vorschlag 24); er steht über der Liste mit „Bearbeiten“ und in den Plattform-Einstellungen.
+
 ## Leiste nach jeder Aktualisierung
 
 `bench migrate` liest eine Leiste nur ein, wenn der Zeitstempel der Datei neuer ist als der Eintrag in der Datenbank. `einrichtung/navigation.leisten_einlesen` (Hook `after_migrate`) vergleicht deshalb jede eigene Leiste und den Workspace mit der Datei und liest bei einer Abweichung neu ein. Die Kurzbefehle des Workspace entsprechen der Leiste, damit auch der Ersatz, den Frappe ohne Leiste baut, dieselben Einträge zeigt.

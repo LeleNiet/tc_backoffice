@@ -27,8 +27,8 @@ def alle_ausfuehren(schluessel: str):
 		ausfuehren(name)
 
 
-def neuigkeit(titel="Neue Kursliste", text="Die Kursliste lässt sich jetzt filtern.", funktion=None, **werte):
-	return frappe.get_doc({"doctype": "TC Neuigkeit", "titel": titel, "text": text, "funktion": funktion, **werte}).insert()
+def neuigkeit(titel="Neue Kursliste", text="Die Kursliste lässt sich jetzt filtern.", funktion=None, art="Neu", **werte):
+	return frappe.get_doc({"doctype": "TC Neuigkeit", "art": art, "titel": titel, "text": text, "funktion": funktion, **werte}).insert()
 
 
 def aktualisierung(stunden=24, dauer=2, hinweis="Kurze Pause am Abend.", **werte):
@@ -56,7 +56,9 @@ class TestNeuigkeiten(IntegrationTestCase):
 		doc.save()
 		sim("/sim/zuruecksetzen")
 		frappe.cache.delete_value("tc_produkt_funktionen")
-		frappe.db.set_value("TC Aktualisierung", {"zustand": "Eingetragen"}, "zustand", "Abgesagt")
+		frappe.db.set_value("TC Aktualisierung", {"zustand": "Angekündigt"}, "zustand", "Zurückgenommen")
+		frappe.db.set_single_value("TC Plattform Einstellungen", "vorlauf_stunden", 24)
+		frappe.db.set_value("TC Produktauftrag", {"art": "einstellung", "status": "Offen"}, "status", "Abgebrochen")
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -86,10 +88,18 @@ class TestNeuigkeiten(IntegrationTestCase):
 		doc.reload()
 		self.assertEqual((doc.zustand, doc.stand_im_produkt), ("Zurückgezogen", "Zurückgezogen"))
 
-		# wieder veröffentlichen ist erlaubt
+		# Wie im Produkt: kein Sprung zurück zu „Veröffentlicht“, sondern erst wieder zum Entwurf
+		self.assertRaises(frappe.ValidationError, neuigkeiten.veroeffentlichen, doc.name)
+		neuigkeiten.wieder_entwurf(doc.name)
+		alle_ausfuehren(doc.name)
+		self.assertEqual(im_sim()["neuigkeiten"][doc.name]["zustand"], "entwurf")
+		doc.reload()
+		self.assertEqual((doc.zustand, doc.stand_im_produkt, doc.veroeffentlicht_am), ("Entwurf", "Entwurf", None))
+		doc.titel = "Wieder bearbeitbar"
+		doc.save()
 		neuigkeiten.veroeffentlichen(doc.name)
 		alle_ausfuehren(doc.name)
-		self.assertEqual(im_sim()["neuigkeiten"][doc.name]["zustand"], "veroeffentlicht")
+		self.assertEqual((im_sim()["neuigkeiten"][doc.name]["zustand"], im_sim()["neuigkeiten"][doc.name]["titel"]), ("veroeffentlicht", "Wieder bearbeitbar"))
 
 	def test_aenderung_im_entwurf_geht_ans_produkt(self):
 		doc = neuigkeit()
@@ -123,6 +133,36 @@ class TestNeuigkeiten(IntegrationTestCase):
 	def test_titel_einzeilig(self):
 		self.assertRaises(frappe.ValidationError, neuigkeit, titel="Zwei\nZeilen")
 
+	def test_meldungen_wie_in_der_plattform(self):
+		faelle = {
+			(("art", ""),): "Bitte wählen Sie die Art.",
+			(("titel", "  "),): "Bitte geben Sie einen Titel an.",
+			(("titel", "x" * 121),): "Bitte geben Sie einen einzeiligen Titel bis 120 Zeichen ohne E-Mail-Adresse und ohne Steuerzeichen an.",
+			(("text", ""),): "Bitte geben Sie einen Text an.",
+			(("text", "Rechts\u202elinks"),): "Bitte geben Sie einen Text bis 4000 Zeichen ohne E-Mail-Adresse und ohne Steuerzeichen an.",
+		}
+		for werte, meldung in faelle.items():
+			with self.assertRaises(frappe.ValidationError) as fall:
+				neuigkeit(**dict(werte))
+			self.assertIn(meldung, str(fall.exception), werte)
+		# Verbinder (z. B. in Emojis) sind erlaubt
+		self.assertEqual(neuigkeit(text="Familie \U0001F468\u200d\U0001F469").zustand, "Entwurf")
+
+	def test_inzwischen_geaendert(self):
+		doc = neuigkeit()
+		gelesen = str(doc.modified)
+		doc.titel = "Von jemand anderem geändert"
+		doc.save()
+		with self.assertRaises(frappe.ValidationError) as fall:
+			neuigkeiten.veroeffentlichen(doc.name, stand=gelesen)
+		self.assertIn("inzwischen geändert", str(fall.exception))
+		neuigkeiten.veroeffentlichen(doc.name, stand=str(doc.modified))
+		self.assertEqual(frappe.db.get_value("TC Neuigkeit", doc.name, "zustand"), "Veröffentlicht")
+
+	def test_liste_der_funktionen_nicht_lesbar(self):
+		sim("/sim/stoerung", {"anzahl": 5})
+		self.assertEqual(neuigkeiten.funktionen(), {"funktionen": [], "fehler": True})
+
 	def test_reihenfolge_veroeffentlichen_wartet_auf_anlegen(self):
 		doc = neuigkeit()
 		anlegen = auftraege(doc.name)[0]
@@ -138,8 +178,9 @@ class TestNeuigkeiten(IntegrationTestCase):
 		doc = neuigkeit()
 		neuigkeiten.veroeffentlichen(doc.name)
 		neuigkeiten.zurueckziehen(doc.name)
+		neuigkeiten.wieder_entwurf(doc.name)
 		neuigkeiten.veroeffentlichen(doc.name)
-		self.assertEqual(len(auftraege(doc.name)), 4)
+		self.assertEqual(len(auftraege(doc.name)), 5)
 		alle_ausfuehren(doc.name)
 		self.assertEqual(im_sim()["neuigkeiten"][doc.name]["zustand"], "veroeffentlicht")
 
@@ -176,7 +217,7 @@ class TestNeuigkeiten(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, frappe.delete_doc, "TC Neuigkeit", doc.name)
 
 	def test_funktionen_aus_dem_produkt(self):
-		schluessel = [f["schluessel"] for f in neuigkeiten.funktionen()]
+		schluessel = [f["schluessel"] for f in neuigkeiten.funktionen()["funktionen"]]
 		self.assertIn("courses", schluessel)
 		self.assertEqual(len(schluessel), 33)  # der ganze Katalog des Produkts: 20 Grund- und 13 Zusatzfunktionen
 
@@ -186,81 +227,118 @@ class TestNeuigkeiten(IntegrationTestCase):
 		doc = neuigkeit()
 		produkt.auftrag_ausfuehren(auftraege(doc.name)[0])
 		self.assertEqual(len(auftraege(doc.name)), 1)
-		self.assertEqual(neuigkeiten.funktionen(), [])
+		self.assertEqual(neuigkeiten.funktionen(), {"funktionen": [], "fehler": False})
 
-	# --- Geplante Aktualisierung: eintragen, absagen -------------------------------------
+	# --- Geplante Aktualisierung: ankündigen, zurücknehmen -------------------------------
 
-	def test_eintragen_und_absagen(self):
+	def test_ankuendigen_und_zuruecknehmen(self):
 		doc = aktualisierung()
-		neuigkeiten.eintragen(doc.name)
+		self.assertEqual(doc.hinweis, "Kurze Pause am Abend.")
+		neuigkeiten.ankuendigen(doc.name, stand=str(doc.modified))
 		alle_ausfuehren("wartung")
 		wartung = im_sim()["wartung"]
 		self.assertEqual(wartung["hinweis"], "Kurze Pause am Abend.")
 		self.assertIn("+", wartung["beginn"][10:])  # mit Zeitzone
 		doc.reload()
-		self.assertEqual((doc.zustand, doc.stand_im_produkt), ("Eingetragen", "Eingetragen"))
+		self.assertEqual((doc.zustand, doc.stand_im_produkt), ("Angekündigt", "Angekündigt"))
+		self.assertTrue(doc.angekuendigt_am)
+		uebersicht = neuigkeiten.wartung_uebersicht()
+		self.assertEqual(uebersicht["aktiv"]["name"], doc.name)
+		self.assertTrue(uebersicht["aktiv"]["vorschau"].startswith("Geplante Aktualisierung am "))
+		self.assertTrue(uebersicht["aktiv"]["vorschau"].endswith("Uhr. Kurze Pause am Abend."))
 
-		neuigkeiten.absagen(doc.name)
+		neuigkeiten.zuruecknehmen(doc.name)
 		alle_ausfuehren("wartung")
 		self.assertIsNone(im_sim()["wartung"])
 		doc.reload()
-		self.assertEqual((doc.zustand, doc.stand_im_produkt), ("Abgesagt", "Abgesagt"))
+		self.assertEqual((doc.zustand, doc.stand_im_produkt), ("Zurückgenommen", "Zurückgenommen"))
+		self.assertIsNone(neuigkeiten.wartung_uebersicht()["aktiv"])
+
+	def test_zusatz_vorgabe_wie_in_der_plattform(self):
+		doc = frappe.get_doc({"doctype": "TC Aktualisierung", "beginn": add_to_date(now_datetime(), hours=30), "ende": add_to_date(now_datetime(), hours=31)}).insert()
+		self.assertEqual(doc.hinweis, "Speichern Sie vorher Ihre Arbeit.")
 
 	def test_neues_zeitfenster_ersetzt_altes(self):
 		erstes = aktualisierung(stunden=24)
-		neuigkeiten.eintragen(erstes.name)
+		neuigkeiten.ankuendigen(erstes.name)
 		zweites = aktualisierung(stunden=48, hinweis="Verschoben.")
-		neuigkeiten.eintragen(zweites.name)
+		neuigkeiten.ankuendigen(zweites.name)
 		alle_ausfuehren("wartung")
 		self.assertEqual(im_sim()["wartung"]["hinweis"], "Verschoben.")
 		self.assertEqual(frappe.db.get_value("TC Aktualisierung", erstes.name, "zustand"), "Ersetzt")
-		self.assertRaises(frappe.ValidationError, neuigkeiten.absagen, erstes.name)
+		self.assertRaises(frappe.ValidationError, neuigkeiten.zuruecknehmen, erstes.name)
 
-	def test_absagen_wartet_auf_eintragen(self):
+	def test_zuruecknehmen_wartet_auf_ankuendigen(self):
 		doc = aktualisierung()
-		eintragen = neuigkeiten.eintragen(doc.name)
-		absagen = neuigkeiten.absagen(doc.name)
-		self.assertEqual(ausfuehren(absagen).status, "Offen")
-		ausfuehren(eintragen)
-		ausfuehren(absagen)
+		ankuendigen = neuigkeiten.ankuendigen(doc.name)
+		zuruecknehmen = neuigkeiten.zuruecknehmen(doc.name)
+		self.assertEqual(ausfuehren(zuruecknehmen).status, "Offen")
+		ausfuehren(ankuendigen)
+		ausfuehren(zuruecknehmen)
 		self.assertIsNone(im_sim()["wartung"])
 
+	def test_inzwischen_geaenderte_aktualisierung(self):
+		doc = aktualisierung()
+		gelesen = str(doc.modified)
+		doc.hinweis = "Anders"
+		doc.save()
+		self.assertRaises(frappe.ValidationError, neuigkeiten.ankuendigen, doc.name, stand=gelesen)
+
+	def meldung(self, text, aufruf, *args, **kwargs):
+		with self.assertRaises(frappe.ValidationError) as fall:
+			aufruf(*args, **kwargs)
+		self.assertIn(text, str(fall.exception))
+
 	def test_zeitfenster_pruefen(self):
-		self.assertRaises(frappe.ValidationError, aktualisierung, dauer=-1)
-		vorbei = aktualisierung(stunden=-5, dauer=1)
-		self.assertRaises(frappe.ValidationError, neuigkeiten.eintragen, vorbei.name)
-		self.assertRaises(frappe.ValidationError, aktualisierung, hinweis="Fragen an technik@beispiel.invalid")
-		# Grenzen wie im Produkt: höchstens 24 Stunden, Hinweis bis 200 Zeichen, keine Telefonnummer
-		self.assertRaises(frappe.ValidationError, aktualisierung, dauer=25)
-		self.assertRaises(frappe.ValidationError, aktualisierung, hinweis="x" * 201)
-		self.assertRaises(frappe.ValidationError, aktualisierung, hinweis="Fragen unter 030 1234567")
+		t = neuigkeiten.TEXT_WARTUNG
+		self.meldung(t["reihenfolge"], aktualisierung, dauer=-1)
+		self.meldung(t["zusatz"], aktualisierung, hinweis="Fragen an technik@beispiel.invalid")
+		self.meldung(t["zusatz"], aktualisierung, hinweis="Fragen unter 030 1234567")
+		self.meldung(t["zusatz"], aktualisierung, hinweis="mit \x07 Steuerzeichen")
+		self.meldung(t["zu_lang"], aktualisierung, dauer=25)
+		self.meldung(t["zusatz_lang"], aktualisierung, hinweis="x" * 201)
+		self.meldung(t["tag_vorbei"], aktualisierung, stunden=-48)
 		aktualisierung(dauer=24, hinweis="x" * 200)
+		# Ende schon vorbei: Ankündigen geht nicht
+		vorbei = aktualisierung()
+		frappe.db.set_value("TC Aktualisierung", vorbei.name, {"beginn": add_to_date(now_datetime(), hours=-3), "ende": add_to_date(now_datetime(), hours=-2)})
+		self.meldung(t["vorbei"], neuigkeiten.ankuendigen, vorbei.name)
+
+	def test_zeitumstellung(self):
+		"""Uhrzeiten, die es in Europe/Berlin nicht oder doppelt gibt, lehnt die Plattform ab."""
+		t = neuigkeiten.TEXT_WARTUNG
+		with patch("tc_backoffice.neuigkeiten.get_system_timezone", return_value="Europe/Berlin"):
+			neu = lambda b, e: frappe.get_doc({"doctype": "TC Aktualisierung", "beginn": b, "ende": e}).insert()  # noqa: E731
+			self.meldung(t["umstellung"], neu, "2027-03-28 02:30:00", "2027-03-28 04:00:00")  # gibt es nicht
+			self.meldung(t["umstellung"], neu, "2027-10-31 02:30:00", "2027-10-31 04:00:00")  # gibt es doppelt
+			# 23 Stunden Ortszeit über die Umstellung im Herbst sind 24 echte Stunden, 24 Ortszeit-Stunden 25
+			neu("2027-10-30 22:00:00", "2027-10-31 21:00:00")
+			self.meldung(t["zu_lang"], neu, "2027-10-30 22:00:00", "2027-10-31 22:00:00")
 
 	def test_vorlauf_der_ankuendigung(self):
-		"""Plattform-Einstellung „Vorlauf der Ankündigung (Stunden)“: Vorschlag 24, erlaubt 1 bis 168, geht mit dem Zeitfenster ans Produkt."""
+		"""Vorlauf: eigene Plattform-Einstellung (Vorschlag 24, ganze Stunden 1 bis 168), nicht mehr am Zeitfenster."""
+		self.assertEqual(neuigkeiten.wartung_uebersicht()["vorlauf"], 24)
+		for falsch in (0, 169, "1.5", "abc"):
+			self.meldung("Bitte ganze Stunden von 1 bis 168 angeben.", neuigkeiten.vorlauf_speichern, falsch)
+		self.assertEqual(neuigkeiten.vorlauf_speichern("72"), 72)
+		alle_ausfuehren("platform.maintenance_lead_hours")
+		self.assertEqual(neuigkeiten.wartung_uebersicht()["vorlauf"], 72)
 		doc = aktualisierung()
-		self.assertEqual(doc.vorlauf_stunden, 24)
-		self.assertRaises(frappe.ValidationError, aktualisierung, vorlauf_stunden=169)
-		self.assertRaises(frappe.ValidationError, aktualisierung, vorlauf_stunden=-1)
-		doc = aktualisierung(vorlauf_stunden=72)
-		neuigkeiten.eintragen(doc.name)
+		neuigkeiten.ankuendigen(doc.name)
 		alle_ausfuehren("wartung")
 		self.assertEqual(im_sim()["wartung"]["vorlauf_stunden"], 72)
-		doc.reload()
-		doc.vorlauf_stunden = 12
-		self.assertRaises(frappe.ValidationError, doc.save)
 
-	def test_eingetragen_nicht_mehr_aendern(self):
+	def test_angekuendigt_nicht_mehr_aendern(self):
 		doc = aktualisierung()
-		neuigkeiten.eintragen(doc.name)
+		neuigkeiten.ankuendigen(doc.name)
 		doc.reload()
 		doc.hinweis = "Anders"
 		self.assertRaises(frappe.ValidationError, doc.save)
 
 	def test_nutzlast_ohne_personendaten(self):
 		doc = aktualisierung()
-		name = neuigkeiten.eintragen(doc.name)
-		self.assertEqual(set(json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))["daten"]), {"beginn", "ende", "hinweis", "vorlauf_stunden"})
+		name = neuigkeiten.ankuendigen(doc.name)
+		self.assertEqual(set(json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))["daten"]), {"beginn", "ende", "hinweis"})
 
 	# --- Rechte --------------------------------------------------------------------------
 
@@ -277,7 +355,8 @@ class TestNeuigkeiten(IntegrationTestCase):
 		akt = aktualisierung()
 		frappe.set_user(self.support)
 		self.assertRaises(frappe.PermissionError, neuigkeiten.veroeffentlichen, doc.name)
-		self.assertRaises(frappe.PermissionError, neuigkeiten.eintragen, akt.name)
+		self.assertRaises(frappe.PermissionError, neuigkeiten.ankuendigen, akt.name)
+		self.assertRaises(frappe.PermissionError, neuigkeiten.vorlauf_speichern, 12)
 		self.assertRaises(frappe.PermissionError, neuigkeiten.funktionen)
 
 	def test_technik_pflegt(self):
@@ -285,7 +364,7 @@ class TestNeuigkeiten(IntegrationTestCase):
 		doc = neuigkeit()
 		neuigkeiten.veroeffentlichen(doc.name)
 		akt = aktualisierung()
-		neuigkeiten.eintragen(akt.name)
+		neuigkeiten.ankuendigen(akt.name)
 		frappe.set_user("Administrator")
 		alle_ausfuehren(doc.name)
 		alle_ausfuehren("wartung")

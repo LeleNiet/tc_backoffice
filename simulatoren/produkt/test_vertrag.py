@@ -235,6 +235,9 @@ class VertragSimulatorTest(unittest.TestCase):
 		self.ruf("POST", "/neuigkeiten", {"schluessel": "NEU-1", "art": "verbessert", "titel": "Neu", "text": "Text", "funktion": None})
 		self.ruf("POST", "/neuigkeiten/{schluessel}/{aktion}", schluessel="NEU-1", aktion="veroeffentlichen")
 		self.ruf("POST", "/neuigkeiten/{schluessel}/{aktion}", schluessel="NEU-1", aktion="zurueckziehen")
+		self.ruf("POST", "/neuigkeiten/{schluessel}/{aktion}", schluessel="NEU-1", aktion="veroeffentlichen", erwartet=409)
+		self.ruf("POST", "/neuigkeiten/{schluessel}/{aktion}", schluessel="NEU-1", aktion="entwurf")
+		self.ruf("POST", "/neuigkeiten/{schluessel}/{aktion}", schluessel="NEU-1", aktion="zurueckziehen", erwartet=409)
 		self.ruf("POST", "/neuigkeiten/{schluessel}/{aktion}", schluessel="fehlt", aktion="veroeffentlichen", erwartet=404)
 		self.ruf("PUT", "/wartung", {"beginn": "2027-01-10T22:00:00+01:00", "ende": "2027-01-10T23:00:00+01:00", "hinweis": "Kurz", "vorlauf_stunden": 48})
 		self.ruf("DELETE", "/wartung", erwartet=204)
@@ -255,6 +258,10 @@ class VertragSimulatorTest(unittest.TestCase):
 		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": False, "stand": wetter["stand"]}, schluessel="startseite.wetter", erwartet=409)
 		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": "vielleicht", "stand": wetter["stand"] + 1}, schluessel="startseite.wetter", erwartet=422)
 		self.ruf("GET", "/einstellungen/{schluessel}", schluessel="gibt.es.nicht", erwartet=404)
+		vorlauf = self.ruf("GET", "/einstellungen/{schluessel}", schluessel="platform.maintenance_lead_hours")
+		self.assertEqual(vorlauf["wert"], 48)  # oben mit dem Zeitfenster gesetzt
+		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": 12, "stand": vorlauf["stand"]}, schluessel="platform.maintenance_lead_hours")
+		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": 169, "stand": vorlauf["stand"] + 1}, schluessel="platform.maintenance_lead_hours", erwartet=422)
 
 		ki = self.ruf("GET", "/ki")
 		self.ruf("PUT", "/ki", {**ki["einstellungen"], "aktiv": False, "schluessel_neu": {"smart": "sk-" + "a" * 30}})
