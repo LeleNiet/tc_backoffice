@@ -28,7 +28,12 @@
   "ki_aktiv",
   "meldungen_tab",
   "raven_kanal",
-  "uptime_kuma_url"
+  "uptime_kuma_url",
+  "team_tab",
+  "eintritt_vorlauf_werktage",
+  "eintritt_willkommensmail",
+  "column_break_team",
+  "austritt_sperre_tage"
  ],
  "fields": [
   {
@@ -179,11 +184,42 @@
    "fieldtype": "Password",
    "label": "Uptime Kuma Push-Adresse",
    "description": "Herzschlag nach jedem Abgleich. Leer: kein Herzschlag."
+  },
+  {
+   "fieldname": "team_tab",
+   "fieldtype": "Tab Break",
+   "label": "Team"
+  },
+  {
+   "fieldname": "eintritt_vorlauf_werktage",
+   "fieldtype": "Int",
+   "label": "Frappe-Konto anlegen (Werktage vor dem Start)",
+   "default": "5",
+   "reqd": 1,
+   "description": "Plan: 5 Werktage vor dem Start. Montag bis Freitag, ohne Feiertage."
+  },
+  {
+   "fieldname": "eintritt_willkommensmail",
+   "fieldtype": "Check",
+   "label": "Willkommensmail beim Anlegen senden",
+   "default": "0",
+   "description": "Vorschlag: aus. Die Technik gibt das Konto bei der Übergabe frei."
+  },
+  {
+   "fieldname": "column_break_team",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "austritt_sperre_tage",
+   "fieldtype": "Int",
+   "label": "Frappe-Konto sperren (Tage nach dem Austrittsdatum)",
+   "default": "0",
+   "description": "Plan: am Stichtag (0). Der Lauf um 0:05 Uhr sperrt ab diesem Tag."
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 03:00:00",
+ "modified": "2026-12-05 04:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

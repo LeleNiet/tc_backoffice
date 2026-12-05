@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "zugang",
+  "verantwortlich",
+  "reihenfolge",
+  "aktiv",
+  "column_break_1",
+  "bei_eintritt",
+  "bei_austritt",
+  "frist_tage",
+  "rollenprofile_section",
+  "rollenprofile",
+  "aufgaben_section",
+  "aufgabe_eintritt",
+  "aufgabe_austritt"
+ ],
+ "fields": [
+  {
+   "fieldname": "zugang",
+   "fieldtype": "Data",
+   "label": "Zugang",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "verantwortlich",
+   "fieldtype": "Link",
+   "label": "Verantwortliche Rolle",
+   "options": "Role",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reihenfolge",
+   "fieldtype": "Int",
+   "label": "Reihenfolge",
+   "default": "10"
+  },
+  {
+   "fieldname": "aktiv",
+   "fieldtype": "Check",
+   "label": "Aktiv",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bei_eintritt",
+   "fieldtype": "Check",
+   "label": "Beim Eintritt",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bei_austritt",
+   "fieldtype": "Check",
+   "label": "Beim Austritt",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "frist_tage",
+   "fieldtype": "Int",
+   "label": "Frist beim Austritt (Tage nach dem Austrittsdatum)",
+   "default": "0",
+   "description": "0 = am Austrittsdatum. Beim Eintritt ist jede Aufgabe zum Startdatum fällig."
+  },
+  {
+   "fieldname": "rollenprofile_section",
+   "fieldtype": "Section Break",
+   "label": "Für wen"
+  },
+  {
+   "fieldname": "rollenprofile",
+   "fieldtype": "Table MultiSelect",
+   "label": "Nur für diese Rollenprofile",
+   "options": "TC Rollenprofil Zuordnung",
+   "description": "Leer = für alle Mitarbeitenden."
+  },
+  {
+   "fieldname": "aufgaben_section",
+   "fieldtype": "Section Break",
+   "label": "Aufgaben"
+  },
+  {
+   "fieldname": "aufgabe_eintritt",
+   "fieldtype": "Small Text",
+   "label": "Aufgabe beim Eintritt",
+   "depends_on": "bei_eintritt",
+   "mandatory_depends_on": "bei_eintritt"
+  },
+  {
+   "fieldname": "aufgabe_austritt",
+   "fieldtype": "Small Text",
+   "label": "Aufgabe beim Austritt",
+   "depends_on": "bei_austritt",
+   "mandatory_depends_on": "bei_austritt"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Zugang",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC HR",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "reihenfolge",
+ "sort_order": "ASC",
+ "states": [],
+ "autoname": "field:zugang",
+ "track_changes": 1,
+ "title_field": "zugang",
+ "description": "Zugänge, die beim Ein- und Austritt von Hand vergeben oder gesperrt werden (Checkliste)."
+}
