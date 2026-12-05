@@ -1,0 +1,14 @@
+/* Kopfzeile des Startbildschirms (Wunsch Nutzer 5.12.2026, einzige eigene CSS-Regel):
+   Frappe richtet die Suche nach der Breite des Logos aus. Logo- und Symbolblock gleich breit,
+   damit die Suche mit dem breiten Träger-Complete-Logo mittig bleibt. */
+.desktop-navbar > .navbar-home,
+.desktop-navbar > .search-bar ~ .flex {
+	flex: 1 1 0;
+}
+.desktop-navbar > .search-bar ~ .flex {
+	justify-content: flex-end;
+}
+/* Im Dunkelmodus der Schriftzug in Hell */
+[data-theme="dark"] #brand-logo {
+	content: url("/assets/tc_backoffice/images/marke/logo-waagerecht-dunkel.svg");
+}

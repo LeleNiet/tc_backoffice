@@ -139,9 +139,9 @@ class TestRechte(IntegrationTestCase):
 
 	def test_oberflaeche(self):
 		self.assertEqual(frappe.db.get_single_value("Website Settings", "app_name"), "Träger Complete")
-		# Quadratisches Symbol mit eigenem Grund: Suche bleibt mittig, lesbar hell und dunkel
+		# Logo mit dunklem Schriftzug (weißer Grund); Dunkelmodus und Suche regelt kopfzeile.css
 		for single in ("Website Settings", "Navbar Settings"):
-			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/app-kachel.svg"))
+			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/logo-waagerecht-hell.svg"))
 
 	def test_kacheln(self):
 		from frappe.boot import get_app_data
