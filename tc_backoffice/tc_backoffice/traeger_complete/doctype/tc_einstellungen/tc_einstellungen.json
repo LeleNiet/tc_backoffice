@@ -17,6 +17,8 @@
   "abweichung_vormonat",
   "column_break_abr",
   "versand_aktiv",
+  "rechnung_absender",
+  "rechnung_kontakt",
   "bundesland_sitz",
   "dienste_tab",
   "produkt_aktiv",
@@ -166,6 +168,22 @@
    "label": "Rechnungen automatisch versenden",
    "default": "0",
    "description": "Im ersten Abrechnungsmonat aus lassen: jede Rechnung wird einmal angesehen."
+  },
+  {
+   "fieldname": "rechnung_absender",
+   "fieldtype": "Data",
+   "label": "Absender der Rechnungen",
+   "options": "Email",
+   "default": "rechnungen@traeger-complete.de",
+   "reqd": 1,
+   "description": "Postfach, von dem der Monatslauf Rechnungen verschickt (E-Mail-Konto in Frappe einrichten)."
+  },
+  {
+   "fieldname": "rechnung_kontakt",
+   "fieldtype": "Link",
+   "options": "Contact",
+   "label": "Ansprechpartner auf Rechnungen",
+   "description": "Kontakt der Firma mit Telefon und E-Mail. Die XRechnung verlangt ihn; er wird in jede Rechnung ohne Ansprechpartner eingetragen."
   },
   {
    "fieldname": "bundesland_sitz",
@@ -577,7 +595,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 06:36:00",
+ "modified": "2026-12-05 07:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
