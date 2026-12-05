@@ -32,8 +32,9 @@ doc_events = {
 		"on_update": "tc_backoffice.vertrieb.lead_geaendert",
 	},
 	"CRM Deal": {
-		"validate": "tc_backoffice.vertrieb.deal_pruefen",
-		"on_update": "tc_backoffice.vertrieb.deal_geaendert",
+		# BO-14: „Gewonnen“ nur mit Unterschrift, Vertrag in der Stufe „Vertrag“ verschicken
+		"validate": ["tc_backoffice.vertrieb.deal_pruefen", "tc_backoffice.vertrag.deal_pruefen"],
+		"on_update": ["tc_backoffice.vertrieb.deal_geaendert", "tc_backoffice.vertrag.deal_geaendert"],
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
 }
@@ -42,5 +43,7 @@ scheduler_events = {
 	"cron": {
 		# BO-08: fällige Aufträge an das Produkt
 		"* * * * *": ["tc_backoffice.produkt.auftraege_abarbeiten"],
+		# BO-14: Erinnerung an die Unterschrift, täglich um 9 Uhr Serverzeit
+		"0 9 * * *": ["tc_backoffice.vertrag.erinnern"],
 	},
 }

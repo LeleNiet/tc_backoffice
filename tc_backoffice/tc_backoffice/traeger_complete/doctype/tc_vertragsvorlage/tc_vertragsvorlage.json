@@ -1,0 +1,113 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 05:14:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "titel",
+  "fassung",
+  "aktiv",
+  "reihenfolge",
+  "column_break_1",
+  "documenso_vorlage",
+  "documenso_empfaenger"
+ ],
+ "fields": [
+  {
+   "fieldname": "titel",
+   "fieldtype": "Data",
+   "label": "Titel",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "fassung",
+   "fieldtype": "Data",
+   "label": "Fassung",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Fassungsnummer, wie sie in Documenso und im Dokument steht, z. B. 2026-12."
+  },
+  {
+   "fieldname": "aktiv",
+   "fieldtype": "Check",
+   "label": "Aktiv",
+   "default": "1",
+   "in_list_view": 1,
+   "description": "Alle aktiven Vorlagen bilden zusammen das Vertragspaket."
+  },
+  {
+   "fieldname": "reihenfolge",
+   "fieldtype": "Int",
+   "label": "Reihenfolge",
+   "default": "10"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "documenso_vorlage",
+   "fieldtype": "Int",
+   "label": "Vorlagen-ID in Documenso",
+   "reqd": 1
+  },
+  {
+   "fieldname": "documenso_empfaenger",
+   "fieldtype": "Int",
+   "label": "Empfänger-ID in der Vorlage",
+   "reqd": 1,
+   "description": "ID des Platzhalters für den Unterzeichner in der Vorlage."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 05:14:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Vertragsvorlage",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Vertrieb",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:titel",
+ "track_changes": 1,
+ "title_field": "titel",
+ "description": "Vorlagen des Vertragspakets in Documenso mit Fassungsnummer (Vertrag mit AGB, AV-Vertrag)."
+}

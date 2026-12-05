@@ -27,6 +27,13 @@
   "graph_aktiv",
   "sipgate_aktiv",
   "ki_aktiv",
+  "vertrag_tab",
+  "documenso_url",
+  "vertrag_erinnerung_tage",
+  "column_break_vertrag",
+  "gewonnen_nur_mit_unterschrift",
+  "vertrag_betreff",
+  "vertrag_nachricht",
   "meldungen_tab",
   "raven_kanal",
   "uptime_kuma_url"
@@ -172,6 +179,52 @@
    "default": "0"
   },
   {
+   "fieldname": "vertrag_tab",
+   "fieldtype": "Tab Break",
+   "label": "Vertrag"
+  },
+  {
+   "fieldname": "documenso_url",
+   "fieldtype": "Data",
+   "label": "Adresse von Documenso",
+   "description": "z. B. https://sign.traeger-complete.de. API-Schlüssel und Geheimnis der Meldungen kommen aus dem Container, nie aus der Datenbank.",
+   "depends_on": "documenso_aktiv"
+  },
+  {
+   "fieldname": "vertrag_erinnerung_tage",
+   "fieldtype": "Data",
+   "label": "Erinnerung nach Tagen",
+   "default": "3,7",
+   "reqd": 1,
+   "description": "Tage nach dem Versand, durch Komma getrennt. Vorschlag des Plans: 3,7."
+  },
+  {
+   "fieldname": "column_break_vertrag",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gewonnen_nur_mit_unterschrift",
+   "fieldtype": "Check",
+   "label": "„Gewonnen“ nur mit Unterschrift",
+   "default": "1",
+   "description": "Bei eingeschalteter Anbindung an Documenso setzt nur die geprüfte Meldung „unterschrieben“ einen Deal auf „Gewonnen“."
+  },
+  {
+   "fieldname": "vertrag_betreff",
+   "fieldtype": "Data",
+   "label": "Betreff der Mail zur Unterschrift",
+   "default": "Ihr Vertrag mit Träger Complete",
+   "reqd": 1
+  },
+  {
+   "fieldname": "vertrag_nachricht",
+   "fieldtype": "Small Text",
+   "label": "Text der Mail zur Unterschrift",
+   "default": "Guten Tag {name},\n\nanbei erhalten Sie den Vertrag zur elektronischen Unterschrift.\n\nMit freundlichen Grüßen\nTräger Complete",
+   "reqd": 1,
+   "description": "{name} wird durch den Namen des Unterzeichners ersetzt. Vorschlag, Wortlaut bestätigt der Kunde."
+  },
+  {
    "fieldname": "meldungen_tab",
    "fieldtype": "Tab Break",
    "label": "Meldungen"
@@ -191,7 +244,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 04:00:00",
+ "modified": "2026-12-05 05:14:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
