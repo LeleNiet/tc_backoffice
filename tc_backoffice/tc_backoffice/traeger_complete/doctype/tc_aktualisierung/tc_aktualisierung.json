@@ -8,6 +8,7 @@
  "field_order": [
   "beginn",
   "ende",
+  "vorlauf_stunden",
   "column_break_1",
   "zustand",
   "stand_im_produkt",
@@ -28,6 +29,14 @@
    "label": "Ende",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "vorlauf_stunden",
+   "fieldtype": "Int",
+   "label": "Vorlauf der Ankündigung (Stunden)",
+   "default": "24",
+   "non_negative": 1,
+   "description": "Wie viele Stunden vor Beginn einer Aktualisierung der Hinweis erscheint (Vorschlag 24 Stunden, 1 bis 168). Gilt im Produkt für jede Ankündigung."
   },
   {
    "fieldname": "column_break_1",
@@ -59,11 +68,11 @@
    "fieldname": "hinweis",
    "fieldtype": "Small Text",
    "label": "Hinweis an die Träger",
-   "description": "Optional, höchstens 500 Zeichen, ohne E-Mail-Adressen. Zeiten in Ortszeit."
+   "description": "Optional, höchstens 200 Zeichen, ohne E-Mail-Adressen und Telefonnummern. Zeiten in Ortszeit, das Zeitfenster dauert höchstens 24 Stunden."
   }
  ],
  "links": [],
- "modified": "2026-12-05 06:00:00",
+ "modified": "2026-12-05 21:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Aktualisierung",

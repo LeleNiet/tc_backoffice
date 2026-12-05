@@ -20,6 +20,15 @@ WARTUNG = "wartung"
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 STEUERZEICHEN = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 AKTION_ZUSTAND = {"veroeffentlichen": "Veröffentlicht", "zurueckziehen": "Zurückgezogen"}
+# Art eines Eintrags: Beschriftung hier → Kennung im Produkt (changelog/entries.ts, CHANGELOG_KINDS)
+ARTEN = {"Neu": "neu", "Verbessert": "verbessert", "Behoben": "behoben"}
+# Geplante Aktualisierung wie im Produkt (maintenance/index.ts): höchstens 24 Stunden, Hinweis bis 200 Zeichen ohne Kontaktdaten
+HINWEIS_LAENGE = 200
+FENSTER_STUNDEN = 24
+TELEFON = re.compile(r"\d(?:[ /-]?\d){5,}")
+# Vorlauf der Ankündigung: Plattform-Einstellung platform.maintenance_lead_hours (plans.ts), 1 bis 168 Stunden, Vorschlag 24
+VORLAUF = (1, 168)
+VORLAUF_VORSCHLAG = 24
 PRODUKT_ZUSTAND = {"entwurf": "Entwurf", "veroeffentlicht": "Veröffentlicht", "zurueckgezogen": "Zurückgezogen"}
 
 
@@ -49,7 +58,7 @@ def _stand() -> str:
 
 
 def neuigkeit_uebergeben(doc) -> str:
-	daten = {"schluessel": doc.name, "titel": doc.titel, "text": doc.text, "funktion": doc.funktion or None}
+	daten = {"schluessel": doc.name, "art": ARTEN[doc.art or "Neu"], "titel": doc.titel, "text": doc.text, "funktion": doc.funktion or None}
 	return auftrag_anlegen("neuigkeit", doc.name, {"aktion": "speichern", "schluessel": doc.name, "daten": daten, "stand": _stand()})
 
 
@@ -128,7 +137,12 @@ def eintragen(name: str) -> str:
 	doc.zustand = "Eingetragen"
 	doc.flags.tc_aktion = True
 	doc.save()
-	daten = {"beginn": zeitpunkt(doc.beginn), "ende": zeitpunkt(doc.ende), "hinweis": doc.hinweis or ""}
+	daten = {
+		"beginn": zeitpunkt(doc.beginn),
+		"ende": zeitpunkt(doc.ende),
+		"hinweis": doc.hinweis or "",
+		"vorlauf_stunden": doc.vorlauf_stunden or VORLAUF_VORSCHLAG,
+	}
 	return _wartung_auftrag("eintragen", doc.name, daten)
 
 

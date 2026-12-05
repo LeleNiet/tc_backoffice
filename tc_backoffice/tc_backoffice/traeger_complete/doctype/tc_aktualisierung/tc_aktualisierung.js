@@ -2,7 +2,7 @@
 frappe.ui.form.on("TC Aktualisierung", {
 	refresh(frm) {
 		const entwurf = frm.doc.zustand === "Entwurf";
-		["beginn", "ende", "hinweis"].forEach((f) => frm.set_df_property(f, "read_only", entwurf ? 0 : 1));
+		["beginn", "ende", "vorlauf_stunden", "hinweis"].forEach((f) => frm.set_df_property(f, "read_only", entwurf ? 0 : 1));
 		if (frm.is_new() || !frm.perm[0]?.write) return;
 		const aktion = (methode, label, frage) =>
 			frm.add_custom_button(__(label), () =>

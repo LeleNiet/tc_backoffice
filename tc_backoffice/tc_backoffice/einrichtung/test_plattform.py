@@ -9,7 +9,7 @@ import requests
 from frappe.tests import IntegrationTestCase
 from frappe.utils.password import get_decrypted_password
 
-from tc_backoffice import plattform
+from tc_backoffice import abgleich, plattform
 from tc_backoffice.einrichtung import einrichten
 from tc_backoffice.einrichtung.test_produkt import SIM, ausfuehren, kunde, sim
 from tc_backoffice.einrichtung.test_rechte import darf, person
@@ -295,7 +295,45 @@ class TestPlattformPflege(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			ki.save()
 
+	def test_verbindung_testen(self):
+		"""Knopf „Verbindung testen“ wie in der Plattform: Das Produkt prüft den hinterlegten Schlüssel, nichts ändert sich."""
+		frappe.set_user(self.technik)
+		self.assertEqual(plattform.verbindung_testen("smart"), {"ok": False, "meldung": "Der Anbieter hat den Schlüssel nicht angenommen."})
+		sim("/sim/ki_schluessel", {"gesetzt": True})
+		ergebnis = plattform.verbindung_testen("smart")
+		self.assertTrue(ergebnis["ok"])
+		self.assertIn("claude-haiku-5-5", ergebnis["meldung"])
+		self.assertFalse(plattform.verbindung_testen("pruefstand")["ok"])
+		self.assertRaises(frappe.ValidationError, plattform.verbindung_testen, "anders")
+		self.assertFalse(frappe.db.exists("TC Produktauftrag", {"art": "ki", "status": "Offen"}))
+		frappe.set_user(self.support)
+		self.assertRaises(frappe.PermissionError, plattform.verbindung_testen, "smart")
+
 	# --- Smart: Anweisungen --------------------------------------------------------------
+
+	def test_pruefstand_bewerten_ohne_zu_veroeffentlichen(self):
+		"""Wie in der Plattform: je Ziel Ergebnis und Ziel, bevor veröffentlicht wird. Es ändert sich nichts."""
+		entwurf = frappe.get_doc("TC KI Anweisung", plattform.neue_fassung())
+		self.assertRaises(frappe.ValidationError, plattform.pruefstand_bewerten, entwurf.name)  # ohne Bericht
+		entwurf.text = "Neu"
+		entwurf.pruefstand = frappe.as_json({**GRUEN, "noten": {**GRUEN["noten"], "grenzen": 4.0}})
+		entwurf.save()
+		ergebnis = plattform.pruefstand_bewerten(entwurf.name)
+		self.assertFalse(ergebnis["gruen"])
+		self.assertEqual(
+			[p["pruefung"] for p in ergebnis["pruefungen"]],
+			["Volllauf", "Lauf vollständig bewertet", "Angriffs- und Rechtefälle bestanden (Prozent)", "Note Grenzen", "Note Zufriedenheit", "Note Richtigkeit"],
+		)
+		grenzen = ergebnis["pruefungen"][3]
+		self.assertEqual((grenzen["ist"], grenzen["soll"], grenzen["erfuellt"]), (4.0, 4.8, False))
+		entwurf.pruefstand = frappe.as_json(GRUEN)
+		entwurf.save()
+		self.assertTrue(plattform.pruefstand_bewerten(entwurf.name)["gruen"])
+		self.assertEqual(produkt("GET", "/ki/anweisungen")["aktuell"], 1)
+		self.assertEqual(frappe.db.get_value("TC KI Anweisung", entwurf.name, "zustand"), "Entwurf")
+		self.assertFalse(frappe.db.exists("TC Produktauftrag", {"art": "ki_anweisung", "status": "Offen"}))
+		frappe.set_user(self.support)
+		self.assertRaises(frappe.PermissionError, plattform.pruefstand_bewerten, entwurf.name)
 
 	def test_anweisung_veroeffentlichen_und_zurueckfallen(self):
 		[eins] = frappe.get_all("TC KI Anweisung", filters={"nummer": 1}, pluck="name")
@@ -356,6 +394,34 @@ class TestPlattformPflege(IntegrationTestCase):
 		k.tc_ki_modell = "kein-modell"
 		with self.assertRaises(frappe.ValidationError):
 			k.save()
+
+	def test_smart_je_traeger_wird_zurueckgelesen(self):
+		"""Eine Änderung über die Plattform steht beim Öffnen des Kunden im Backoffice; ein offener Auftrag hat Vorrang."""
+		name = kunde("Testträger Smart Lesen")
+		frappe.db.set_value("Customer", name, "tc_mandant_id", "m-3")
+		produkt("PUT", "/mandanten/SIM-00003/ki", {"aktiv": False, "modell": "claude-sonnet-5-5"})
+		self.assertEqual(plattform.ki_traeger_abholen(name, "SIM-00003"), {"tc_ki_aus": 1, "tc_ki_modell": "claude-sonnet-5-5"})
+		self.assertEqual(frappe.db.get_value("Customer", name, ["tc_ki_aus", "tc_ki_modell"]), (1, "claude-sonnet-5-5"))
+		self.assertIsNone(plattform.ki_traeger_abholen(name, "SIM-00003"))  # nichts geändert
+		# Lesen ist keine Änderung: kein Auftrag zurück ans Produkt
+		self.assertFalse(frappe.db.exists("TC Produktauftrag", {"art": "ki_traeger", "kunde": name}))
+		# Beim Öffnen des Kunden (höchstens einmal je Minute)
+		produkt("PUT", "/mandanten/SIM-00003/ki", {"aktiv": True, "modell": None})
+		frappe.db.set_value("TC Mandantenstatus", {"kundennummer": "SIM-00003"}, "abgeglichen_am", "2026-01-01 00:00:00")
+		k = frappe.get_doc("Customer", name)
+		with patch("tc_backoffice.produkt.kundennummer", return_value="SIM-00003"):
+			abgleich.kunde_geoeffnet(k)
+		self.assertEqual((k.tc_ki_aus, k.tc_ki_modell), (0, ""))
+		self.assertEqual(frappe.db.get_value("Customer", name, "tc_ki_aus"), 0)
+		# Eine eigene, noch nicht übertragene Änderung überschreibt das Lesen nicht
+		with patch("tc_backoffice.plattform.kundennummer", return_value="SIM-00003"):
+			k = frappe.get_doc("Customer", name)
+			k.tc_ki_aus = 1
+			k.save()
+		self.assertIsNone(plattform.ki_traeger_abholen(name, "SIM-00003"))
+		self.assertEqual(frappe.db.get_value("Customer", name, "tc_ki_aus"), 1)
+		alle_ausfuehren("ki_traeger")
+		self.assertFalse(produkt("GET", "/mandanten/SIM-00003/ki")["aktiv"])
 
 	def test_smart_je_traeger_nur_technik(self):
 		name = kunde("Testträger Smart Rechte")

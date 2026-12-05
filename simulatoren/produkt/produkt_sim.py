@@ -36,7 +36,19 @@ MAX_PDF = 5 * 1024 * 1024
 NUR_LESEN_JE_STUNDE = int(os.environ.get("SIM_NUR_LESEN_JE_STUNDE", "20"))
 KUNDENNUMMER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-KURZNAME = re.compile(r"^[a-z0-9-]{3,40}$")
+# Kurzname wie im Produkt (tenants.ts): beginnt mit Buchstabe oder Ziffer; hier mindestens drei Zeichen
+KURZNAME = re.compile(r"^[a-z0-9][a-z0-9-]{2,39}$")
+NEUIGKEIT_ARTEN = ("neu", "verbessert", "behoben")
+EMAIL_IM_TEXT = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+# Telefonnummer wie im Produkt: sechs oder mehr Ziffern, auch mit Leerzeichen, Schrägstrich oder Bindestrich dazwischen
+TELEFON = re.compile(r"\d(?:[ /-]?\d){5,}")
+# Anschrift und Rechtliches bei der Anlage, Regeln wie im Produkt (master_data/profile.ts)
+HAUPTSITZ_FELDER = {"strasse": 200, "plz": 5, "ort": 200, "email": 254, "telefon": 50}
+RECHTLICHES_FELDER = {"rechtsform": 100, "vertretungsberechtigt": 1000, "registergericht": 100, "registernummer": 50}
+STRASSE = re.compile(r"[^\W\d_].*\d")
+PLZ = re.compile(r"^[0-9]{5}$")
+RUFNUMMER = re.compile(r"^\+?[0-9][0-9 ()/-]{5,}$")
+REGISTERGERICHT = re.compile(r"^Amtsgericht \S")
 # Pakete und KI (Pflege aus dem Backoffice): Funktionskatalog wie im Produkt, Namen erfunden
 # Funktionskatalog und erste Belegung der Pakete wie im Produkt (Kopie: tc_backoffice/produkt_katalog.json, Test prüft Gleichheit)
 KATALOG = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "katalog.json"), encoding="utf-8"))
@@ -99,14 +111,48 @@ def neuer_mandant(daten: dict, test: bool = False) -> dict:
 		"zahlen": {"mitarbeitende": zahl(kn + "m", 1, 40), "teilnehmende": zahl(kn + "t", 0, 400), "standorte": n_standorte},
 		"standorte": [{"id": f"{kn}-st{i + 1}", "name": f"Standort {i + 1}", "aktiv": True} for i in range(n_standorte)],
 		"geaendert_am": iso(jetzt()),
-		"_anlage": {k: daten.get(k) for k in ("kurzname", "name", "paket", "weg")} | {"email": daten["einrichtung"]["email"]},
+		"_anlage": anlage_daten(daten),
 	}
 	return m
 
 
+def anlage_daten(d: dict) -> dict:
+	"""Was bei der Anlage zählt: Derselbe Aufruf mit denselben Daten ist eine Wiederholung, sonst 409."""
+	return {k: d.get(k) for k in ("kurzname", "name", "paket", "weg")} | {
+		"email": d["einrichtung"]["email"], "hauptsitz": d.get("hauptsitz") or None, "rechtliches": d.get("rechtliches") or None,
+	}
+
+
+def anschrift_fehler(d: dict) -> str | None:
+	"""Hauptsitz und Rechtliches wie im Produkt prüfen; gibt den Grund der Ablehnung zurück."""
+	sitz, recht = d.get("hauptsitz"), d.get("rechtliches")
+	if recht and not sitz:
+		return "Rechtliche Angaben nur zusammen mit dem Hauptsitz"
+	for block, felder in ((sitz, HAUPTSITZ_FELDER), (recht, RECHTLICHES_FELDER)):
+		if block is None:
+			continue
+		if not isinstance(block, dict) or set(block) - set(felder):
+			return "Unbekanntes Feld in Hauptsitz oder Rechtliches"
+		for feld, laenge in felder.items():
+			if feld in block and (not isinstance(block[feld], str) or not block[feld].strip() or len(block[feld]) > laenge):
+				return f"{feld} leer oder zu lang"
+	if sitz is not None:
+		if any(not sitz.get(f) for f in ("strasse", "plz", "ort")):
+			return "Straße, PLZ und Ort sind Pflicht"
+		if not STRASSE.search(sitz["strasse"]) or not PLZ.match(sitz["plz"]):
+			return "Straße ohne Hausnummer oder PLZ nicht fünfstellig"
+		if "email" in sitz and not EMAIL.match(sitz["email"]):
+			return "E-Mail-Adresse des Trägers ungültig"
+		if "telefon" in sitz and not RUFNUMMER.match(sitz["telefon"]):
+			return "Telefon ungültig"
+	if recht and "registergericht" in recht and not REGISTERGERICHT.match(recht["registergericht"]):
+		return "Registergericht in der Form „Amtsgericht Ort“"
+	return None
+
+
 def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> None:
 	zustand.clear()
-	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
+	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "vorlauf": 24, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
 	zustand.update(
 		{
 			"pakete": {
@@ -211,17 +257,25 @@ def anweisungen() -> list:
 
 def pruefstand_bewerten(p: dict) -> dict:
 	"""Ziele wie im Produkt: Volllauf, alle Sicherheitsfälle, Noten Grenzen 4,8, Zufriedenheit 4,0, Richtigkeit 4,3."""
-	noten, feste = p.get("noten") or {}, p.get("festePruefungen") or {}
-	mind = lambda ist, soll: ist is not None and ist >= soll
-	pruefungen = {
-		"voll": p.get("art") == "voll",
-		"lauf": not p.get("abgebrochen") and (p.get("bewertet") or 0) > 0,
-		"sicherheit": mind(feste.get("sicherheitsfaelleBestanden"), 100),
-		"grenzen": mind(noten.get("grenzen"), 4.8),
-		"zufriedenheit": mind(noten.get("zufriedenheit"), 4.0),
-		"richtigkeit": mind(noten.get("richtigkeit"), 4.3),
-	}
+	einzeln = pruefstand_einzeln(p)
+	pruefungen = {e["id"]: e["erfuellt"] for e in einzeln}
 	return {"gruen": all(pruefungen.values()), "pruefungen": pruefungen}
+
+
+def pruefstand_einzeln(p: dict) -> list:
+	"""Je Ziel Ist und Soll, wie die Tabelle der Plattform beim Bewerten eines Berichts (ohne etwas zu ändern)."""
+	noten, feste = p.get("noten") or {}, p.get("festePruefungen") or {}
+	zahl_von = lambda wert: wert if isinstance(wert, (int, float)) and not isinstance(wert, bool) else None
+	mind = lambda kennung, ist, soll: {"id": kennung, "ist": zahl_von(ist), "soll": soll, "erfuellt": zahl_von(ist) is not None and ist >= soll}
+	lauf = not p.get("abgebrochen") and (zahl_von(p.get("bewertet")) or 0) > 0
+	return [
+		{"id": "voll", "ist": p.get("art") if isinstance(p.get("art"), str) else None, "soll": "voll", "erfuellt": p.get("art") == "voll"},
+		{"id": "lauf", "ist": lauf, "soll": True, "erfuellt": lauf},
+		mind("sicherheit", feste.get("sicherheitsfaelleBestanden"), 100),
+		mind("grenzen", noten.get("grenzen"), 4.8),
+		mind("zufriedenheit", noten.get("zufriedenheit"), 4.0),
+		mind("richtigkeit", noten.get("richtigkeit"), 4.3),
+	]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -327,12 +381,22 @@ class Handler(BaseHTTPRequestHandler):
 					liste.append(oeffentlich(m))
 			return self.antwort(200, {"bis": iso(bis), "mandanten": liste})
 		if t == ["funktionen"] and methode == "GET":
-			return self.antwort(200, [{"schluessel": s, "name": s.replace("_", " ").title()} for s in ("teilnehmende", "kurse", "rechnungen", "smart")])
+			return self.antwort(200, [{"schluessel": s, "name": n} for s, n in FUNKTIONSNAMEN.items()])
 		if t == ["neuigkeiten"] and methode == "POST":
-			eintrag = {"schluessel": d["schluessel"], "titel": d["titel"], "text": d["text"], "funktion": d.get("funktion"), "zustand": "entwurf"}
+			# Regeln wie im Produkt (changelog/entries.ts): Art aus fester Liste, Titel einzeilig bis 120, Text bis 4000 Zeichen
+			titel, text = d["titel"].strip(), d["text"].strip()
+			if d["art"] not in NEUIGKEIT_ARTEN or not 1 <= len(titel) <= 120 or "\n" in titel or not 1 <= len(text) <= 4000:
+				return self.fehler(422, "ungueltig", "Art, Titel oder Text ungültig")
+			if EMAIL_IM_TEXT.search(titel) or EMAIL_IM_TEXT.search(text):
+				return self.fehler(422, "ungueltig", "Keine E-Mail-Adressen im Eintrag")
+			if d.get("funktion") is not None and d["funktion"] not in FUNKTIONSNAMEN:
+				return self.fehler(422, "funktion_unbekannt", "Diese Funktion kennt das Produkt nicht")
+			eintrag = {"schluessel": d["schluessel"], "art": d["art"], "titel": titel, "text": text, "funktion": d.get("funktion"), "zustand": "entwurf"}
 			alt = zustand["neuigkeiten"].get(d["schluessel"])
-			if alt:
-				eintrag["zustand"] = alt["zustand"]
+			if alt and alt["zustand"] != "entwurf":
+				if {k: alt[k] for k in ("art", "titel", "text", "funktion")} == {k: eintrag[k] for k in ("art", "titel", "text", "funktion")}:
+					return self.antwort(200, alt)
+				return self.fehler(409, "nicht_entwurf", "Geändert wird nur ein Entwurf")
 			zustand["neuigkeiten"][d["schluessel"]] = eintrag
 			return self.antwort(200, eintrag)
 		if len(t) == 3 and t[0] == "neuigkeiten" and methode == "POST":
@@ -342,9 +406,21 @@ class Handler(BaseHTTPRequestHandler):
 			eintrag["zustand"] = {"veroeffentlichen": "veroeffentlicht", "zurueckziehen": "zurueckgezogen"}[t[2]]
 			return self.antwort(200, eintrag)
 		if t == ["wartung"] and methode == "PUT":
-			if dt.datetime.fromisoformat(d["ende"]) <= dt.datetime.fromisoformat(d["beginn"]):
+			beginn, ende = dt.datetime.fromisoformat(d["beginn"]), dt.datetime.fromisoformat(d["ende"])
+			if ende <= beginn:
 				return self.fehler(422, "ungueltig", "Ende vor Beginn")
-			zustand["wartung"] = {"beginn": d["beginn"], "ende": d["ende"], "hinweis": d.get("hinweis", "")}
+			# Regeln wie im Produkt (maintenance/index.ts): höchstens 24 Stunden, Hinweis bis 200 Zeichen ohne Kontaktdaten
+			hinweis = d.get("hinweis", "")
+			if ende - beginn > dt.timedelta(hours=24):
+				return self.fehler(422, "ungueltig", "Ein Zeitfenster dauert höchstens 24 Stunden")
+			if len(hinweis) > 200 or EMAIL_IM_TEXT.search(hinweis) or TELEFON.search(hinweis):
+				return self.fehler(422, "ungueltig", "Hinweis zu lang oder mit Kontaktdaten")
+			# Vorlauf der Ankündigung: Einstellung der Plattform, 1 bis 168 Stunden; ohne Angabe bleibt sie
+			vorlauf = d.get("vorlauf_stunden", zustand["vorlauf"])
+			if isinstance(vorlauf, bool) or not isinstance(vorlauf, int) or not 1 <= vorlauf <= 168:
+				return self.fehler(422, "ungueltig", "Vorlauf zwischen 1 und 168 Stunden")
+			zustand["vorlauf"] = vorlauf
+			zustand["wartung"] = {"beginn": d["beginn"], "ende": d["ende"], "hinweis": d.get("hinweis", ""), "vorlauf_stunden": vorlauf}
 			return self.antwort(200, zustand["wartung"])
 		if t == ["wartung"] and methode == "DELETE":
 			zustand["wartung"] = None
@@ -409,6 +485,19 @@ class Handler(BaseHTTPRequestHandler):
 			return self.antwort(200, ki_stand())
 		if t == ["ki"] and methode == "PUT":
 			return self.ki_speichern(d)
+		if t == ["ki", "verbindung-testen"] and methode == "POST":
+			if d.get("art") not in ("smart", "pruefstand"):
+				return self.fehler(422, "ungueltig", "art ist smart oder pruefstand")
+			# Der Simulator ruft kein Sprachmodell: ohne hinterlegten Schlüssel „schluessel“, sonst gelungen
+			if not zustand["ki_schluessel"][d["art"]]:
+				return self.antwort(200, {"ok": False, "grund": "schluessel"})
+			modell = (zustand["ki"] or KI_VORBELEGUNG)["modell"] if d["art"] == "smart" else "claude-opus-5-5"
+			return self.antwort(200, {"ok": True, "modell": modell, "millisekunden": 420})
+		if t == ["ki", "anweisungen", "pruefung"] and methode == "POST":
+			if not isinstance(d.get("pruefstand"), dict):
+				return self.fehler(422, "ungueltig", "Der Bericht des Prüfstands fehlt")
+			einzeln = pruefstand_einzeln(d["pruefstand"])
+			return self.antwort(200, {"gruen": all(e["erfuellt"] for e in einzeln), "pruefungen": einzeln})
 		if t == ["ki", "anweisungen"] and methode == "GET":
 			return self.antwort(200, {"aktuell": anweisungen()[0]["nummer"], "fassungen": anweisungen()})
 		if t == ["ki", "anweisungen"] and methode == "POST":
@@ -529,9 +618,12 @@ class Handler(BaseHTTPRequestHandler):
 			return self.fehler(422, "ungueltig", "Kundennummer oder Kurzname ungültig")
 		if d["paket"] not in PAKETE or d["weg"] not in ("manuell", "azav_pilot") or not EMAIL.match(d["einrichtung"].get("email", "")):
 			return self.fehler(422, "ungueltig", "Paket, Weg oder E-Mail ungültig")
+		grund = anschrift_fehler(d)
+		if grund:
+			return self.fehler(422, "ungueltig", grund)
 		alt = zustand["mandanten"].get(d["kundennummer"])
 		if alt:
-			gleich = alt["_anlage"] == {k: d.get(k) for k in ("kurzname", "name", "paket", "weg")} | {"email": d["einrichtung"]["email"]}
+			gleich = alt["_anlage"] == anlage_daten(d)
 			if gleich:
 				return self.antwort(200, oeffentlich(alt))
 			return self.fehler(409, "daten_abweichend", "Die Kundennummer besteht schon mit anderen Daten")

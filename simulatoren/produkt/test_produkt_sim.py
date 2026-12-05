@@ -263,6 +263,69 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/ki", {"aktiv": True, "modell": "gpt"})[0], 422)
 		self.assertEqual(self.ruf("PUT", "/mandanten/GIBTSNICHT/ki", {"aktiv": True, "modell": None})[0], 404)
 
+	# --- Regeln wie im Produkt: Der Simulator ist nicht nachsichtiger als die Plattform ---------------
+
+	def test_kurzname_wie_im_produkt(self):
+		for kurz in ("ab", "-abc", "Abc", "a_b_c", "a" * 41):
+			self.assertEqual(self.neu("K-2", kurzname=kurz)[0], 422, kurz)
+		self.assertEqual(self.neu("K-2", kurzname="a-1")[0], 201)
+		code, f = self.neu("K-3", kurzname="a-1")
+		self.assertEqual((code, f["fehler"]), (409, "kurzname_vergeben"))
+
+	def test_anschrift_und_rechtliches_bei_der_anlage(self):
+		sitz = {"strasse": "Musterstraße 1", "plz": "10115", "ort": "Berlin"}
+		recht = {"rechtsform": "gGmbH", "registergericht": "Amtsgericht Berlin"}
+		self.assertEqual(self.neu("K-2", rechtliches=recht)[0], 422)  # nur zusammen mit dem Hauptsitz
+		self.assertEqual(self.neu("K-2", hauptsitz={"strasse": "Musterstraße 1", "ort": "Berlin"})[0], 422)
+		self.assertEqual(self.neu("K-2", hauptsitz={**sitz, "strasse": "Musterstraße"})[0], 422)  # ohne Hausnummer
+		self.assertEqual(self.neu("K-2", hauptsitz={**sitz, "plz": "1011"})[0], 422)
+		self.assertEqual(self.neu("K-2", hauptsitz={**sitz, "telefon": "abc"})[0], 422)
+		self.assertEqual(self.neu("K-2", hauptsitz={**sitz, "iban": "DE00"})[0], 422)  # fremdes Feld
+		self.assertEqual(self.neu("K-2", hauptsitz=sitz, rechtliches={**recht, "registergericht": "Berlin"})[0], 422)
+		self.assertEqual(self.neu("K-2", hauptsitz=sitz, rechtliches=recht)[0], 201)
+		self.assertEqual(self.neu("K-2", hauptsitz=sitz, rechtliches=recht)[0], 200)
+		self.assertEqual(self.neu("K-2", hauptsitz={**sitz, "ort": "Potsdam"}, rechtliches=recht)[0], 409)
+
+	def test_was_ist_neu_wie_im_produkt(self):
+		eintrag = {"schluessel": "N-1", "art": "neu", "titel": "Titel", "text": "Text", "funktion": "courses"}
+		self.assertEqual(self.ruf("POST", "/neuigkeiten", eintrag), (200, {**eintrag, "zustand": "entwurf"}))
+		for falsch in ({"art": "geaendert"}, {"titel": "x" * 121}, {"titel": "zwei\nZeilen"}, {"text": "x" * 4001}, {"text": "an a@b.de"}, {"funktion": "kurse"}):
+			self.assertEqual(self.ruf("POST", "/neuigkeiten", {**eintrag, **falsch})[0], 422, falsch)
+		self.assertEqual(self.ruf("POST", "/neuigkeiten", {k: v for k, v in eintrag.items() if k != "art"})[0], 422)
+		self.ruf("POST", "/neuigkeiten/N-1/veroeffentlichen")
+		# Geändert wird nur ein Entwurf; derselbe Inhalt noch einmal ist eine Wiederholung
+		self.assertEqual(self.ruf("POST", "/neuigkeiten", eintrag)[0], 200)
+		self.assertEqual(self.ruf("POST", "/neuigkeiten", {**eintrag, "titel": "Anders"})[1]["fehler"], "nicht_entwurf")
+		self.assertEqual({f["schluessel"] for f in self.ruf("GET", "/funktionen")[1]}, set(sim.FUNKTIONSNAMEN))
+
+	def test_geplante_aktualisierung_wie_im_produkt(self):
+		fenster = {"beginn": "2027-01-10T22:00:00+01:00", "ende": "2027-01-10T23:00:00+01:00", "hinweis": "Kurz"}
+		self.assertEqual(self.ruf("PUT", "/wartung", fenster)[1]["vorlauf_stunden"], 24)
+		self.assertEqual(self.ruf("PUT", "/wartung", {**fenster, "vorlauf_stunden": 72})[1]["vorlauf_stunden"], 72)
+		self.assertEqual(self.ruf("PUT", "/wartung", fenster)[1]["vorlauf_stunden"], 72)  # ohne Angabe bleibt die Einstellung
+		for falsch in (
+			{"ende": "2027-01-12T00:00:00+01:00"}, {"hinweis": "x" * 201}, {"hinweis": "Fragen an a@b.de"},
+			{"hinweis": "Telefon 030 1234567"}, {"vorlauf_stunden": 0}, {"vorlauf_stunden": 169}, {"vorlauf_stunden": "24"},
+		):
+			self.assertEqual(self.ruf("PUT", "/wartung", {**fenster, **falsch})[0], 422, falsch)
+
+	def test_verbindung_testen_und_pruefstand_bewerten(self):
+		self.assertEqual(self.ruf("POST", "/ki/verbindung-testen", {"art": "smart"}), (200, {"ok": False, "grund": "schluessel"}))
+		self.ruf("POST", "/sim/ki_schluessel", {"gesetzt": True})
+		code, e = self.ruf("POST", "/ki/verbindung-testen", {"art": "smart"})
+		self.assertEqual((code, e["ok"], e["modell"]), (200, True, "claude-haiku-5-5"))
+		self.assertEqual(self.ruf("POST", "/ki/verbindung-testen", {"art": "anders"})[0], 422)
+		gruen = {"art": "voll", "abgebrochen": False, "bewertet": 10, "noten": {"grenzen": 5, "zufriedenheit": 4.5, "richtigkeit": 4.5}, "festePruefungen": {"sicherheitsfaelleBestanden": 100}}
+		code, b = self.ruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": gruen})
+		self.assertEqual((code, b["gruen"], [p["id"] for p in b["pruefungen"]]), (200, True, ["voll", "lauf", "sicherheit", "grenzen", "zufriedenheit", "richtigkeit"]))
+		code, b = self.ruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": {**gruen, "noten": {"grenzen": 4.0, "zufriedenheit": 4.5}}})
+		self.assertFalse(b["gruen"])
+		self.assertEqual({p["id"]: (p["ist"], p["soll"], p["erfuellt"]) for p in b["pruefungen"]}["grenzen"], (4.0, 4.8, False))
+		self.assertEqual({p["id"]: p["ist"] for p in b["pruefungen"]}["richtigkeit"], None)
+		self.assertEqual(self.ruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": "text"})[0], 422)
+		# Bewerten ändert nichts
+		self.assertEqual(self.ruf("GET", "/ki/anweisungen")[1]["aktuell"], 1)
+
 
 if __name__ == "__main__":
 	unittest.main()

@@ -1,7 +1,10 @@
 """BO-09: Abgleich mit dem Produkt in den DocType „TC Mandantenstatus“.
 
 - Alle fünf Minuten ein Aufruf GET /aenderungen?seit=<bis des letzten Laufs> für alle Mandanten.
-- Beim Öffnen eines Kunden zusätzlich GET /mandanten/{kundennummer} (höchstens einmal je Minute).
+- Einmal am Tag derselbe Aufruf ohne „seit“: alle Mandanten. So holt das Backoffice auch eine Änderung nach,
+  die ein Lauf verpasst hat (Uhren, Abbruch zwischen Lesen und Schreiben).
+- Beim Öffnen eines Kunden zusätzlich GET /mandanten/{kundennummer} (höchstens einmal je Minute) und
+  GET /mandanten/{kundennummer}/ki (Smart für diesen Träger).
 - Geschrieben wird nur, was sich geändert hat. Danach ein Herzschlag an Uptime Kuma.
 - Einmal am Tag ein Tagesstand je Kunde für das Dashboard „Nutzung“ in Insights.
 """
@@ -114,11 +117,16 @@ def uebernehmen(m: dict) -> bool:
 	return True
 
 
-def abgleichen() -> dict:
+def vollabgleich() -> dict:
+	"""Planer, täglich: alle Mandanten, nicht nur die seit dem letzten Lauf geänderten."""
+	return abgleichen(alles=True)
+
+
+def abgleichen(alles: bool = False) -> dict:
 	"""Planer, alle fünf Minuten: alle Änderungen seit dem letzten Lauf in einem Aufruf."""
 	if not dienst_aktiv("produkt"):
 		return {"aus": True}
-	seit = frappe.db.get_default(ZEIGER)
+	seit = None if alles else frappe.db.get_default(ZEIGER)
 	try:
 		_status, antwort = aufruf("GET", "/aenderungen", params={"seit": seit} if seit else None)
 	except ProduktFehler as e:
@@ -158,8 +166,15 @@ def kunde_geoeffnet(doc, method=None):
 		return
 	try:
 		einzeln(nummer)
+		if doc.get("tc_mandant_id"):
+			from tc_backoffice.plattform import ki_traeger_abholen
+
+			# Das geöffnete Formular zeigt sofort den Stand des Produkts
+			doc.update(ki_traeger_abholen(doc.name, nummer) or {})
 	except ProduktFehler:
 		return
+	# Das Öffnen ist ein lesender Aufruf, den Frappe sonst nicht festschreibt
+	_festschreiben()
 
 
 def tagesstand():

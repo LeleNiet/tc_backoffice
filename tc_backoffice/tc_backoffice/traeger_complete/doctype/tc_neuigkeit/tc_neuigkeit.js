@@ -8,7 +8,7 @@ frappe.ui.form.on("TC Neuigkeit", {
 	},
 	refresh(frm) {
 		const inhalt_offen = frm.doc.zustand === "Entwurf";
-		["titel", "text", "funktion"].forEach((f) => frm.set_df_property(f, "read_only", inhalt_offen ? 0 : 1));
+		["art", "titel", "text", "funktion"].forEach((f) => frm.set_df_property(f, "read_only", inhalt_offen ? 0 : 1));
 		if (frm.is_new() || !frm.perm[0]?.write) return;
 		const aktion = (methode, label, frage) =>
 			frm.add_custom_button(__(label), () =>

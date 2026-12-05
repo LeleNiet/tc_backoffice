@@ -3,18 +3,27 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import get_datetime
 
-from tc_backoffice.neuigkeiten import reiner_text
+from tc_backoffice.neuigkeiten import FENSTER_STUNDEN, HINWEIS_LAENGE, TELEFON, VORLAUF, VORLAUF_VORSCHLAG, reiner_text
 
-INHALT = ("beginn", "ende", "hinweis")
+INHALT = ("beginn", "ende", "hinweis", "vorlauf_stunden")
 
 
 class TCAktualisierung(Document):
 	"""Geplante Aktualisierung: Entwurf → eingetragen → abgesagt (oder ersetzt durch ein neues Zeitfenster)."""
 
 	def validate(self):
-		self.hinweis = reiner_text(self.hinweis, _("Hinweis"), 500)
+		self.hinweis = reiner_text(self.hinweis, _("Hinweis"), HINWEIS_LAENGE)
+		if TELEFON.search(self.hinweis):
+			frappe.throw(_("Hinweis: Bitte keine Telefonnummern eintragen."))
+		# Nur im Entwurf: Ein schon eingetragenes Zeitfenster aus der Zeit vor diesem Feld bleibt, wie es ist
+		if self.is_new() or (self.get_doc_before_save() or self).zustand == "Entwurf":
+			self.vorlauf_stunden = self.vorlauf_stunden or VORLAUF_VORSCHLAG
+			if not VORLAUF[0] <= self.vorlauf_stunden <= VORLAUF[1]:
+				frappe.throw(_("Vorlauf der Ankündigung: zwischen {0} und {1} Stunden.").format(*VORLAUF))
 		if get_datetime(self.ende) <= get_datetime(self.beginn):
 			frappe.throw(_("Das Ende muss nach dem Beginn liegen."))
+		if (get_datetime(self.ende) - get_datetime(self.beginn)).total_seconds() > FENSTER_STUNDEN * 3600:
+			frappe.throw(_("Ein Zeitfenster dauert höchstens {0} Stunden.").format(FENSTER_STUNDEN))
 		if self.is_new():
 			self.zustand = "Entwurf"
 			return

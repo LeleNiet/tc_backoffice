@@ -27,14 +27,14 @@ def alle_ausfuehren(schluessel: str):
 		ausfuehren(name)
 
 
-def neuigkeit(titel="Neue Kursliste", text="Die Kursliste lässt sich jetzt filtern.", funktion=None):
-	return frappe.get_doc({"doctype": "TC Neuigkeit", "titel": titel, "text": text, "funktion": funktion}).insert()
+def neuigkeit(titel="Neue Kursliste", text="Die Kursliste lässt sich jetzt filtern.", funktion=None, **werte):
+	return frappe.get_doc({"doctype": "TC Neuigkeit", "titel": titel, "text": text, "funktion": funktion, **werte}).insert()
 
 
-def aktualisierung(stunden=24, dauer=2, hinweis="Kurze Pause am Abend."):
+def aktualisierung(stunden=24, dauer=2, hinweis="Kurze Pause am Abend.", **werte):
 	beginn = add_to_date(now_datetime(), hours=stunden)
 	return frappe.get_doc(
-		{"doctype": "TC Aktualisierung", "beginn": beginn, "ende": add_to_date(beginn, hours=dauer), "hinweis": hinweis}
+		{"doctype": "TC Aktualisierung", "beginn": beginn, "ende": add_to_date(beginn, hours=dauer), "hinweis": hinweis, **werte}
 	).insert()
 
 
@@ -66,10 +66,11 @@ class TestNeuigkeiten(IntegrationTestCase):
 	# --- „Was ist neu?“: anlegen, veröffentlichen, zurückziehen --------------------------
 
 	def test_anlegen_veroeffentlichen_zurueckziehen(self):
-		doc = neuigkeit(funktion="kurse")
+		doc = neuigkeit(funktion="courses")
+		self.assertEqual(doc.art, "Neu")
 		alle_ausfuehren(doc.name)
 		eintrag = im_sim()["neuigkeiten"][doc.name]
-		self.assertEqual((eintrag["titel"], eintrag["funktion"], eintrag["zustand"]), ("Neue Kursliste", "kurse", "entwurf"))
+		self.assertEqual((eintrag["art"], eintrag["titel"], eintrag["funktion"], eintrag["zustand"]), ("neu", "Neue Kursliste", "courses", "entwurf"))
 		self.assertEqual(frappe.db.get_value("TC Neuigkeit", doc.name, "stand_im_produkt"), "Entwurf")
 
 		neuigkeiten.veroeffentlichen(doc.name)
@@ -96,6 +97,31 @@ class TestNeuigkeiten(IntegrationTestCase):
 		doc.save()
 		alle_ausfuehren(doc.name)
 		self.assertEqual(im_sim()["neuigkeiten"][doc.name]["titel"], "Geänderter Titel")
+
+	def test_art_wie_im_produkt(self):
+		"""Das Produkt verlangt die Art (Neu, Verbessert, Behoben); sie geht mit jedem Speichern mit."""
+		doc = neuigkeit(art="Behoben")
+		alle_ausfuehren(doc.name)
+		self.assertEqual(im_sim()["neuigkeiten"][doc.name]["art"], "behoben")
+		doc.art = "Verbessert"
+		doc.save()
+		alle_ausfuehren(doc.name)
+		self.assertEqual(im_sim()["neuigkeiten"][doc.name]["art"], "verbessert")
+		self.assertRaises(frappe.ValidationError, neuigkeit, art="Geändert")
+		neuigkeiten.veroeffentlichen(doc.name)
+		doc.reload()
+		doc.art = "Neu"
+		self.assertRaises(frappe.ValidationError, doc.save)
+
+	def test_unbekannte_funktion_lehnt_das_produkt_ab(self):
+		doc = neuigkeit(funktion="gibt-es-nicht")
+		[name] = auftraege(doc.name)
+		auftrag = ausfuehren(name)
+		self.assertEqual(auftrag.status, "Fehler")
+		self.assertIn("funktion_unbekannt", auftrag.letzter_fehler)
+
+	def test_titel_einzeilig(self):
+		self.assertRaises(frappe.ValidationError, neuigkeit, titel="Zwei\nZeilen")
 
 	def test_reihenfolge_veroeffentlichen_wartet_auf_anlegen(self):
 		doc = neuigkeit()
@@ -151,7 +177,8 @@ class TestNeuigkeiten(IntegrationTestCase):
 
 	def test_funktionen_aus_dem_produkt(self):
 		schluessel = [f["schluessel"] for f in neuigkeiten.funktionen()]
-		self.assertIn("kurse", schluessel)
+		self.assertIn("courses", schluessel)
+		self.assertEqual(len(schluessel), 33)  # der ganze Katalog des Produkts: 20 Grund- und 13 Zusatzfunktionen
 
 	def test_ausgeschaltet_bleibt_offen(self):
 		frappe.db.set_single_value("TC Einstellungen", "produkt_aktiv", 0)
@@ -203,6 +230,25 @@ class TestNeuigkeiten(IntegrationTestCase):
 		vorbei = aktualisierung(stunden=-5, dauer=1)
 		self.assertRaises(frappe.ValidationError, neuigkeiten.eintragen, vorbei.name)
 		self.assertRaises(frappe.ValidationError, aktualisierung, hinweis="Fragen an technik@beispiel.invalid")
+		# Grenzen wie im Produkt: höchstens 24 Stunden, Hinweis bis 200 Zeichen, keine Telefonnummer
+		self.assertRaises(frappe.ValidationError, aktualisierung, dauer=25)
+		self.assertRaises(frappe.ValidationError, aktualisierung, hinweis="x" * 201)
+		self.assertRaises(frappe.ValidationError, aktualisierung, hinweis="Fragen unter 030 1234567")
+		aktualisierung(dauer=24, hinweis="x" * 200)
+
+	def test_vorlauf_der_ankuendigung(self):
+		"""Plattform-Einstellung „Vorlauf der Ankündigung (Stunden)“: Vorschlag 24, erlaubt 1 bis 168, geht mit dem Zeitfenster ans Produkt."""
+		doc = aktualisierung()
+		self.assertEqual(doc.vorlauf_stunden, 24)
+		self.assertRaises(frappe.ValidationError, aktualisierung, vorlauf_stunden=169)
+		self.assertRaises(frappe.ValidationError, aktualisierung, vorlauf_stunden=-1)
+		doc = aktualisierung(vorlauf_stunden=72)
+		neuigkeiten.eintragen(doc.name)
+		alle_ausfuehren("wartung")
+		self.assertEqual(im_sim()["wartung"]["vorlauf_stunden"], 72)
+		doc.reload()
+		doc.vorlauf_stunden = 12
+		self.assertRaises(frappe.ValidationError, doc.save)
 
 	def test_eingetragen_nicht_mehr_aendern(self):
 		doc = aktualisierung()
@@ -214,7 +260,7 @@ class TestNeuigkeiten(IntegrationTestCase):
 	def test_nutzlast_ohne_personendaten(self):
 		doc = aktualisierung()
 		name = neuigkeiten.eintragen(doc.name)
-		self.assertEqual(set(json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))["daten"]), {"beginn", "ende", "hinweis"})
+		self.assertEqual(set(json.loads(frappe.db.get_value("TC Produktauftrag", name, "nutzlast"))["daten"]), {"beginn", "ende", "hinweis", "vorlauf_stunden"})
 
 	# --- Rechte --------------------------------------------------------------------------
 
