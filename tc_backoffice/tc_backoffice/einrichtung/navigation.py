@@ -34,12 +34,42 @@ AUSGEBLENDET = {
 }
 
 
+# Eigene Leisten, die in der Leiste einer fremden App erscheinen (Wunsch Nutzer 5.12.2026: App Control nur für die
+# Steuerung des Produkts, alles andere dort, wo es fachlich hingehört). Die Leisten liegen im Modul „Abrechnung und
+# Bank“ ohne Workspace, damit sie nicht die Startseite von App Control übernehmen. „Ein- und Austritt“ hängt
+# einrichtung/team.personalwesen ins Personalwesen.
+EINGEHAENGT = {
+	"erpnext": [("Verträge und Abrechnung", "receipt-text"), ("Bank und Belege", "landmark")],
+}
+
+
 def einrichten():
 	if not frappe.db.exists("DocType", "Dock"):
 		return
 	for app, eintraege in AUSGEBLENDET.items():
 		if app in frappe.get_installed_apps():
 			_app(app, set(eintraege))
+	for app, leisten in EINGEHAENGT.items():
+		if app in frappe.get_installed_apps():
+			einhaengen(app, leisten)
+
+
+def einhaengen(app: str, leisten: list[tuple[str, str]]):
+	"""Eigene Leisten sichtbar ans Ende der Leiste von `app` (Ebene der Site); Umsortiertes bleibt stehen."""
+	from frappe.desk.doctype.dock.dock import dock_key, get_site_dock, resolve_app_dock, save_site_dock
+
+	vorher = get_site_dock(app)
+	zeilen = [dict(z) for z in vorher]
+	genannt = {dock_key(z) for z in zeilen}
+	for eintrag in resolve_app_dock(app, upto="app", gated=False) or []:
+		if dock_key(eintrag) not in genannt:
+			zeilen.append({"link_type": eintrag["link_type"], "link_to": eintrag["link_to"], "url": eintrag.get("url"), "hidden": 0})
+	vorhanden = {z.get("link_to") for z in zeilen if z.get("link_type") == "Sidebar"}
+	for name, icon in leisten:
+		if name not in vorhanden and frappe.db.exists("Sidebar", name):
+			zeilen.append({"link_type": "Sidebar", "link_to": name, "icon": icon, "title": name, "added": 1, "hidden": 0})
+	if len(zeilen) != len(vorher):
+		save_site_dock(app, zeilen)
 
 
 def _app(app: str, ausblenden: set[str]):
