@@ -1,0 +1,100 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "erledigt",
+  "aufgabe",
+  "verantwortlich",
+  "faellig",
+  "bemerkung",
+  "column_break_1",
+  "zugang",
+  "automatisch",
+  "erledigt_von",
+  "erledigt_am"
+ ],
+ "fields": [
+  {
+   "fieldname": "erledigt",
+   "fieldtype": "Check",
+   "label": "Erledigt",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "aufgabe",
+   "fieldtype": "Small Text",
+   "label": "Aufgabe",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "verantwortlich",
+   "fieldtype": "Link",
+   "label": "Verantwortlich",
+   "options": "Role",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "faellig",
+   "fieldtype": "Date",
+   "label": "Fällig",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "bemerkung",
+   "fieldtype": "Small Text",
+   "label": "Bemerkung",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zugang",
+   "fieldtype": "Link",
+   "label": "Zugang",
+   "options": "TC Zugang",
+   "read_only": 1
+  },
+  {
+   "fieldname": "automatisch",
+   "fieldtype": "Check",
+   "label": "Automatisch",
+   "read_only": 1,
+   "description": "Erledigt das System selbst (Frappe-Konto)."
+  },
+  {
+   "fieldname": "erledigt_von",
+   "fieldtype": "Link",
+   "label": "Erledigt von",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "erledigt_am",
+   "fieldtype": "Datetime",
+   "label": "Erledigt am",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Zugangscheckliste Punkt",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1
+}

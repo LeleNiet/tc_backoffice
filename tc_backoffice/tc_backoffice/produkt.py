@@ -105,8 +105,16 @@ AUFRUFE = {
 	"paketwechsel": lambda n: ("POST", f"/mandanten/{n['kundennummer']}/paketwechsel", n["daten"]),
 	"laufzeit": lambda n: ("PUT", f"/mandanten/{n['kundennummer']}/laufzeit", n["daten"]),
 	"einschraenkung": lambda n: ("PUT", f"/mandanten/{n['kundennummer']}/einschraenkung", n["daten"]),
+	# BO-20: „Was ist neu?“ (Schlüssel des Eintrags) und geplante Aktualisierung (Schlüssel „wartung“)
+	"neuigkeit": lambda n: ("POST", "/neuigkeiten", n["daten"])
+	if n["aktion"] == "speichern"
+	else ("POST", f"/neuigkeiten/{n['schluessel']}/{n['aktion']}", {}),
+	"wartung": lambda n: ("PUT", "/wartung", n["daten"]) if n["aktion"] == "eintragen" else ("DELETE", "/wartung", None),
 }
 NACH_ERFOLG = {}  # art -> Funktion(auftrag, antwort); Pakete hängen sich an
+# Arten, deren Aufträge je Kundennummer (bzw. Schlüssel) streng nacheinander laufen: Ein Auftrag
+# wartet, solange ein älterer offener derselben Art und desselben Schlüssels besteht.
+NACHEINANDER = {"neuigkeit", "wartung"}
 
 
 def auftrag_anlegen(art: str, kundennummer: str, nutzlast: dict, kunde: str | None = None, sofort: bool = True) -> str:
@@ -158,6 +166,8 @@ def auftrag_ausfuehren(name: str):
 	auftrag = frappe.get_doc("TC Produktauftrag", name, for_update=True)
 	if auftrag.status != "Offen":
 		return
+	if auftrag.art in NACHEINANDER and _aelterer_offen(auftrag):
+		return
 	nutzlast = json.loads(auftrag.nutzlast or "{}")
 	methode, pfad, daten = AUFRUFE[auftrag.art](nutzlast)
 	auftrag.versuche = (auftrag.versuche or 0) + 1
@@ -182,6 +192,15 @@ def auftrag_ausfuehren(name: str):
 	if nachher:
 		nachher(auftrag, antwort)
 	_festschreiben()
+
+
+def _aelterer_offen(auftrag) -> bool:
+	return bool(
+		frappe.db.exists(
+			"TC Produktauftrag",
+			{"art": auftrag.art, "kundennummer": auftrag.kundennummer, "status": "Offen", "creation": ["<", auftrag.creation]},
+		)
+	)
 
 
 def _alarm(auftrag):
@@ -307,3 +326,8 @@ def _festschreiben():
 	"""Commit nach jedem Schritt im Planer; in Tests bleibt alles in der Transaktion des Tests."""
 	if not frappe.flags.in_test:
 		frappe.db.commit()
+
+
+# BO-20: bestätigten Stand am Eintrag vermerken (spät geladen, neuigkeiten importiert dieses Modul)
+NACH_ERFOLG["neuigkeit"] = lambda auftrag, antwort: frappe.get_attr("tc_backoffice.neuigkeiten.nach_erfolg_neuigkeit")(auftrag, antwort)
+NACH_ERFOLG["wartung"] = lambda auftrag, antwort: frappe.get_attr("tc_backoffice.neuigkeiten.nach_erfolg_wartung")(auftrag, antwort)

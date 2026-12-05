@@ -82,6 +82,8 @@ doc_events = {
 	},
 	"Bank Transaction": {"on_submit": "tc_backoffice.bank_belege.zuordnung.nach_einreichen"},
 	"TC Beleg": {"after_insert": "tc_backoffice.bank_belege.zuordnung.beleg_verknuepfen"},
+	# BO-19: Checklisten und Frappe-Konto beim Ein- und Austritt
+	"Employee": {"on_update": "tc_backoffice.team.mitarbeiter_gespeichert"},
 }
 
 # BO-07: Standard-Knöpfe „Kündigen“ und „Neu starten“ am Abo ausblenden, eigener Knopf „Kündigen“
@@ -97,6 +99,8 @@ scheduler_events = {
 		"* * * * *": ["tc_backoffice.produkt.auftraege_abarbeiten"],
 		# BO-09: Abgleich aller Mandanten
 		"*/5 * * * *": ["tc_backoffice.abgleich.abgleichen"],
+		# BO-19: kurz nach Mitternacht Konten zum Eintritt anlegen und zum Austritt sperren
+		"5 0 * * *": ["tc_backoffice.team.taeglich"],
 	},
 	"daily": [
 		"tc_backoffice.abgleich.tagesstand",
