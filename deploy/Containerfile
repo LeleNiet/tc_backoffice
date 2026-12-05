@@ -3,8 +3,9 @@
 # aus deploy/apps.json, jede auf ihrem festen Commit. Aufbau angelehnt an frappe/frappe_docker (MIT-Lizenz).
 # Bau aus dem Wurzelordner des Repositorys:  make image
 
-ARG BASIS_IMAGE=frappe/erpnext:v16.62.0
-ARG BAU_IMAGE=frappe/build:version-16
+# Tag und Digest: der Tag zur Lesbarkeit, der Digest legt das Image fest.
+ARG BASIS_IMAGE=frappe/erpnext:v16.62.0@sha256:36f2f14e216052df3f6e028c2295739640e76a7361d5a490f4c80c638487d888
+ARG BAU_IMAGE=frappe/build:version-16@sha256:9154fd88294c22918ffd3fa3bd5731750a3e4cbfa305f93d55505bf7246a669a
 
 # 1. Quellen auf ihrem Commit holen und Wheels bauen (das Bau-Image hat einen Compiler,
 #    z. B. für blurhash-python, das Raven braucht und nur als Quellpaket gibt).
@@ -55,6 +56,12 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
     mv /tmp/csc.json sites/common_site_config.json; \
     rm sites/assets; \
     ls -1 apps > sites/apps.txt; \
+    for app in $(jq -r '.[].name' /home/frappe/src/weitere.json); do \
+      soll=$(jq -r --arg a "$app" '.[] | select(.name == $a) | .commit' apps.json); \
+      ist=$(git -C "apps/$app" rev-parse HEAD); \
+      if [ "$soll" != "$ist" ]; then echo "$app ist auf $ist statt $soll" >&2; exit 1; fi; \
+    done; \
+    env/bin/python -c 'import importlib.metadata as m, sys; v = tuple(int(x) for x in m.version("pyasn1").split(".")[:3]); sys.exit(0 if v >= (0, 6, 4) else "pyasn1 unter 0.6.4 (Auflage Passkeys)")'; \
     find apps -mindepth 2 -maxdepth 2 -name .git -type d -exec rm -rf {} +; \
     rm -rf /home/frappe/.cache; \
     jq 'map({(.name): .commit}) | add' apps.json > app-revisions.json

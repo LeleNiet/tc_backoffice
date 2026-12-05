@@ -1,6 +1,6 @@
 #!/bin/sh
-# Holt jede App aus apps.json genau auf ihrem Commit als lokalen Zweig "fest"
-# und schreibt die Liste für bench init. Aufruf: quellen.sh <apps.json> <Zielordner>
+# Holt jede App aus apps.json genau auf ihrem Commit als lokalen Zweig "fest".
+# Aufruf: quellen.sh <apps.json> <Zielordner>
 set -eu
 apps="$1"; ziel="$2"
 mkdir -p "$ziel"
@@ -13,4 +13,3 @@ jq -c '.[]' "$apps" | while read -r app; do
   git -C "$ziel/$name" checkout -q -b fest FETCH_HEAD
   test "$(git -C "$ziel/$name" rev-parse HEAD)" = "$commit"
 done
-jq --arg ziel "$ziel" '[.[] | select(.name != "frappe") | {url: ("file://" + $ziel + "/" + .name), branch: "fest"}]' "$apps" > "$ziel/apps.bench.json"

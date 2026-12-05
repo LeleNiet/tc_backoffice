@@ -1,6 +1,6 @@
 # Prüfung der Apps (BO-01)
 
-Stand 5.12.2026. Alle Apps stehen mit genauem Commit in [`deploy/apps.json`](../deploy/apps.json). Das Image baut [`deploy/Containerfile`](../deploy/Containerfile) auf `frappe/erpnext:v16.62.0` auf; Frappe und ERPNext kommen aus diesem Basis-Image, der Bau bricht ab, wenn `apps.json` einen anderen Stand nennt.
+Stand 5.12.2026. Alle Apps stehen mit genauem Commit in [`deploy/apps.json`](../deploy/apps.json). Das Image baut [`deploy/Containerfile`](../deploy/Containerfile) auf `frappe/erpnext:v16.62.0` auf (Basis- und Bau-Image per Digest fest); Frappe und ERPNext kommen aus diesem Basis-Image, der Bau bricht ab, wenn `apps.json` einen anderen Stand nennt.
 
 ## Stände
 
@@ -24,13 +24,13 @@ Stand 5.12.2026. Alle Apps stehen mit genauem Commit in [`deploy/apps.json`](../
 | passkeys | andrometiq/frappe-passkeys | version-16 | `c4cbd5bc` | MIT | Prüfung unten |
 | raven | The-Commit-Company/raven | main | `1771d07e` | AGPL-3.0 | kein Zweig `version-16`; fest |
 
-Die fünfzehn Apps des Plans sind alle außer Frappe selbst und Telephony; Telephony kommt als Voraussetzung von Helpdesk hinzu. Alle Apps laufen unverändert und nur intern; die AGPL verlangt dann keine Veröffentlichung eigener Änderungen, und wir ändern ohnehin nichts an fremden Apps.
+Die fünfzehn Apps des Plans sind alle außer Frappe selbst und Telephony; Telephony kommt als Voraussetzung von Helpdesk hinzu. Alle Apps laufen unverändert und nur intern. Die AGPL verlangt Veröffentlichung nur bei geänderten Apps; fremde Apps ändern wir nach AGENTS.md nie (rechtlich nicht geprüft).
 
 Stände heben: `python3 scripts/pin_apps.py` hebt alle Apps ohne `fest` auf den neuesten Commit ihres Zweigs, `--check` prüft nur. Frappe und ERPNext folgen dem Basis-Image (`BASIS_IMAGE` im Containerfile und `app-revisions.json` des Images), Raven, Insights und Telephony werden nur nach eigener Prüfung von Hand gehoben.
 
 ## Ergebnis der gemeinsamen Installation
 
-Geprüft am 5.12.2026 mit `make reset` und `make site` auf dem Image `tc-backoffice:dev`: Alle 17 Apps und `tc_backoffice` installieren in der Reihenfolge von `apps.json` ohne Fehler, `bench migrate` läuft durch, `bench list-apps` zeigt alle. `app-revisions.json` im Image nennt genau die Commits aus `apps.json`; der Bau prüft jeden Commit beim Holen, ein zweiter Bau liefert deshalb dieselben Stände.
+Geprüft am 5.12.2026 mit `make reset` und `make site` auf dem Image `tc-backoffice:dev`: Alle 17 Apps und `tc_backoffice` installieren in der Reihenfolge von `apps.json` ohne Fehler, `bench migrate` läuft durch, `bench list-apps` zeigt alle. Der Bau prüft den Commit jeder App zweimal: beim Holen und nach der Installation, bevor die Git-Ordner entfernt werden; Frappe und ERPNext gegen das Basis-Image. Erst dann schreibt er `app-revisions.json`. Ein zweiter Bau liefert deshalb denselben Quellcode der Apps. Nicht fest sind bisher die Python- und Node-Abhängigkeiten der Apps (sie folgen den Angaben und `yarn.lock` der Apps); eine Sperrdatei mit Prüfsummen kommt mit BO-21. Bis dahin prüft der Bau die eine sicherheitskritische Abhängigkeit, `pyasn1 >= 0.6.4`, ausdrücklich.
 
 Zwei harmlose Meldungen beim Migrieren:
 
@@ -49,11 +49,11 @@ Zwei harmlose Meldungen beim Migrieren:
 
 Code-Prüfung von `andrometiq/frappe-passkeys`, Commit `c4cbd5bc`, durch einen unabhängigen Prüf-Agenten (Sonnet 5.5). Die App ersetzt keine Frappe-Dateien, sondern meldet sich über Hooks als zweiter Faktor an; die WebAuthn-Prüfung übernimmt die Bibliothek `webauthn`.
 
-**Empfehlung: einsetzen, mit Auflagen.** Die eingebaute Zwei-Faktor-Anmeldung von Frappe bleibt immer eingeschaltet und ist der Rückweg.
+**Empfehlung: einsetzen, mit Auflagen.** Die eingebaute Zwei-Faktor-Anmeldung von Frappe bleibt eingeschaltet. Für Personen mit Passkey ist der Rückweg bei Verlust der zweite Schlüssel oder die Wiederherstellung durch den Administrator, denn Auflage 1 schaltet den Prüfcode als Ersatz ab.
 
 1. Passkey nur als zweiter Faktor: `passkey_2fa_allow_otp_fallback = 0`, Anmeldung ohne Passwort aus.
-2. Frappe-2FA dauerhaft an, je Person zwei Schlüssel; Wiederherstellung durch den Administrator vor dem Start einmal üben.
-3. Commit fest wie oben, `pyasn1 >= 0.6.4`; vor jedem Frappe-Update Anmeldetest; prüfen, dass Frappe keine eigene `frappe/passkey.py` mitbringt, die kollidiert.
+2. Frappe-2FA dauerhaft an, je Person zwei Schlüssel; die Wiederherstellung durch den Administrator wird vor dem Start einmal geübt und das Ergebnis festgehalten.
+3. Commit fest wie oben, `pyasn1 >= 0.6.4` (der Bau bricht sonst ab); Anheben nur per PR mit Durchsicht der Änderungen und Sicherheitsprüfung, frühestens sieben Tage nach Erscheinen; einen Spiegel des Repositorys in der eigenen Organisation erwägen; vor jedem Frappe-Update Anmeldetest; prüfen, dass Frappe keine eigene `frappe/passkey.py` mitbringt, die kollidiert.
 4. `developer_mode` und `allow_tests` in der Produktion verboten (Prüfung in BO-22).
 5. `passkey_sign_count_hard_fail = 1`, `passkey_allow_first_enrollment_on_external_login = 0`, Benachrichtigung bei Änderung an.
 6. Der vorgeschaltete Proxy muss `X-Forwarded-For` überschreiben, nicht anhängen.
@@ -67,5 +67,7 @@ Die Einstellungen 1, 5 und 7 setzt das Anmeldepaket per Einrichtungsskript.
 make image                                   # baut tc-backoffice:dev
 make image CA_BUNDLE=/pfad/zur/ca-kette.pem  # hinter einem TLS-Proxy
 ```
+
+`CA_BUNDLE` reicht auch die Proxy-Variablen an den Bau weiter und nutzt das Netz des Rechners; das ist nur für Entwicklungsrechner hinter einem Proxy gedacht, nie für Server oder CI.
 
 Stufe 1 holt jede App genau auf ihrem Commit (der Bau bricht ab, wenn der Commit nicht passt) und baut Wheels für Pakete mit C-Erweiterungen. Stufe 2 installiert die Apps in das Basis-Image und baut ihre Oberflächen. Git-Verzeichnisse werden entfernt; `app-revisions.json` im Image nennt die Stände aus `apps.json`.

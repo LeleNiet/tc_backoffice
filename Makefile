@@ -19,7 +19,7 @@ BUILD_PROXY := $(if $(CA_BUNDLE),--secret id=ca$(comma)src=$(CA_BUNDLE) --networ
 .PHONY: help up site down reset logs shell console status image apps-check
 
 help: ## Diese Übersicht
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
 
 up: ## Umgebung starten
 	$(COMPOSE) up -d --wait backend websocket queue scheduler frontend
@@ -32,9 +32,10 @@ site: up ## Site mit ERPNext anlegen (überspringt, wenn sie besteht)
 			--db-root-username=root --db-root-password='$(TC_DB_ROOT_PASSWORD)' \
 			--admin-password='$(ADMIN_PASSWORD)' --set-default; \
 	fi
-	@# Apps in der Reihenfolge von deploy/apps.json, nur die im Image vorhandenen.
+	@# Apps in der Reihenfolge von deploy/apps.json, fehlt eine, bricht make site ab.
 	$(EXEC) bash -c 'for app in $(APP_ORDER) ; do \
-		if [ -d apps/$$app ] && ! bench --site $(SITE) list-apps | grep -q "^$$app "; then \
+		[ -d apps/$$app ] || { echo "App $$app fehlt im Image $(IMAGE)" >&2; exit 1; }; \
+		if ! bench --site $(SITE) list-apps | grep -q "^$$app "; then \
 			bench --site $(SITE) install-app $$app || exit 1; fi; done'
 	$(EXEC) bench --site $(SITE) migrate
 	$(EXEC) bench --site $(SITE) set-config developer_mode 1
