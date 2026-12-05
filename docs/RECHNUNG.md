@@ -2,7 +2,7 @@
 
 Erzeugt, geprüft und eingelesen werden XRechnung und ZUGFeRD von der App European e-Invoice
 (`eu_einvoice`). Die eigene App ergänzt nur Felder, Einrichtung, Druckvorlage und den öffentlichen
-Hook `after_einvoice_generation`.
+Hook `after_einvoice_generation`. Rechnungsnummern, vorläufige Entwurfsnummer und Startwerte: `docs/NUMMERNKREISE.md`.
 
 ## Am Kunden
 

@@ -130,7 +130,8 @@ class TestDurchstich(IntegrationTestCase):
 		lauf = f"{abo_name}-{monat}"
 		schritt = R.fortsetzen(lauf)
 		self.assertEqual(schritt, R.VERSENDET, frappe.db.get_value("TC Rechnungslauf", lauf, "befunde"))
-		return frappe.get_doc("Sales Invoice", rechnung)
+		# beim Buchen bekommt der Entwurf seine RE-Nummer; der Lauf verweist auf sie
+		return frappe.get_doc("Sales Invoice", frappe.db.get_value("TC Rechnungslauf", lauf, "rechnung"))
 
 	def _zeilen(self, rechnung, artikel):
 		return [z for z in rechnung.items if z.item_code == artikel]

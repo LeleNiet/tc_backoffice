@@ -71,7 +71,7 @@ class TestEinrichtung(IntegrationTestCase):
 		self.assertEqual(vorlage.taxes[0].rate, 19)
 		self.assertEqual(vorlage.taxes[0].account_head, konto("3806"))
 
-	def test_debitorennummern_fortlaufend_und_fest(self):
+	def test_debitorennummern_zufaellig_und_fest(self):
 		def kunde(name):
 			return frappe.get_doc(
 				{"doctype": "Customer", "customer_name": name, "customer_type": "Company", "customer_group": KUNDENGRUPPE, "territory": GEBIET}
@@ -80,8 +80,12 @@ class TestEinrichtung(IntegrationTestCase):
 		a, b = kunde("Testträger Eins"), kunde("Testträger Zwei")
 		nr_a = next(z.debtor_creditor_number for z in a.accounts if z.company == firma())
 		nr_b = next(z.debtor_creditor_number for z in b.accounts if z.company == firma())
-		self.assertGreaterEqual(int(nr_a), 10000)
-		self.assertEqual(int(nr_b), int(nr_a) + 1)
+		# Entscheidung 5.12.2026: zufällig statt fortlaufend, im DATEV-Bereich, Name KD-<Nummer>
+		for kunde_, nr in ((a, nr_a), (b, nr_b)):
+			self.assertTrue(10000 <= int(nr) <= 69999)
+			self.assertEqual(kunde_.name, f"KD-{nr}")
+			self.assertEqual(kunde_.tc_kundennummer, nr)
+		self.assertNotEqual(nr_a, nr_b)
 		a.customer_name = "Testträger Eins umbenannt"
 		a.save(ignore_permissions=True)
 		self.assertEqual(next(z.debtor_creditor_number for z in a.accounts if z.company == firma()), nr_a)

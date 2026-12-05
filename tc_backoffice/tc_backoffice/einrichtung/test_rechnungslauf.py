@@ -123,6 +123,10 @@ class TestRechnungslauf(IntegrationTestCase):
 		abrechnung.zeilen_anhaengen(rechnung)
 		return rechnung, f"{name}-{monat}"
 
+	def _nr(self, lauf):
+		"""Nummer der Rechnung im Lauf: der Entwurf bekommt erst beim Buchen seine RE-Nummer."""
+		return frappe.db.get_value("TC Rechnungslauf", lauf, "rechnung")
+
 	def _mails(self, rechnung):
 		return frappe.db.count("Email Queue", {"reference_doctype": "Sales Invoice", "reference_name": rechnung})
 
@@ -135,6 +139,8 @@ class TestRechnungslauf(IntegrationTestCase):
 		k, name, nummer = self._traeger("gruen")
 		rechnung, lauf = self._monat(name, nummer, "2027-03", ["12.25", "0.05"])
 		self.assertEqual(R.fortsetzen(lauf), R.VERSENDET)
+		rechnung = self._nr(lauf)
+		self.assertRegex(rechnung, r"^RE-\d{2}-\d{6}$")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", rechnung, "docstatus"), 1)
 		self.assertEqual(self._mails(rechnung), 1)
 		mail = frappe.get_last_doc("Email Queue", filters={"reference_name": rechnung})
@@ -164,6 +170,7 @@ class TestRechnungslauf(IntegrationTestCase):
 		frappe.set_user(gf)
 		self.assertEqual(R.freigeben(lauf), R.VERSENDET)
 		frappe.set_user("Administrator")
+		rechnung = self._nr(lauf)
 		self.assertEqual(frappe.db.get_value("TC Rechnungslauf", lauf, "freigegeben_von"), gf)
 		self.assertEqual(self._mails(rechnung), 1)
 
@@ -189,6 +196,7 @@ class TestRechnungslauf(IntegrationTestCase):
 		R.alle_fortsetzen()
 		R.alle_fortsetzen()
 		self.assertEqual(self._schritt(lauf), R.VERSENDET)
+		rechnung = self._nr(lauf)
 		self.assertEqual(self._mails(rechnung), 1)
 		self.assertEqual(frappe.db.count("Sales Invoice", {"subscription": name, "docstatus": 1}), 1)
 
@@ -196,6 +204,7 @@ class TestRechnungslauf(IntegrationTestCase):
 		k, name, nummer = self._traeger("null")
 		rechnung, lauf = self._monat(name, nummer, "2027-03", ["0.00"])
 		self.assertEqual(R.fortsetzen(lauf), R.KEIN_VERSAND)
+		rechnung = self._nr(lauf)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", rechnung, "docstatus"), 1)
 		self.assertEqual(self._mails(rechnung), 0)
 
@@ -203,15 +212,17 @@ class TestRechnungslauf(IntegrationTestCase):
 		k, name, nummer = self._traeger("gutschrift", beginn="2027-02-01")
 		februar, lauf_feb = self._monat(name, nummer, "2027-02", ["10.00"])
 		self.assertEqual(R.fortsetzen(lauf_feb), R.VERSENDET)
+		februar = self._nr(lauf_feb)
 		maerz, lauf = self._monat(name, nummer, "2027-03", ["0.50"], [("-5.00", "2027-02")])
 		self.assertEqual(R.fortsetzen(lauf), R.VERSENDET, frappe.db.get_value("TC Rechnungslauf", lauf, "befunde"))
 		gutschriften = frappe.db.get_value("TC Rechnungslauf", lauf, "gutschriften").split()
 		self.assertEqual(len(gutschriften), 1)
+		self.assertRegex(gutschriften[0], r"^RK-\d{2}-\d{6}$")
 		gs = frappe.get_doc("Sales Invoice", gutschriften[0])
 		preis = abrechnung.listenpreis("UE-PREMIUM", "Standard Selling")
 		self.assertEqual((gs.is_return, gs.return_against, gs.docstatus), (1, februar, 1))
 		self.assertEqual(abrechnung.cent(gs.net_total), abrechnung.zeilenbetrag("-5.00", preis))
-		m = frappe.get_doc("Sales Invoice", maerz)
+		m = frappe.get_doc("Sales Invoice", self._nr(lauf))
 		self.assertEqual(m.docstatus, 1)
 		self.assertGreaterEqual(m.grand_total, 0)
 		self.assertEqual(abrechnung.cent(m.net_total), abrechnung.zeilenbetrag("0.50", preis))

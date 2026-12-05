@@ -67,7 +67,7 @@ def _ue_zeilen(doc):
 
 
 def _zugehoerige(doc):
-	"""Rechnung und ihre Gutschriften aus demselben Lauf."""
+	"""Rechnung und ihre Rechnungskorrekturen aus demselben Lauf."""
 	namen = frappe.get_all(
 		"Sales Invoice",
 		filters={"tc_nutzungsmeldung": doc.tc_nutzungsmeldung, "subscription": doc.subscription, "docstatus": ["<", 2]},
@@ -204,11 +204,14 @@ def pruefen(doc) -> list[str]:
 	return [b for b in (regel(doc, abo) for regel in REGELN) if b]
 
 
-# --- Gutschrift statt negativer Rechnung -----------------------------------------------------
+# --- Rechnungskorrektur statt negativer Rechnung -----------------------------------------------------
 
 
 def gutschrift_anlegen(ursprung: str, zeilen: list[dict], rechnung) -> str:
-	"""Gutschrift gegen die ursprüngliche Rechnung mit den Stornozeilen (Menge negativ)."""
+	"""Rechnungskorrektur zur ursprünglichen Rechnung mit den Stornozeilen (Menge negativ).
+
+	Umsatzsteuerlich ist eine Gutschrift die Abrechnung durch den Empfänger; Bezeichnung deshalb
+	„Rechnungskorrektur“ (Entscheidung 5.12.2026). Interne Namen tragen noch „gutschrift“."""
 	from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
 	original = frappe.get_doc("Sales Invoice", ursprung)
@@ -272,16 +275,19 @@ def _gutschriften(stand) -> list[str]:
 
 def buchen(lauf: str):
 	stand = frappe.get_doc("TC Rechnungslauf", lauf)
+	gebucht = []
 	for name in [stand.rechnung, *_gutschriften(stand)]:
 		doc = frappe.get_doc("Sales Invoice", name)
 		if doc.docstatus == 0:
 			doc.flags.ignore_permissions = True
-			doc.submit()
-	_setzen(lauf, schritt=GEBUCHT, gebucht_am=now_datetime())
+			doc.submit()  # vergibt die endgültige RE-/RK-Nummer (nummern.endgueltige_nummer)
+		gebucht.append(doc.name)
+	# Die Rechnung folgt als Verknüpfung der neuen Nummer von selbst, die Liste der Korrekturen nicht
+	_setzen(lauf, schritt=GEBUCHT, gebucht_am=now_datetime(), gutschriften="\n".join(gebucht[1:]))
 
 
 def versenden(lauf: str) -> str:
-	"""Rechnung und Gutschriften verschicken und archivieren. Über 0 € nichts."""
+	"""Rechnung und Rechnungskorrekturen verschicken und archivieren. Über 0 € nichts."""
 	stand = frappe.get_doc("TC Rechnungslauf", lauf)
 	if stand.versendet_am:
 		return stand.schritt

@@ -342,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
 		return self.antwort(200, {"art": art, "paket": neu, "ab": ab.isoformat(), "vorgemerkt": vorgemerkt})
 
 	def rechnung_ablegen(self, m: dict, nummer: str, d: dict):
-		if d["nummer"] != nummer or d["art"] not in ("rechnung", "gutschrift") or not re.match(r"^-?\d+\.\d{2}$", d["betrag"]):
+		if d["nummer"] != nummer or d["art"] not in ("rechnung", "rechnungskorrektur") or not re.match(r"^-?\d+\.\d{2}$", d["betrag"]):
 			return self.fehler(422, "ungueltig", "Nummer, Art oder Betrag ungültig")
 		pdf = base64.b64decode(d["pdf"], validate=True)
 		if not pdf.startswith(b"%PDF") or len(pdf) > MAX_PDF:

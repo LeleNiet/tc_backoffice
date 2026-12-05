@@ -110,7 +110,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 05:14:00",
+ "modified": "2026-12-05 12:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Vertrag",
@@ -158,7 +158,7 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "autoname": "format:VTR-{#####}",
+ "autoname": "format:VTR-{######}",
  "track_changes": 1,
  "title_field": "deal",
  "description": "Vertragspaket zur Unterschrift in Documenso, angelegt aus dem Deal. Den Status setzt nur das System."
