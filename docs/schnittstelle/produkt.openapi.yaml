@@ -383,7 +383,8 @@ paths:
         (422 `ki_bedrock_modell`) und den Zugang auf dem Server (409 `ki_bedrock_zugang_fehlt`). Eine ungültige Fachquelle
         lehnt alles ab (422 `fachquelle_ungueltig`). Ein mitgesandter neuer Schlüssel (`schluessel_neu`) ersetzt den
         bisherigen in derselben Transaktion, vor der Prüfung des Schalters; ein ungültiger ergibt 422 `ki_schluessel_ungueltig`.
-        Eine Änderung gilt ab der nächsten Nachricht an Smart.
+        Eine Änderung gilt ab der nächsten Nachricht an Smart. Ändert sich das Standardmodell gegenüber dem zuletzt
+        gespeicherten, nennt die Antwort `modellwechsel` (Grundlage der Kostenwarnung wie in der Plattform), sonst null.
       requestBody:
         required: true
         content:
@@ -547,12 +548,17 @@ paths:
                         seite: {type: [string, 'null']}
                         anzahl: {type: integer}
                         traeger: {type: integer, description: Zahl der Träger in der Gruppe}
+                        dringend: {type: boolean, description: mindestens eine Rückmeldung der Gruppe dringend}
   /ki/rueckmeldungen/{id}/bearbeiten:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: kiRueckmeldungBearbeiten
-      summary: Zustand, Grund der Ablehnung, Eintrag in „Was ist neu?“, Priorität 1–5, Bereich, Umfang (mit version)
+      summary: Zustand, Grund der Ablehnung, Eintrag in „Was ist neu?“, Priorität 1–3, Bereich, Umfang (mit version)
+      description: |
+        Wie in der Plattform: erlaubt sind NEU → ANGENOMMEN, ERLEDIGT, ABGELEHNT; ANGENOMMEN → ERLEDIGT, ABGELEHNT;
+        ERLEDIGT und ABGELEHNT → ANGENOMMEN. Ein anderer Wechsel oder eine zurückgezogene Rückmeldung ergibt 409
+        `falscher_zustand`, eine veraltete `version` 409 `stand_veraltet`. `was_ist_neu` nur bei ERLEDIGT.
       requestBody:
         required: true
         content:
@@ -561,41 +567,42 @@ paths:
               type: object
               required: [zustand, version]
               properties:
-                zustand: {type: string, enum: [NEU, ANGENOMMEN, ERLEDIGT, ABGELEHNT, ZURUECKGEZOGEN]}
+                zustand: {type: string, enum: [NEU, ANGENOMMEN, ERLEDIGT, ABGELEHNT]}
                 version: {type: integer, minimum: 1}
-                prioritaet: {type: [integer, 'null'], minimum: 1, maximum: 5}
+                prioritaet: {type: [integer, 'null'], minimum: 1, maximum: 3}
                 ablehnungsgrund: {type: [string, 'null'], enum: [nicht_umsetzbar, doppelt, kein_fehler, sonstiges, null], description: Pflicht bei ABGELEHNT}
-                modul: {type: [string, 'null']}
-                groesse: {type: [string, 'null']}
+                modul: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_-]{0,39}$'}
+                groesse: {type: [string, 'null'], enum: [klein, mittel, gross, null]}
                 was_ist_neu: {type: [string, 'null'], description: 'Schlüssel des Eintrags in „Was ist neu?“'}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Rueckmeldung'}}}}
         '404': {$ref: '#/components/responses/Fehler'}
-        '409': {description: stand_veraltet, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '409': {description: stand_veraltet oder falscher_zustand, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
         '422': {$ref: '#/components/responses/Fehler'}
   /ki/rueckmeldungen/{id}/loeschen:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: kiRueckmeldungLoeschen
-      summary: Rückmeldung löschen, mit Grund (im Protokoll bleiben Art und Zustand)
+      summary: Rückmeldung endgültig löschen (mit version; im Protokoll bleiben nur Art und Zustand)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [grund]
+              required: [version]
               properties:
-                grund: {type: string, maxLength: 500}
+                version: {type: integer, minimum: 1}
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [geloescht], properties: {geloescht: {type: boolean}}}}}}
         '404': {$ref: '#/components/responses/Fehler'}
-        '422': {$ref: '#/components/responses/Fehler'}
+        '409': {description: stand_veraltet, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
   /ki/rueckmeldungen/paket:
     post:
       operationId: kiRueckmeldungenPaket
-      summary: „Als Paket ausgeben“ – gewählte Rückmeldungen als JSON (1 bis 200)
+      summary: „Als Paket ausgeben“ – gewählte Rückmeldungen als Auftrag in Markdown zum Herunterladen (1 bis 200)
+      description: Wie in der Plattform; zurückgezogene ohne Text entfallen. Bleibt keine übrig, 404.
       requestBody:
         required: true
         content:
@@ -612,11 +619,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [erstellt_am, anzahl, eintraege]
+                required: [dateiname, markdown, anzahl]
                 properties:
-                  erstellt_am: {type: string, format: date-time}
+                  dateiname: {type: string, description: ohne Endung (.md)}
+                  markdown: {type: string}
                   anzahl: {type: integer}
-                  eintraege: {type: array, items: {$ref: '#/components/schemas/Rueckmeldung'}}
+        '404': {$ref: '#/components/responses/Fehler'}
         '422': {$ref: '#/components/responses/Fehler'}
 components:
   securitySchemes:
@@ -709,6 +717,8 @@ components:
         version: {type: integer}
         erstellt_am: {type: string, format: date-time}
         gruppe: {type: [integer, 'null']}
+        fehlercodes: {type: array, items: {type: string}, description: Fehlercodes aus dem Verlauf der Unterhaltung, ohne Inhalte}
+        werkzeuge: {type: array, items: {type: string}, description: zuletzt genutzte Werkzeuge von Smart}
     RechnungKopf:
       type: object
       required: [nummer, art, datum, betrag, sha256, abgelegt_am]
@@ -942,6 +952,15 @@ components:
           properties:
             smart: {$ref: '#/components/schemas/SchluesselStand'}
             pruefstand: {$ref: '#/components/schemas/SchluesselStand'}
+        modellwechsel:
+          type: [object, 'null']
+          description: Nur in der Antwort auf PUT /ki bei geändertem Modell (wie die Plattform, vergleicheModelle)
+          required: [von, nach, teurer, faktor]
+          properties:
+            von: {type: string}
+            nach: {type: string}
+            teurer: {type: boolean, description: Ausgabepreis des neuen Modells höher}
+            faktor: {type: number, description: 'Verhältnis der Ausgabepreise neu / alt, eine Nachkommastelle'}
     SchluesselStand:
       type: object
       properties:
@@ -972,9 +991,10 @@ components:
         grund: {type: string, enum: [schluessel, ueberlastet, zeitueberschreitung, abgelehnt, unbekannt], description: nur ohne ok}
     KiBewertung:
       type: object
-      required: [gruen, pruefungen]
+      required: [gruen, faelle, pruefungen]
       properties:
         gruen: {type: boolean}
+        faelle: {type: integer, minimum: 0, description: Zahl der Fälle des Laufs (aus dem Bericht)}
         pruefungen:
           type: array
           items:

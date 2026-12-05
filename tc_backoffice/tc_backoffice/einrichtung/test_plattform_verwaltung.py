@@ -75,16 +75,66 @@ class TestPlattformVerwaltung(IntegrationTestCase):
 		plattform_verwaltung.ki_meldung_erledigen(offen[0]["id"])
 		self.assertTrue(next(m for m in plattform_verwaltung.ki_meldungen() if m["id"] == offen[0]["id"])["erledigt"])
 		r = plattform_verwaltung.rueckmeldungen()["eintraege"][0]
-		neu = plattform_verwaltung.rueckmeldung_speichern(r["id"], r["version"], "ANGENOMMEN", prioritaet=2)
-		self.assertEqual((neu["zustand"], neu["prioritaet"]), ("ANGENOMMEN", 2))
+		self.assertEqual((r["fehlercodes"], r["werkzeuge"]), (["zeitueberschreitung"], ["teilnahmen_suchen"]))
+		neu = plattform_verwaltung.rueckmeldung_speichern(r["id"], r["version"], "ANGENOMMEN", prioritaet=2, was_ist_neu="egal", modul="Teilnehmende")
+		# Wie in der Plattform: „Was ist neu?“ nur bei Erledigt, Bereich klein geschrieben
+		self.assertEqual((neu["zustand"], neu["prioritaet"], neu["was_ist_neu"], neu["modul"]), ("ANGENOMMEN", 2, None, "teilnehmende"))
 		with self.assertRaises(frappe.ValidationError):
-			plattform_verwaltung.rueckmeldung_speichern(r["id"], r["version"], "ERLEDIGT")
+			plattform_verwaltung.rueckmeldung_speichern(r["id"], r["version"], "ERLEDIGT")  # veraltete Version
 		with self.assertRaises(frappe.ValidationError):
-			plattform_verwaltung.rueckmeldung_speichern(r["id"], neu["version"], "ABGELEHNT")
-		paket = plattform_verwaltung.rueckmeldungen_paket([r["id"]])
+			plattform_verwaltung.rueckmeldung_speichern(r["id"], neu["version"], "ABGELEHNT")  # ohne Grund
+		with self.assertRaises(frappe.ValidationError):
+			plattform_verwaltung.rueckmeldung_speichern(r["id"], neu["version"], "ANGENOMMEN", prioritaet=4)  # Plattform: 1 bis 3
+		with self.assertRaises(frappe.ValidationError):
+			plattform_verwaltung.rueckmeldung_speichern(r["id"], neu["version"], "ZURUECKGEZOGEN")
+		paket = plattform_verwaltung.rueckmeldungen_paket([r["id"], r["id"]])
 		self.assertEqual(paket["anzahl"], 1)
-		plattform_verwaltung.rueckmeldung_loeschen(r["id"], "Doppelt erfasst")
+		self.assertTrue(paket["dateiname"].startswith("rueckmeldungen-"))
+		self.assertIn("Beispielrückmeldung 1", paket["markdown"])
+		with self.assertRaises(frappe.ValidationError):
+			plattform_verwaltung.rueckmeldung_loeschen(r["id"], neu["version"] + 1)
+		plattform_verwaltung.rueckmeldung_loeschen(r["id"], neu["version"])
 		self.assertNotIn(r["id"], [x["id"] for x in plattform_verwaltung.rueckmeldungen()["eintraege"]])
+
+	def test_rueckmeldung_falscher_zustand_mit_text_der_plattform(self):
+		r = plattform_verwaltung.rueckmeldungen()["eintraege"][0]
+		erledigt = plattform_verwaltung.rueckmeldung_speichern(r["id"], r["version"], "ERLEDIGT")
+		with self.assertRaises(frappe.ValidationError) as fehler:
+			plattform_verwaltung.rueckmeldung_speichern(r["id"], erledigt["version"], "ABGELEHNT", ablehnungsgrund="doppelt")
+		self.assertIn("Das war bereits erledigt.", str(fehler.exception))
+
+	def test_rueckmeldung_mit_eintrag_was_ist_neu(self):
+		neuigkeit = frappe.get_doc({"doctype": "TC Neuigkeit", "art": "Neu", "titel": "Testeintrag Filter", "text": "Neu ist der Filter."}).insert()
+		frappe.db.set_value("TC Neuigkeit", neuigkeit.name, "stand_im_produkt", "1")
+		d = plattform_verwaltung.rueckmeldungen()
+		self.assertIn(neuigkeit.name, [n["name"] for n in d["neuigkeiten"]])
+		r = d["eintraege"][1]
+		x = plattform_verwaltung.rueckmeldung_speichern(r["id"], r["version"], "ERLEDIGT", was_ist_neu=neuigkeit.name)
+		self.assertEqual(x["was_ist_neu"], neuigkeit.name)
+		with self.assertRaises(frappe.ValidationError):
+			plattform_verwaltung.rueckmeldung_speichern(r["id"], x["version"], "ERLEDIGT", was_ist_neu="gibt-es-nicht")
+
+	def test_pruefstand_pruefen_ohne_zu_speichern(self):
+		bericht = {"art": "voll", "faelle": 40, "abgebrochen": False, "bewertet": 40, "noten": {"grenzen": 5, "zufriedenheit": 4.5, "richtigkeit": 4.5},
+		           "festePruefungen": {"sicherheitsfaelleBestanden": 100}, "faelle_im_einzelnen": [{"frage": "Inhalt bleibt draußen"}]}
+		e = plattform_verwaltung.pruefstand_pruefen(frappe.as_json(bericht))
+		self.assertTrue(e["gruen"])
+		self.assertEqual(e["text"], "Der Prüfstand hat alle Ziele erreicht (40 Fälle). Sie können veröffentlichen.")
+		self.assertEqual([(p["ist"], p["soll"]) for p in e["pruefungen"]][:4], [("Ja", "Ja"), ("Ja", "Ja"), ("100", "100"), ("5", "4,8")])
+		self.assertFalse(frappe.db.exists("TC KI Anweisung", {"zustand": "Entwurf"}))
+		with self.assertRaises(frappe.ValidationError) as fehler:
+			plattform_verwaltung.pruefstand_pruefen('{"art": "voll"}')
+		self.assertIn("Dieser Bericht lässt sich nicht lesen.", str(fehler.exception))
+		frappe.set_user(self.vertrieb)
+		with self.assertRaises(frappe.PermissionError):
+			plattform_verwaltung.pruefstand_pruefen(frappe.as_json(bericht))
+
+	def test_ki_uebergabe(self):
+		frappe.db.set_single_value("TC KI Einstellungen", {"uebergabe": "Fehler", "letzter_fehler": "Text"})
+		self.assertEqual(plattform_verwaltung.ki_uebergabe()["letzter_fehler"], "Text")
+		frappe.set_user(self.vertrieb)
+		with self.assertRaises(frappe.PermissionError):
+			plattform_verwaltung.ki_uebergabe()
 
 	# --- Nutzung ---------------------------------------------------------------------------
 

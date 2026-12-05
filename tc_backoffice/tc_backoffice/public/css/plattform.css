@@ -161,6 +161,7 @@ button.tcp-kennzahl { cursor: pointer; }
 .tcp-menue button { text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; color: var(--text-color); font-size: 14px; }
 .tcp-menue button:hover { background: var(--subtle-fg, #f3f3f3); }
 .tcp-menue button.tcp-gefahr { color: #c8102e; }
+.tcp-menue button:disabled { color: var(--text-muted); cursor: not-allowed; background: transparent; }
 
 /* Anteil-Balken, Verlauf je Tag */
 .tcp-balken { display: block; height: 8px; border-radius: 99px; background: var(--tcp-kachel); overflow: hidden; min-width: 120px; }

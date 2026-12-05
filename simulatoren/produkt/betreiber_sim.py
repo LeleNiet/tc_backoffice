@@ -7,19 +7,23 @@ Pfad nicht hierher gehört. Alle Daten sind erfunden; Namen von Personen gibt es
 
 import datetime as dt
 import hashlib
+import re
 import uuid
 
 MELDUNG_GRUENDE = ["sachlich_falsch", "unvollstaendig", "nicht_hilfreich", "falsche_aktion", "ton_unpassend", "sonstiges"]
 RUECK_ARTEN = ["fehler", "fehlende_funktion", "bedienung_unklar", "frage"]
 RUECK_ZUSTAENDE = ["NEU", "ANGENOMMEN", "ERLEDIGT", "ABGELEHNT", "ZURUECKGEZOGEN"]
+# Erlaubte Wechsel wie im Produkt (rueckmeldung/betreiber.ts, WECHSEL); derselbe Zustand ändert nur die übrigen Angaben
 RUECK_NACH = {
 	"NEU": {"NEU", "ANGENOMMEN", "ERLEDIGT", "ABGELEHNT"},
 	"ANGENOMMEN": {"ANGENOMMEN", "ERLEDIGT", "ABGELEHNT"},
 	"ERLEDIGT": {"ERLEDIGT", "ANGENOMMEN"},
 	"ABGELEHNT": {"ABGELEHNT", "ANGENOMMEN"},
-	"ZURUECKGEZOGEN": {"ZURUECKGEZOGEN"},
+	"ZURUECKGEZOGEN": set(),
 }
 ABLEHNUNG = {"nicht_umsetzbar", "doppelt", "kein_fehler", "sonstiges"}
+GROESSEN = {"klein", "mittel", "gross"}
+MODUL = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
 
 
 def _zahl(seed: str, unten: int, oben: int) -> int:
@@ -42,7 +46,8 @@ def vorbelegen(zustand: dict, jetzt: dt.datetime) -> None:
 		 "angaben": {"titel": f"Beispielrückmeldung {i + 1}", "ziel": "Liste schneller filtern", "heute": "Filter fehlt",
 		             "erwartet": "Filter nach Standort", "schritte": None, "haeufigkeit": ["taeglich", "woechentlich", "selten"][i % 3]},
 		 "seite": ["participants", "courses", None][i % 3], "release": "2026.12.1", "rolle": "Verwaltung", "blockiert": i == 0,
-		 "modul": None, "groesse": None, "unklar": False, "dringend": i == 1, "fehlercodes": [], "werkzeuge": [],
+		 "modul": None, "groesse": None, "unklar": i == 2, "dringend": i == 1,
+		 "fehlercodes": ["zeitueberschreitung"] if i == 0 else [], "werkzeuge": ["teilnahmen_suchen"] if i < 2 else [],
 		 "zustand": "NEU", "prioritaet": None, "ablehnungsgrund": None, "was_ist_neu": None, "version": 1,
 		 "erstellt_am": (jetzt - dt.timedelta(days=i)).isoformat(), "gruppe": 1 + i % 2}
 		for i in range(4)
@@ -121,36 +126,48 @@ def route(h, zustand: dict, methode: str, t: list, d: dict, abfrage: str, jetzt:
 		eintraege = [{**x, "traeger": _name(zustand, x["kundennummer"])} for x in zustand["rueckmeldungen"]]
 		gruppen = {}
 		for x in eintraege:
-			g = gruppen.setdefault(x["gruppe"], {"nr": x["gruppe"], "titel": x["angaben"]["titel"], "art": x["art"], "seite": x["seite"], "anzahl": 0, "traeger": 0})
+			g = gruppen.setdefault(x["gruppe"], {"nr": x["gruppe"], "titel": x["angaben"]["titel"], "art": x["art"], "seite": x["seite"], "anzahl": 0, "traeger": 0, "dringend": False})
 			g["anzahl"] += 1
+			g["dringend"] = g["dringend"] or x["dringend"]
 			g["traeger"] = len({y["kundennummer"] for y in eintraege if y["gruppe"] == x["gruppe"]})
 		return h.antwort(200, {"eintraege": eintraege, "gruppen": list(gruppen.values())})
 	if len(t) == 4 and t[:2] == ["ki", "rueckmeldungen"] and methode == "POST" and t[3] in ("bearbeiten", "loeschen"):
 		x = next((x for x in zustand["rueckmeldungen"] if x["id"] == t[2]), None)
 		if not x:
 			return h.fehler(404, "nicht_gefunden", "Rückmeldung unbekannt")
+		if not isinstance(d.get("version"), int) or d["version"] != x["version"]:
+			return h.fehler(409, "stand_veraltet", "Die Rückmeldung wurde inzwischen geändert")
 		if t[3] == "loeschen":
-			if len((d.get("grund") or "").strip()) < 3:
-				return h.fehler(422, "ungueltig", "Grund des Löschens fehlt")
 			zustand["rueckmeldungen"].remove(x)
 			return h.antwort(200, {"geloescht": True})
-		if t[3] == "bearbeiten":
-			if d["version"] != x["version"]:
-				return h.fehler(409, "stand_veraltet", "Die Rückmeldung wurde inzwischen geändert")
-			ziel = d["zustand"]
-			if ziel not in RUECK_NACH[x["zustand"]]:
-				return h.fehler(422, "ungueltig", "Dieser Wechsel des Zustands ist nicht möglich")
-			if ziel == "ABGELEHNT" and d.get("ablehnungsgrund") not in ABLEHNUNG:
-				return h.fehler(422, "ungueltig", "Grund der Ablehnung fehlt")
-			if d.get("prioritaet") is not None and d["prioritaet"] not in (1, 2, 3, 4, 5):
-				return h.fehler(422, "ungueltig", "Priorität 1 bis 5")
-			x.update({"zustand": ziel, "prioritaet": d.get("prioritaet"), "ablehnungsgrund": d.get("ablehnungsgrund") if ziel == "ABGELEHNT" else None,
-			          "modul": d.get("modul"), "groesse": d.get("groesse"), "was_ist_neu": d.get("was_ist_neu"), "version": x["version"] + 1})
-			return h.antwort(200, x)
+		ziel = d.get("zustand") or x["zustand"]
+		if ziel != x["zustand"] and ziel not in RUECK_NACH[x["zustand"]] or x["zustand"] == "ZURUECKGEZOGEN":
+			return h.fehler(409, "falscher_zustand", "Dieser Wechsel des Zustands ist nicht möglich")
+		grund = d.get("ablehnungsgrund") or x["ablehnungsgrund"] if ziel == "ABGELEHNT" else None
+		if ziel == "ABGELEHNT" and grund not in ABLEHNUNG:
+			return h.fehler(422, "ungueltig", "Grund der Ablehnung fehlt")
+		if d.get("prioritaet") is not None and d["prioritaet"] not in (1, 2, 3):
+			return h.fehler(422, "ungueltig", "Priorität 1 bis 3")
+		if d.get("was_ist_neu") and ziel != "ERLEDIGT":
+			return h.fehler(422, "ungueltig", "Ein Eintrag in „Was ist neu?“ gehört nur zu einer erledigten Rückmeldung")
+		if d.get("modul") is not None and not MODUL.match(d["modul"]) or d.get("groesse") not in (None, *GROESSEN):
+			return h.fehler(422, "ungueltig", "Bereich oder Umfang ungültig")
+		x.update({"zustand": ziel, "prioritaet": d.get("prioritaet"), "ablehnungsgrund": grund, "modul": d.get("modul"), "groesse": d.get("groesse"),
+		          "was_ist_neu": d.get("was_ist_neu") if ziel == "ERLEDIGT" else None, "version": x["version"] + 1})
+		return h.antwort(200, x)
 	if t == ["ki", "rueckmeldungen", "paket"] and methode == "POST":
-		auswahl = [x for x in zustand["rueckmeldungen"] if x["id"] in set(d["ids"])]
+		# Wie das Produkt: Auftrag als Markdown zum Herunterladen; zurückgezogene ohne Text entfallen
+		if not isinstance(d.get("ids"), list) or not 1 <= len(d["ids"]) <= 200:
+			return h.fehler(422, "ungueltig", "1 bis 200 Rückmeldungen")
+		auswahl = [x for x in zustand["rueckmeldungen"] if x["id"] in set(d["ids"]) and x["angaben"].get("titel")]
 		if not auswahl:
-			return h.fehler(422, "ungueltig", "Keine Rückmeldung gewählt")
-		return h.antwort(200, {"erstellt_am": jetzt.isoformat(), "anzahl": len(auswahl), "eintraege": auswahl})
+			return h.fehler(404, "nicht_gefunden", "Keine Rückmeldung gewählt")
+		tag = jetzt.date().isoformat()
+		teile = [f"# Rückmeldungen über Smart ({tag})"] + [
+			f"## {i}. {x['angaben']['titel']}\n\n- Art: {x['art']}\n- Ziel: {x['angaben'].get('ziel') or '–'}\n- Heute: {x['angaben'].get('heute') or '–'}"
+			f"\n- Erwartet: {x['angaben'].get('erwartet') or '–'}\n- Fehlercodes: {', '.join(x['fehlercodes']) or '–'}\n- Werkzeuge: {', '.join(x['werkzeuge']) or '–'}"
+			for i, x in enumerate(auswahl, 1)
+		]
+		return h.antwort(200, {"dateiname": f"rueckmeldungen-{tag}-{len(auswahl)}", "markdown": "\n\n".join(teile) + "\n", "anzahl": len(auswahl)})
 	return NotImplemented
 

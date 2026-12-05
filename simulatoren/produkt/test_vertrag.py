@@ -264,7 +264,9 @@ class VertragSimulatorTest(unittest.TestCase):
 		self.ruf("PUT", "/einstellungen/{schluessel}", {"wert": 169, "stand": vorlauf["stand"] + 1}, schluessel="platform.maintenance_lead_hours", erwartet=422)
 
 		ki = self.ruf("GET", "/ki")
-		self.ruf("PUT", "/ki", {**ki["einstellungen"], "aktiv": False, "schluessel_neu": {"smart": "sk-" + "a" * 30}})
+		gespeichert = self.ruf("PUT", "/ki", {**ki["einstellungen"], "aktiv": False, "schluessel_neu": {"smart": "sk-" + "a" * 30}})
+		wechsel = self.ruf("PUT", "/ki", {**gespeichert["einstellungen"], "modell": "claude-opus-5-5"})["modellwechsel"]
+		self.assertEqual((wechsel["nach"], wechsel["teurer"]), ("claude-opus-5-5", True))
 		fassungen = self.ruf("GET", "/ki/anweisungen")
 		gruen = {
 			"art": "voll", "abgebrochen": False, "bewertet": 10,
@@ -308,16 +310,17 @@ class VertragSimulatorTest(unittest.TestCase):
 		bearbeiten = "/ki/rueckmeldungen/{id}/bearbeiten"
 		self.ruf("POST", bearbeiten, {"zustand": "ANGENOMMEN", "version": erste["version"] + 1}, erwartet=409, betreiber=a, id=erste["id"])
 		self.ruf("POST", bearbeiten, {"zustand": "ABGELEHNT", "version": erste["version"]}, erwartet=422, betreiber=a, id=erste["id"])
-		neu_stand = self.ruf("POST", bearbeiten, {"zustand": "ANGENOMMEN", "version": erste["version"], "prioritaet": 2}, betreiber=a, id=erste["id"])
-		self.assertEqual((neu_stand["zustand"], neu_stand["version"]), ("ANGENOMMEN", erste["version"] + 1))
+		neu_stand = self.ruf("POST", bearbeiten, {"zustand": "ERLEDIGT", "version": erste["version"], "prioritaet": 2, "was_ist_neu": "N-1"}, betreiber=a, id=erste["id"])
+		self.assertEqual((neu_stand["zustand"], neu_stand["version"], neu_stand["was_ist_neu"]), ("ERLEDIGT", erste["version"] + 1, "N-1"))
+		self.ruf("POST", bearbeiten, {"zustand": "ABGELEHNT", "version": neu_stand["version"], "ablehnungsgrund": "doppelt"}, erwartet=409, betreiber=a, id=erste["id"])
 		self.ruf("POST", bearbeiten, {"zustand": "ANGENOMMEN", "version": 1}, erwartet=404, betreiber=a, id="00000000-0000-4000-8000-000000000000")
 		paket = self.ruf("POST", "/ki/rueckmeldungen/paket", {"ids": [erste["id"], zweite["id"]]}, betreiber=a)
 		self.assertEqual(paket["anzahl"], 2)
-		self.ruf("POST", "/ki/rueckmeldungen/paket", {"ids": ["00000000-0000-4000-8000-000000000000"]}, erwartet=422, betreiber=a)
+		self.ruf("POST", "/ki/rueckmeldungen/paket", {"ids": ["00000000-0000-4000-8000-000000000000"]}, erwartet=404, betreiber=a)
 		loeschen = "/ki/rueckmeldungen/{id}/loeschen"
-		self.ruf("POST", loeschen, {"grund": "x"}, erwartet=422, betreiber=a, id=zweite["id"])
-		self.assertEqual(self.ruf("POST", loeschen, {"grund": "Doppelt erfasst"}, betreiber=a, id=zweite["id"]), {"geloescht": True})
-		self.ruf("POST", loeschen, {"grund": "Doppelt erfasst"}, erwartet=404, betreiber=a, id=zweite["id"])
+		self.ruf("POST", loeschen, {"version": zweite["version"] + 1}, erwartet=409, betreiber=a, id=zweite["id"])
+		self.assertEqual(self.ruf("POST", loeschen, {"version": zweite["version"]}, betreiber=a, id=zweite["id"]), {"geloescht": True})
+		self.ruf("POST", loeschen, {"version": zweite["version"]}, erwartet=404, betreiber=a, id=zweite["id"])
 
 
 # --- 2. und 3. Vertrag ↔ Backoffice ----------------------------------------------------------

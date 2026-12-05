@@ -15,6 +15,11 @@ frappe.ui.form.on("TC KI Einstellungen", {
 		frm.trigger("anbieter");
 		const modelle = JSON.parse(frm.doc.modelle || "[]").map((m) => ({ value: m.modell, label: m.name || m.modell }));
 		frm.set_df_property("modell", "options", modelle);
+		// Aufwand wie in der Plattform: niedrig und mittel; „Hoch“ nur, wenn es schon gilt
+		frm.set_df_property("aufwand", "options", ["Niedrig", "Mittel"].concat(frm.doc.aufwand === "Hoch" ? ["Hoch"] : []));
+		if (frm.doc.modellwechsel && frm.doc.uebergabe === "Im Produkt") {
+			frm.dashboard.set_headline_alert(frappe.utils.escape_html(frm.doc.modellwechsel), frm.doc.modellwechsel_teurer ? "orange" : "blue");
+		}
 		const farbe = { "Im Produkt": "green", "Wird übergeben": "orange", Fehler: "red" }[frm.doc.uebergabe];
 		if (farbe) frm.dashboard.set_headline_alert(__(frm.doc.uebergabe) + (frm.doc.letzter_fehler ? `: ${frappe.utils.escape_html(frm.doc.letzter_fehler)}` : ""), farbe);
 		frm.add_custom_button(__("Aus dem Produkt laden"), () =>

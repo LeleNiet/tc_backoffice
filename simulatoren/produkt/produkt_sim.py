@@ -65,6 +65,8 @@ FUNKTIONSNAMEN = {**GRUNDFUNKTIONEN, **{f["schluessel"]: f["name"] for f in KATA
 # Bereich jeder Funktion, falls sie Zusatzfunktion ist (Grundfunktionen des Katalogs: keiner, also „Weitere Funktionen“)
 HEIMAT = {f: ZUSATZFUNKTIONEN.get(f) for f in FUNKTIONSNAMEN}
 MODELLE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5"}
+# Ausgabepreis in US-Dollar je Million Token wie im Produkt (src/lib/smart/preise.ts); Grundlage der Warnung beim Modellwechsel
+AUSGABEPREIS = {"claude-haiku-5-5": 0.5, "claude-sonnet-5-5": 10, "claude-opus-5-5": 20}
 EU_REGIONEN = {"eu-central-1", "eu-central-2", "eu-west-1", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2"}
 # Grundfassung der Anweisungen wörtlich wie im Produkt (src/lib/smart/schleife/anweisungen-v1.ts, ANWEISUNGEN_V1)
 ANWEISUNG_1 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "anweisung_v1.txt"), encoding="utf-8").read()
@@ -274,6 +276,12 @@ def ki_stand() -> dict:
 
 def anweisungen() -> list:
 	return [*zustand["anweisungen"], {"nummer": 1, "text": ANWEISUNG_1, "notiz": None, "erstellt_am": None, "ergebnis": None}]
+
+
+def modellwechsel(von: str, nach: str) -> dict:
+	"""Wie das Produkt (vergleicheModelle): Verhältnis der Ausgabepreise, eine Nachkommastelle."""
+	alt, neu = AUSGABEPREIS.get(von, 20), AUSGABEPREIS.get(nach, 20)
+	return {"von": von, "nach": nach, "teurer": neu > alt, "faktor": 1 if not alt else round(neu / alt, 1)}
 
 
 def pruefstand_bewerten(p: dict) -> dict:
@@ -534,7 +542,9 @@ class Handler(BaseHTTPRequestHandler):
 			if not isinstance(d.get("pruefstand"), dict):
 				return self.fehler(422, "ungueltig", "Der Bericht des Prüfstands fehlt")
 			einzeln = pruefstand_einzeln(d["pruefstand"])
-			return self.antwort(200, {"gruen": all(e["erfuellt"] for e in einzeln), "pruefungen": einzeln})
+			faelle = d["pruefstand"].get("faelle")
+			faelle = faelle if isinstance(faelle, int) and not isinstance(faelle, bool) else 0
+			return self.antwort(200, {"gruen": all(e["erfuellt"] for e in einzeln), "faelle": faelle, "pruefungen": einzeln})
 		if t == ["ki", "anweisungen"] and methode == "GET":
 			return self.antwort(200, {"aktuell": anweisungen()[0]["nummer"], "fassungen": anweisungen()})
 		if t == ["ki", "anweisungen"] and methode == "POST":
@@ -649,8 +659,10 @@ class Handler(BaseHTTPRequestHandler):
 		if neu["aktiv"] and neu["anbieter"] == "bedrock":
 			return self.fehler(409, "ki_bedrock_zugang_fehlt", "Zum Einschalten fehlt der Zugang zu AWS Bedrock")
 		zustand["ki_schluessel"].update(schluessel_neu)
+		vorher = (alt or {}).get("modell")  # wie im Produkt: erst ab dem zweiten Speichern
 		zustand["ki"] = {**neu, "stand": str(uuid.uuid4())}
-		return self.antwort(200, ki_stand())
+		# Nur in der Antwort auf das Speichern: Grundlage der Kostenwarnung beim Modellwechsel
+		return self.antwort(200, {**ki_stand(), "modellwechsel": modellwechsel(vorher, neu["modell"]) if vorher and vorher != neu["modell"] else None})
 
 	def anweisung(self, basis: int, text: str, notiz, herkunft: dict):
 		liste = anweisungen()

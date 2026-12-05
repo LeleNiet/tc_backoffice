@@ -62,8 +62,8 @@
 		return `<header class="tcp-kopf">${z}<div class="tcp-kopf-zeile"><div class="tcp-kopf-titel">${s ? `<span class="tcp-seitensymbol">${symbol(s)}</span>` : ""}<h1>${esc(titel)}</h1></div><div class="tcp-kopf-aktionen">${aktionen}</div></div>${beschreibung ? `<p class="tcp-beschreibung">${beschreibung}</p>` : ""}</header>`;
 	}
 
-	function kennzahlen(kacheln) {
-		return `<div class="tcp-kennzahlen">${kacheln
+	function kennzahlen(kacheln, beschriftung = "") {
+		return `<div class="tcp-kennzahlen"${beschriftung ? ` role="group" aria-label="${esc(beschriftung)}"` : ""}>${kacheln
 			.map((k) => {
 				const filter = k.filter !== undefined;
 				const tag = filter ? "button" : "div";
@@ -95,14 +95,15 @@
 		return `<div class="tcp-hinweis tcp-ton-${ton}">${symbol(s)}<div>${text}</div></div>`;
 	}
 
-	function reiter(eintraege, aktuell) {
-		return `<nav class="tcp-reiter">${eintraege
+	function reiter(eintraege, aktuell, beschriftung = "") {
+		return `<nav class="tcp-reiter"${beschriftung ? ` aria-label="${esc(beschriftung)}"` : ""}>${eintraege
 			.map((e) => `<a href="${esc(e.href)}" class="${e.id === aktuell ? "tcp-aktiv" : ""}"${e.id === aktuell ? ' aria-current="page"' : ""}>${esc(e.text)}</a>`)
 			.join("")}</nav>`;
 	}
 
 	// Tabelle wie die Listen der Plattform: weiße Fläche, Kopfzeile, Zeilen mit „…“, Fußzeile mit Anzahl.
-	// spalten: [{id, titel, breite, zahl, zelle(row) -> html}], optionen: {suche, suchtext, leer, einheit:[eins, mehr], seite, zeilenklick, menue(row)->[{text, aktion}], werkzeuge}
+	// spalten: [{id, titel, breite, zahl, zelle(row) -> html}], optionen: {suche, suchtext, leer, einheit:[eins, mehr], seite, zeilenklick,
+	// menue(row)->[{text, aktion, gefahr, deaktiviert}], werkzeuge, beschriftung (Name der Tabelle für Vorleseprogramme)}
 	function tabelle(ziel, zeilen, spalten, optionen = {}) {
 		const $ziel = $(ziel);
 		let suche = "";
@@ -130,12 +131,14 @@
 			const blaettern = seiten > 1
 				? `<span class="tcp-blaettern"><button type="button" data-seite="-1" ${seite === 0 ? "disabled" : ""}>‹</button>${seite + 1} / ${seiten}<button type="button" data-seite="1" ${seite >= seiten - 1 ? "disabled" : ""}>›</button></span>`
 				: "";
-			$ziel.find(".tcp-tabelle-rahmen").html(`<table class="tcp-tabelle"><thead><tr>${kopfzeile}${menue}</tr></thead><tbody>${koerper}</tbody></table>
+			const name = optionen.beschriftung ? ` aria-label="${esc(optionen.beschriftung)}"` : "";
+			$ziel.find(".tcp-tabelle-rahmen").html(`<table class="tcp-tabelle"${name}><thead><tr>${kopfzeile}${menue}</tr></thead><tbody>${koerper}</tbody></table>
 				<div class="tcp-tabelle-fuss"><span>${anzahl} ${esc(anzahl === 1 ? einheit[0] : einheit[1])}</span>${blaettern}</div>`);
 		};
 		const werkzeuge = optionen.suche || optionen.werkzeuge
 			? `<div class="tcp-werkzeuge">${optionen.suche ? `<label class="tcp-suche">${symbol("search")}<input type="search" placeholder="${esc(optionen.suchtext || __("Suchen"))}"></label>` : ""}${optionen.werkzeuge || ""}</div>`
 			: "";
+		$ziel.off(); // erneut gezeichnete Tabelle: Klicks nicht doppelt binden
 		$ziel.html(`${werkzeuge}<div class="tcp-tabelle-rahmen"></div>`);
 		$ziel.find(".tcp-suche input").on("input", (e) => {
 			suche = e.target.value.trim();
@@ -162,7 +165,7 @@
 
 	function menueOeffnen(anker, eintraege) {
 		$(".tcp-menue").remove();
-		const $m = $(`<div class="tcp-menue" role="menu">${eintraege.map((e, i) => `<button type="button" role="menuitem" data-i="${i}" class="${e.gefahr ? "tcp-gefahr" : ""}">${esc(e.text)}</button>`).join("")}</div>`);
+		const $m = $(`<div class="tcp-menue" role="menu">${eintraege.map((e, i) => `<button type="button" role="menuitem" data-i="${i}" class="${e.gefahr ? "tcp-gefahr" : ""}"${e.deaktiviert ? " disabled" : ""}>${esc(e.text)}</button>`).join("")}</div>`);
 		$("body").append($m);
 		const r = anker.getBoundingClientRect();
 		$m.css({ top: r.bottom + window.scrollY + 4, left: Math.max(8, r.right + window.scrollX - $m.outerWidth()) });

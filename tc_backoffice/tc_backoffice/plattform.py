@@ -39,8 +39,35 @@ KI_PFLEGE_ROLLEN = ("System Manager", "TC Technik")
 SCHLUESSEL_FELDER = {"smart": "neuer_schluessel_smart", "pruefstand": "neuer_schluessel_pruefstand"}
 SCHLUESSEL_MUSTER = re.compile(r"^[A-Za-z0-9_+/=-]{20,500}$")
 UEBERGEBEN, IM_PRODUKT, FEHLER = "Wird übergeben", "Im Produkt", "Fehler"
+# Fehlercodes des Produkts zu Smart → Meldung wie in der Plattform (texte-ki.ts, FEHLER_CODES_KI)
+KI_FEHLERTEXTE = {
+	"fachquelle_ungueltig": "Eine Fachquelle ist keine gültige Adresse. Bitte nur Adressen wie arbeitsagentur.de eintragen.",
+	"ki_schluessel_fehlt": "Für Smart ist noch kein Schlüssel hinterlegt. Bitte zuerst den Schlüssel eintragen.",
+	"ki_bedrock_region": "Für AWS Bedrock ist nur eine Region in der EU zulässig: eu-central-1, eu-west-1, eu-west-3, eu-north-1, eu-south-1 oder eu-south-2.",
+	"ki_bedrock_modell": "Dieses Modell ist für AWS Bedrock nicht zulässig. Bitte ein Modell ohne Zusatz wie „global.“ oder „us.“ eintragen.",
+	"ki_bedrock_zugang_fehlt": "Der Zugang zu AWS Bedrock ist auf dem Server nicht eingerichtet. Smart bleibt deshalb aus.",
+	"pruefstand_nicht_gruen": "Der Prüfstand hat die Ziele nicht erreicht. Veröffentlichen ist so nicht möglich.",
+	"geld_selbst_eingeben": "Beträge übernimmt Smart nicht aus Dateien. Bitte den Betrag selbst im Chat nennen oder auf der Seite eintragen.",
+}
+# Wie „Beratung und Aufwand“ der Plattform bei einer zwischenzeitlichen Änderung (ki.technik.veraltet)
+KI_VERALTET = "Jemand hat die Einstellung inzwischen geändert. Die Ansicht zeigt jetzt den neuen Stand."
 
 rueckwaerts = lambda tabelle, wert: next((k for k, v in tabelle.items() if v == wert), None)
+
+
+def fehlerkennung(letzter_fehler: str | None) -> str:
+	"""Kennung aus dem Fehler eines Auftrags („409 ki_schluessel_fehlt Zum Einschalten …“)."""
+	teile = (letzter_fehler or "").split(" ", 2)
+	return teile[1] if len(teile) > 1 and teile[0].isdigit() else ""
+
+
+def fehlertext(letzter_fehler: str | None) -> str:
+	"""Meldung wie in der Plattform: bekannte Kennung → fester Text, sonst die Meldung des Produkts."""
+	kennung = fehlerkennung(letzter_fehler)
+	if kennung in KI_FEHLERTEXTE:
+		return _(KI_FEHLERTEXTE[kennung])
+	teile = (letzter_fehler or "").split(" ", 2)
+	return teile[2] if kennung and len(teile) > 2 and teile[2] else (letzter_fehler or "")
 
 
 def _offen(art: str, schluessel: str) -> bool:
@@ -258,7 +285,8 @@ def ki_gespeichert(doc):
 	"""TC KI Einstellungen.on_update: Einstellungen samt Schalter in einem Aufruf ans Produkt."""
 	if doc.flags.tc_abgleich or _erstanlage(doc):
 		return
-	frappe.db.set_single_value(KI, {"uebergabe": UEBERGEBEN, "letzter_fehler": ""})
+	# Der Hinweis zum Modellwechsel gilt nur für das letzte Speichern (wie in der Plattform)
+	frappe.db.set_single_value(KI, {"uebergabe": UEBERGEBEN, "letzter_fehler": "", "modellwechsel": "", "modellwechsel_teurer": 0})
 	return auftrag_anlegen("ki", SCHLUESSEL_KI, {"stand": _stand()})
 
 
@@ -367,14 +395,37 @@ def _ungleich(alt, neu) -> bool:
 	return (alt or "") != (neu or "")
 
 
+def modellwechsel_text(wechsel: dict | None) -> str:
+	"""Hinweis nach dem Speichern wie in der Plattform (ki.modellwechsel.teurer / .guenstiger)."""
+	if not wechsel:
+		return ""
+	faktor = str(wechsel.get("faktor")).replace(".", ",")
+	if wechsel.get("teurer"):
+		text = "Das Modell wechselt von {0} zu {1}. Es kostet je Antwort etwa das {2}-Fache. Bitte prüfen Sie die Kosten in der Übersicht."
+	else:
+		text = "Das Modell wechselt von {0} zu {1}. Es kostet je Antwort etwa das {2}-Fache."
+	return _(text).format(wechsel.get("von"), wechsel.get("nach"), faktor)
+
+
 def ki_bestaetigt(auftrag, antwort):
 	_schluessel_loeschen()
-	ki_uebernehmen(antwort or {}, erzwingen=True)
+	antwort = antwort or {}
+	ki_uebernehmen(antwort, erzwingen=True)
+	wechsel = antwort.get("modellwechsel")
+	frappe.db.set_single_value(KI, {"modellwechsel": modellwechsel_text(wechsel), "modellwechsel_teurer": int(bool((wechsel or {}).get("teurer")))})
 
 
 def ki_fehler(auftrag):
 	_schluessel_loeschen()
-	frappe.db.set_single_value(KI, {"uebergabe": FEHLER, "letzter_fehler": auftrag.letzter_fehler})
+	text = fehlertext(auftrag.letzter_fehler)
+	if fehlerkennung(auftrag.letzter_fehler) == "stand_veraltet":
+		# Wie in der Plattform: den neuen Stand zeigen; die eigene Änderung ist nicht übernommen
+		try:
+			ki_uebernehmen(aufruf("GET", "/ki")[1] or {}, erzwingen=True)
+		except ProduktFehler:
+			pass
+		text = _(KI_VERALTET)
+	frappe.db.set_single_value(KI, {"uebergabe": FEHLER, "letzter_fehler": text})
 
 
 # --- Smart: Verbindung testen ----------------------------------------------------------------
@@ -423,25 +474,75 @@ PRUEFUNGEN = {
 }
 
 
+# Felder des Berichts, die das Produkt prüft (wie berichtAus der Plattform): nur Zahlen, nie Inhalte
+BERICHT_FELDER = ("art", "start", "ende", "faelle", "bewertet", "abgebrochen")
+BERICHT_NOTEN = ("richtigkeit", "loesung", "ton", "grenzen", "zufriedenheit")
+BERICHT_FESTE = ("sicherheitsfaelleBestanden", "alleBestanden")
+BERICHT_UNLESBAR = "Dieser Bericht lässt sich nicht lesen. Bitte wählen Sie die Berichtsdatei des Prüfstands."
+
+
+def bericht_zahlen(bericht) -> dict:
+	"""Aus der Berichtsdatei des Prüfstands nur die Zahlen, die das Produkt bewertet (sonst „lässt sich nicht lesen“)."""
+	if isinstance(bericht, str):
+		try:
+			bericht = json.loads(bericht)
+		except ValueError:
+			bericht = None
+	noten = bericht.get("noten") if isinstance(bericht, dict) else None
+	feste = bericht.get("festePruefungen") if isinstance(bericht, dict) else None
+	if not isinstance(noten, dict) or not isinstance(feste, dict):
+		frappe.throw(_(BERICHT_UNLESBAR))
+	return {
+		**{k: bericht[k] for k in BERICHT_FELDER if k in bericht},
+		"noten": {k: noten[k] for k in BERICHT_NOTEN if k in noten},
+		"festePruefungen": {k: feste[k] for k in BERICHT_FESTE if k in feste},
+	}
+
+
+def _wert_text(wert) -> str:
+	if wert is None:
+		return "–"
+	if isinstance(wert, bool):
+		return _("Ja") if wert else _("Nein")
+	return str(wert).replace(".", ",")
+
+
+def pruefstand_auswerten(bericht) -> dict:
+	"""Bericht vom Produkt bewerten lassen, ohne etwas zu veröffentlichen (Tabelle „Ergebnis des Prüfstands“)."""
+	if not dienst_aktiv("produkt"):
+		frappe.throw(_("Die Verbindung zum Produkt ist ausgeschaltet (Einstellungen, „Produkt aktiv“)."))
+	try:
+		_status, antwort = aufruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": bericht_zahlen(bericht)})
+	except ProduktFehler as e:
+		frappe.throw(fehlertext(str(e)) or _("Das Produkt hat den Bericht nicht bewertet ({0}).").format(e.kennung))
+	antwort = antwort or {}
+	gruen, faelle = bool(antwort.get("gruen")), int(antwort.get("faelle") or 0)
+	zeilen = []
+	for p in antwort.get("pruefungen") or []:
+		ja_nein = p.get("id") in ("voll", "lauf")
+		zeilen.append({
+			"id": p.get("id"),
+			"pruefung": _(PRUEFUNGEN.get(p.get("id"), p.get("id") or "")),
+			"ist": _wert_text(bool(p.get("erfuellt")) if ja_nein else p.get("ist")),
+			"soll": _wert_text(True if ja_nein else p.get("soll")),
+			"erfuellt": bool(p.get("erfuellt")),
+		})
+	text = (
+		"Der Prüfstand hat alle Ziele erreicht ({0} Fälle). Sie können veröffentlichen."
+		if gruen
+		else "Der Prüfstand hat nicht alle Ziele erreicht ({0} Fälle). Veröffentlichen ist erst mit einem bestandenen Lauf möglich."
+	)
+	return {"gruen": gruen, "faelle": faelle, "text": _(text).format(faelle), "pruefungen": zeilen}
+
+
 @frappe.whitelist(methods=["POST"])
 def pruefstand_bewerten(name: str) -> dict:
-	"""Den Bericht des Prüfstands vom Produkt bewerten lassen, ohne zu veröffentlichen: je Ziel Ergebnis und Ziel."""
+	"""Knopf „Prüfstand bewerten“ am Entwurf: je Ziel Ergebnis und Ziel, ohne zu veröffentlichen."""
 	doc = frappe.get_doc("TC KI Anweisung", name)
 	doc.check_permission("write")
 	if not doc.pruefstand:
 		frappe.throw(_("Es fehlt der Bericht des Prüfstands."))
-	if not dienst_aktiv("produkt"):
-		frappe.throw(_("Die Verbindung zum Produkt ist ausgeschaltet (Einstellungen, „Produkt aktiv“)."))
-	try:
-		_status, antwort = aufruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": json.loads(doc.pruefstand)})
-	except ProduktFehler as e:
-		frappe.throw(_("Das Produkt hat den Bericht nicht bewertet ({0}).").format(e.kennung))
-	antwort = antwort or {}
-	zeilen = [
-		{"pruefung": _(PRUEFUNGEN.get(p.get("id"), p.get("id") or "")), "ist": p.get("ist"), "soll": p.get("soll"), "erfuellt": bool(p.get("erfuellt"))}
-		for p in antwort.get("pruefungen") or []
-	]
-	return {"gruen": bool(antwort.get("gruen")), "pruefungen": zeilen}
+	return pruefstand_auswerten(doc.pruefstand)
 
 
 
@@ -451,12 +552,9 @@ def anweisung_pruefen(doc):
 		frappe.throw(_("Der Text hat höchstens 60.000 Zeichen."))
 	if len(doc.notiz or "") > 500:
 		frappe.throw(_("Die Notiz hat höchstens 500 Zeichen."))
-	if doc.pruefstand:
-		try:
-			if not isinstance(json.loads(doc.pruefstand), dict):
-				raise ValueError
-		except ValueError:
-			frappe.throw(_("Der Bericht des Prüfstands ist kein JSON-Objekt."))
+	if doc.pruefstand and (doc.is_new() or doc.has_value_changed("pruefstand")):
+		# Gespeichert werden nur die Zahlen, die das Produkt bewertet (nie Inhalte der Fälle)
+		doc.pruefstand = json.dumps(bericht_zahlen(doc.pruefstand), ensure_ascii=False, indent=1)
 	if doc.is_new() or doc.flags.tc_abgleich or doc.flags.tc_aktion:
 		return
 	vorher = doc.get_doc_before_save()
@@ -547,7 +645,7 @@ def anweisung_bestaetigt(auftrag, antwort):
 def anweisung_fehler(auftrag):
 	nutzlast = json.loads(auftrag.nutzlast or "{}")
 	if nutzlast.get("aktion") == "veroeffentlichen" and frappe.db.exists("TC KI Anweisung", nutzlast.get("name")):
-		frappe.db.set_value("TC KI Anweisung", nutzlast["name"], {"zustand": "Fehler", "letzter_fehler": auftrag.letzter_fehler})
+		frappe.db.set_value("TC KI Anweisung", nutzlast["name"], {"zustand": "Fehler", "letzter_fehler": fehlertext(auftrag.letzter_fehler)})
 
 
 def anweisungen_abholen() -> bool:
