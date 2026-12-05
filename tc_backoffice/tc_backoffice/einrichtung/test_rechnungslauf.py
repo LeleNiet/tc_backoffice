@@ -17,45 +17,50 @@ R = rechnungslauf
 GEAENDERT = ("produkt_aktiv", "produkt_url", "bundesland_sitz", "versand_aktiv", "rechnung_kontakt", "rechnung_obergrenze", "abweichung_vormonat")
 
 
+def firma_fuer_e_rechnung() -> str:
+	"""Firma, Anschrift, Ansprechpartner und Postausgang, wie sie eine XRechnung und der Versand brauchen."""
+	company = frappe.get_doc("Company", firma())
+	company.tax_id = company.tax_id or "DE123456789"
+	company.phone_no = company.phone_no or "+49 30 1234567"
+	company.email = company.email or "buchhaltung@example.org"
+	company.save(ignore_permissions=True)
+	_adresse("TC Test Firmensitz", "Company", firma(), is_your_company_address=1)
+	kontakt = frappe.db.get_value("Contact", {"first_name": "Rechnungsstelle Test"}, "name")
+	if not kontakt:
+		kontakt = (
+			frappe.get_doc(
+				{
+					"doctype": "Contact",
+					"first_name": "Rechnungsstelle Test",
+					"email_ids": [{"email_id": "rechnung@example.org", "is_primary": 1}],
+					"phone_nos": [{"phone": "+49 30 1234567", "is_primary_phone": 1}],
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+	if not frappe.db.exists("Email Account", "TC Test Rechnungen"):
+		frappe.get_doc(
+			{
+				"doctype": "Email Account",
+				"email_account_name": "TC Test Rechnungen",
+				"email_id": "rechnungen@traeger-complete.de",
+				"enable_outgoing": 1,
+				"smtp_server": "localhost.invalid",
+				"smtp_port": 587,
+				"no_smtp_authentication": 1,
+				"awaiting_password": 0,
+			}
+		).insert(ignore_permissions=True)
+	return kontakt
+
+
 class TestRechnungslauf(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		einrichten()
-		company = frappe.get_doc("Company", firma())
-		company.tax_id = company.tax_id or "DE123456789"
-		company.phone_no = company.phone_no or "+49 30 1234567"
-		company.email = company.email or "buchhaltung@example.org"
-		company.save(ignore_permissions=True)
-		_adresse("TC Test Firmensitz", "Company", firma(), is_your_company_address=1)
-		kontakt = frappe.db.get_value("Contact", {"first_name": "Rechnungsstelle Test"}, "name")
-		if not kontakt:
-			kontakt = (
-				frappe.get_doc(
-					{
-						"doctype": "Contact",
-						"first_name": "Rechnungsstelle Test",
-						"email_ids": [{"email_id": "rechnung@example.org", "is_primary": 1}],
-						"phone_nos": [{"phone": "+49 30 1234567", "is_primary_phone": 1}],
-					}
-				)
-				.insert(ignore_permissions=True)
-				.name
-			)
-		cls.kontakt = kontakt
-		if not frappe.db.exists("Email Account", "TC Test Rechnungen"):
-			frappe.get_doc(
-				{
-					"doctype": "Email Account",
-					"email_account_name": "TC Test Rechnungen",
-					"email_id": "rechnungen@traeger-complete.de",
-					"enable_outgoing": 1,
-					"smtp_server": "localhost.invalid",
-					"smtp_port": 587,
-					"no_smtp_authentication": 1,
-					"awaiting_password": 0,
-				}
-			).insert(ignore_permissions=True)
+		cls.kontakt = firma_fuer_e_rechnung()
 		frappe.db.commit()
 		frappe.local.conf.host_name = "http://frontend:8080"
 
