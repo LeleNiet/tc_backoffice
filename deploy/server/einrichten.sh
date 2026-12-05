@@ -44,7 +44,7 @@ sshd -t && systemctl reload ssh
 echo "== Ordner für Geheimnisse, Protokolle und Sicherung"
 install -d -m 0700 /etc/tc-backoffice /etc/tc-backoffice/geheimnisse
 install -d -m 0750 /var/log/tc-backoffice /var/lib/tc-backoffice
-for v in server.env sicherung.env; do
+for v in server.env sicherung.env image.env; do
 	[ -f "/etc/tc-backoffice/$v" ] || install -m 0600 /dev/null "/etc/tc-backoffice/$v"
 done
 
@@ -55,10 +55,10 @@ touch /var/log/tc-backoffice/zugriff.log
 systemctl enable --now fail2ban
 fail2ban-client reload
 
-echo "== Zeitplan der Sicherung"
+echo "== Zeitplan der Sicherung und des nächtlichen Nachziehens"
 install -m 0644 "$REPO"/deploy/sicherung/systemd/* /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable tc-sicherung-db.timer tc-sicherung-dateien.timer tc-sicherung-pruefen.timer
+systemctl enable tc-sicherung-db.timer tc-sicherung-dateien.timer tc-sicherung-pruefen.timer tc-nachziehen.timer
 
 echo "== Kennzeichen der Umgebung"
 echo "$ROLLE" >/etc/tc-backoffice/rolle

@@ -65,6 +65,15 @@ class TestServer(unittest.TestCase):
 		self.assertIn("--append-only", (DEPLOY / "ueberwachung/compose.yaml").read_text())
 		self.assertNotIn("forget", (DEPLOY / "sicherung/sicherung.sh").read_text().split("TC_RESTIC_ZWEITE")[-1])
 
+	def test_nachziehen_produktion_wartet_und_liest_nur(self):
+		text = (DEPLOY / "server/nachziehen.sh").read_text()
+		self.assertIn('ausrollen.sh" "$NEU" --schreiben', text, "test-office schreibt im Rauchtest")
+		self.assertIn('ausrollen.sh" "$NEU"\n', text, "office liest nur")
+		self.assertIn("RepoDigests", text, "immer mit Prüfsumme")
+		self.assertIn("ausrollen-gesperrt", text)
+		self.assertIn("TC_WARTEZEIT_STUNDEN:-20", text)
+		self.assertIn("tc-nachziehen.timer", (DEPLOY / "server/einrichten.sh").read_text())
+
 	def test_zeitplan_alle_vier_stunden_und_taeglich(self):
 		systemd = DEPLOY / "sicherung/systemd"
 		self.assertIn("00/4:15:00", (systemd / "tc-sicherung-db.timer").read_text())
