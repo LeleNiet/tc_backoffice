@@ -99,7 +99,11 @@ class TestDurchstich(IntegrationTestCase):
 		kunde = frappe.db.get_value("Customer", {"tc_crm_deal": dl.name}, "name")
 		# Die Rechnungsanschrift kommt aus dem Deal (Pflicht ab „Vertrag“); eine zweite von Hand gibt es hier bewusst nicht.
 		anschrift = frappe.db.get_value("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": kunde}, "parent")
-		self.assertEqual(frappe.db.get_value("Address", anschrift, ["address_line1", "pincode", "city"]), ("Musterstraße 1", "10115", "Berlin"))
+		# Ohne E-Mail-Adresse an der Rechnungsanschrift scheitert die E-Rechnung („Buyer electronic address MUST be provided“).
+		self.assertEqual(
+			frappe.db.get_value("Address", anschrift, ["address_line1", "pincode", "city", "email_id"]),
+			("Musterstraße 1", "10115", "Berlin", f"gf@ds-{kurz}-{zusatz}.invalid"),
+		)
 		auftrag = frappe.db.get_value("TC Produktauftrag", {"kunde": kunde, "art": "mandant_anlegen"}, "name")
 		self.assertEqual(ausfuehren(auftrag).status, "Erledigt")
 		haupt = wechsel.haupt_abo_des_kunden(kunde)

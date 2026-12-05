@@ -297,14 +297,17 @@ def anschrift_des_deals(deal) -> dict:
 
 
 def _rechnungsanschrift(kunde: str, deal):
-	"""Die Anschrift aus dem Deal wird die erste Rechnungsanschrift des neuen Kunden."""
+	"""Die Anschrift aus dem Deal wird die erste Rechnungsanschrift des neuen Kunden, mit E-Mail-Adresse für die E-Rechnung."""
 	sitz = anschrift_des_deals(deal).get("hauptsitz")
 	if not sitz or frappe.db.exists("Dynamic Link", {"parenttype": "Address", "link_doctype": "Customer", "link_name": kunde}):
 		return
 	from frappe.utils import validate_email_address
 
-	# Die E-Mail-Adresse des Trägers nur, wenn Frappe sie annimmt: Eine abgelehnte Adresse darf „Gewonnen“ nicht aufhalten.
-	mail = validate_email_address(sitz.get("email") or "")
+	# Die E-Rechnung verlangt eine elektronische Adresse des Käufers und liest sie aus der Rechnungsanschrift; ohne sie
+	# bleibt jede Rechnung im Monatslauf als Ausnahme liegen. Deshalb die E-Mail-Adresse des Trägers, sonst die der
+	# unterzeichnenden Person (Pflichtfeld am Vertrag). Nur, wenn Frappe sie annimmt: Eine abgelehnte Adresse darf
+	# „Gewonnen“ nicht aufhalten.
+	mail = validate_email_address(sitz.get("email") or "") or validate_email_address(deal.get("tc_unterzeichner_email") or "")
 	frappe.get_doc(
 		{
 			"doctype": "Address",
