@@ -23,8 +23,16 @@ KUNDE_SKRIPT = """// Stand des Mandanten im Produkt oben im Kundenformular (BO-0
 frappe.ui.form.on("Customer", {
 	refresh(frm) {
 		if (frm.is_new()) return;
+		if (frm.doc.tc_mandant_id) {
+			frm.add_custom_button(__("Mandant öffnen"), () => {
+				frappe.call("tc_backoffice.produkt.plattform_link", { kunde: frm.doc.name }).then(({ message: url }) => {
+					if (url) window.open(url, "_blank", "noopener");
+					else frappe.msgprint(__("Adresse der Plattform fehlt in den TC Einstellungen."));
+				});
+			}, __("Träger Complete"));
+		}
 		frappe.db.get_value("TC Mandantenstatus", { kunde: frm.doc.name },
-			["name", "zustand", "grund", "einrichtung_stand", "paket", "teilnehmende", "standorte_anzahl"]
+			["name", "zustand", "grund", "einrichtung_stand", "paket", "teilnehmende", "standorte_anzahl", "einladung"]
 		).then(({ message: m }) => {
 			if (!m || !m.name) return;
 			const farbe = { aktiv: "green", nur_lesen: "orange", gesperrt: "red", test: "blue" }[m.zustand] || "gray";
@@ -33,6 +41,16 @@ frappe.ui.form.on("Customer", {
 			frm.dashboard.add_indicator(__("Paket: {0}", [m.paket || "-"]), "blue");
 			frm.dashboard.add_indicator(__("{0} Teilnehmende, {1} Standorte", [m.teilnehmende || 0, m.standorte_anzahl || 0]), "gray");
 			frm.add_custom_button(__("Mandantenstatus"), () => frappe.set_route("Form", "TC Mandantenstatus", m.name), __("Träger Complete"));
+			if (m.einladung === "offen" && frappe.user.has_role(["TC Onboarding Support", "TC Geschäftsführung", "TC Technik", "System Manager"])) {
+				frm.add_custom_button(__("Einladung neu senden"), () => {
+					frappe.prompt([
+						{ fieldname: "name", fieldtype: "Data", label: __("Name"), reqd: 1 },
+						{ fieldname: "email", fieldtype: "Data", options: "Email", label: __("E-Mail"), reqd: 1 },
+					], (w) => frappe.call("tc_backoffice.produkt.einladung_neu_senden", { kunde: frm.doc.name, name: w.name, email: w.email })
+						.then(() => frappe.show_alert({ message: __("Einladung geht an die neue Adresse."), indicator: "green" })),
+					__("Einladung an korrigierte Adresse"), __("Senden"));
+				}, __("Träger Complete"));
+			}
 		});
 	},
 });

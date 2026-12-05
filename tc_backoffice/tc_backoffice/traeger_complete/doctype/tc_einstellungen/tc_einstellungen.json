@@ -23,6 +23,7 @@
   "dienste_tab",
   "produkt_aktiv",
   "produkt_url",
+  "plattform_url",
   "documenso_aktiv",
   "revolut_aktiv",
   "revolut_lastschrift_aktiv",
@@ -94,6 +95,7 @@
   "lastschrift_gebuehr_prozent",
   "lastschrift_gebuehr_hoechstens",
   "lastschrift_gebuehr_fest",
+  "lastschrift_gebuehr_rueckgabe",
   "team_tab",
   "eintritt_vorlauf_werktage",
   "eintritt_willkommensmail",
@@ -231,6 +233,13 @@
    "label": "Adresse der Schnittstelle des Produkts",
    "description": "z. B. https://app.traeger-complete.de/api/betreiber/v1. Der Schlüssel kommt aus dem Container, nie aus der Datenbank.",
    "depends_on": "produkt_aktiv"
+  },
+  {
+   "fieldname": "plattform_url",
+   "fieldtype": "Data",
+   "label": "Adresse eines Mandanten in der Plattform",
+   "default": "https://app.traeger-complete.de/plattform/mandanten/{mandant_id}",
+   "description": "Knopf „Mandant öffnen“ am Kunden. {mandant_id} wird durch die Mandanten-ID ersetzt. Die Plattform fragt ihre eigene Anmeldung ab."
   },
   {
    "fieldname": "documenso_aktiv",
@@ -673,6 +682,13 @@
    "default": "0.2"
   },
   {
+   "fieldname": "lastschrift_gebuehr_rueckgabe",
+   "fieldtype": "Currency",
+   "label": "Gebühr je Rückgabe durch den Kunden",
+   "default": "15",
+   "description": "Nur für den Bericht „TC Lastschriftgebühren“ (Schätzung nach Tarif)."
+  },
+  {
    "fieldname": "team_tab",
    "fieldtype": "Tab Break",
    "label": "Team"
@@ -760,7 +776,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 11:00:00",
+ "modified": "2026-12-05 14:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
