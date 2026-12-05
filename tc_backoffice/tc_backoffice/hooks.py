@@ -27,6 +27,18 @@ extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
 # Nicht benötigte Bereiche nach jeder Aktualisierung wieder aus der Leiste links ausblenden
 after_migrate = ["tc_backoffice.einrichtung.navigation.einrichten"]
 
+# Vertrieb liest Rechnungen, Zahlungen und Mahnungen nur eigener Kunden (eigene_kunden.py)
+permission_query_conditions = {
+	"Sales Invoice": "tc_backoffice.eigene_kunden.rechnung_bedingung",
+	"Payment Entry": "tc_backoffice.eigene_kunden.zahlung_bedingung",
+	"Dunning": "tc_backoffice.eigene_kunden.mahnung_bedingung",
+}
+has_permission = {
+	"Sales Invoice": "tc_backoffice.eigene_kunden.darf",
+	"Payment Entry": "tc_backoffice.eigene_kunden.darf",
+	"Dunning": "tc_backoffice.eigene_kunden.darf",
+}
+
 doc_events = {
 	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden
 	# BO-06: Rechnungsformat und Zahlungsweg (nach der Debitorennummer, sie ist die Käuferreferenz)

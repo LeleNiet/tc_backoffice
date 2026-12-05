@@ -264,6 +264,42 @@ def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung
 	return auftrag_anlegen("mandant_anlegen", nummer, nutzlast, kunde=kunde)
 
 
+EINLADUNG_ROLLEN = ("TC Onboarding Support", "TC Geschäftsführung", "TC Technik", "System Manager")
+
+
+@frappe.whitelist()
+def einladung_neu_senden(kunde: str, name: str, email: str) -> str:
+	"""Knopf am Kunden: Einladung an eine korrigierte Adresse neu senden (Plan, 2. Onboarding).
+
+	Geht nur, solange die Einladung nicht angenommen ist; das Produkt prüft das zusätzlich (409).
+	"""
+	frappe.only_for(EINLADUNG_ROLLEN)
+	frappe.has_permission("Customer", "write", kunde, throw=True)
+	name = (name or "").strip()
+	email = (email or "").strip().lower()
+	if not name or not frappe.utils.validate_email_address(email):
+		frappe.throw(_("Bitte Name und eine gültige E-Mail-Adresse angeben."))
+	nummer = kundennummer(kunde)
+	if not nummer:
+		frappe.throw(_("Kunde {0} hat keine Kundennummer.").format(kunde))
+	if frappe.db.get_value("TC Mandantenstatus", {"kunde": kunde}, "einladung") == "angenommen":
+		frappe.throw(_("Die Einladung wurde schon angenommen. Die Adresse ändert die Geschäftsführung im Produkt."))
+	return auftrag_anlegen(
+		"einladung", nummer, {"kundennummer": nummer, "daten": {"name": name, "email": email}}, kunde=kunde
+	)
+
+
+@frappe.whitelist()
+def plattform_link(kunde: str) -> str | None:
+	"""Knopf „Mandant öffnen“: Adresse des Mandanten in der Plattform (eigene Anmeldung dort)."""
+	frappe.has_permission("Customer", "read", kunde, throw=True)
+	mandant = frappe.db.get_value("Customer", kunde, "tc_mandant_id")
+	vorlage = einstellungen().get("plattform_url") or ""
+	if not mandant or "{mandant_id}" not in vorlage:
+		return None
+	return vorlage.replace("{mandant_id}", requests.utils.quote(str(mandant), safe=""))
+
+
 def _mandant_angelegt(auftrag, antwort: dict):
 	if auftrag.kunde and antwort.get("mandant_id"):
 		frappe.db.set_value("Customer", auftrag.kunde, "tc_mandant_id", antwort["mandant_id"], update_modified=False)
@@ -292,6 +328,8 @@ def gewonnen(deal):
 					"tc_kurzname": deal.get("tc_kurzname"),
 					"tc_rechnungsempfaenger": deal.get("tc_rechnungsempfaenger"),
 					"tc_zahlungsweg": deal.get("tc_zahlungsweg"),
+					# Kundenbetreuer = Besitzer des Deals (Vertrieb sieht Rechnungen eigener Kunden)
+					"account_manager": deal.get("deal_owner") if frappe.db.exists("User", deal.get("deal_owner") or "") else None,
 				}
 			)
 			.insert(ignore_permissions=True)

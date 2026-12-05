@@ -59,5 +59,6 @@ Adresse: `https://<backoffice>/api/method/tc_backoffice.lastschrift.revolut_meld
 - Ein Mandat für wechselnde Monatsbeträge (Frage 1 im Plan): gebaut wie von Revolut beschrieben mit
   gespeichertem Zahlungsmittel und Einzug durch uns (`initiator: merchant`).
 - Gebühr je Einzug ist eine Schätzung nach Tarif (Einstellungen), nicht die Abrechnung von Revolut;
-  sie steht je Einzug in TC Lastschrift und lässt sich in der Liste je Monat summieren.
+  sie steht je Einzug in TC Lastschrift. Der Bericht „TC Lastschriftgebuehren“ (Kachel „Lastschriftgebühren“)
+  zeigt je Monat Einzüge, eingezogene Summe, Gebühren und Rückgaben (Gebühr je Rückgabe aus den Einstellungen).
 - Kein automatischer zweiter Einzug nach Fehlschlag oder Rückgabe.

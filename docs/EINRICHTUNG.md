@@ -8,9 +8,10 @@
 | --- | --- | --- |
 | Firma | Träger Complete GmbH (Name änderbar in den TC Einstellungen), SKR04, EUR, Deutsch, Europe/Berlin, Geschäftsjahre | `grunddaten` |
 | Konten, Artikel, Preise, Steuer | Erlöskonten 4401–4403, UE Basic/Premium/Ultra, Grundgebühr, Datenübernahme, Preisliste, 19 % | `grunddaten` |
-| Rollen | eigene Rollen, Rollenprofile je Stelle (mit Insights, Learning, Urlaubs- und Auslagenfreigabe), Rechte, ausgeblendete Module | `rechte` |
+| Rollen | eigene Rollen, Rollenprofile je Stelle (mit Insights, Learning, Urlaubs- und Auslagenfreigabe), Rechte, ausgeblendete Module. Der Vertrieb sieht Rechnungen, Zahlungen und Mahnungen nur seiner eigenen Kunden (Kundenbetreuer am Kunden, bei „Gewonnen“ der Besitzer des Deals; `eigene_kunden.py`) | `rechte` |
 | Abo, Rechnung, Zahlung, Mahnung | feste Abo-Einstellungen, Pläne, Druckvorlage „TC Rechnung“ mit GiroCode, E-Rechnung, Zahlungsarten und -bedingungen, Mahnarten | `abo`, `rechnung`, `mahnung` |
 | Vertrieb, Onboarding, Support | Felder und Stufen im CRM, Webformular, Projektvorlagen, Ticketarten | `vertrieb` |
+| Kunde und Produkt | Knöpfe am Kunden: „Mandant öffnen“ (Adresse der Plattform in den TC Einstellungen, Vorgabe app.traeger-complete.de) und „Einladung neu senden“ an eine korrigierte Adresse, solange die Einladung offen ist | `produkt` |
 | Anmeldung | Zwei-Faktor für alle (außer lokal im Entwicklermodus); Passkeys nur als zweiter Faktor, ohne Code als Ersatz, strenge Zählerprüfung, keine Ersteinrichtung nach externer Anmeldung (Auflagen aus `APPS_PRUEFUNG.md`). Passkeys werden eingeschaltet, sobald die Site eine Domain hat (`host_name`) | `apps` |
 | Feiertage | Liste „Feiertage am Sitz“ (Wochenenden und gesetzliche Feiertage im Bundesland der TC Einstellungen, ab 2026 bis drei Jahre voraus), Standard der Firma und der SLA im Helpdesk | `apps` |
 | HR | Urlaubsarten Urlaub, Krankheit, Unbezahlter Urlaub; Auslagenarten mit SKR04-Konten (Vorschlag); englische Vorgaben entfernt, solange unbenutzt | `apps` |
