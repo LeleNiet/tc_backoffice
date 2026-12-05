@@ -23,7 +23,7 @@
    "fieldname": "art",
    "fieldtype": "Select",
    "label": "Art",
-   "options": "mandant_anlegen\neinladung\npaketwechsel\nlaufzeit\neinschraenkung\nneuigkeit\nwartung\nrechnung_ablegen\npakete\nki\nki_anweisung\nki_traeger",
+   "options": "mandant_anlegen\neinladung\npaketwechsel\nlaufzeit\neinschraenkung\nneuigkeit\nwartung\nrechnung_ablegen\npakete\nki\nki_anweisung\nki_traeger\neinstellung",
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -98,7 +98,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 12:00:00",
+ "modified": "2026-12-05 20:30:00.000000",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Produktauftrag",

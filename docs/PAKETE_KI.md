@@ -40,3 +40,16 @@ Pflegen und Schlüssel eintragen: System Manager und Rolle TC Technik (Rollenpro
 ## Gegenstück im Produkt
 
 Die Routen für das Dienstkonto fehlen im Produkt noch; bis dahin läuft alles gegen den Simulator (`simulatoren/produkt/`). Auftragsdatei im Produkt: `docs/umsetzung/pakete/P-11.md` (hängt am Dienstkonto P-1). Paketname im Vertrag `basic` entspricht der Stufe `STANDARD` im Produkt.
+
+## Plattform-Einstellungen
+
+Eigene Seite „Plattform-Einstellungen“ in App Control → Produkt (DocType `TC Plattform Einstellungen`, Logik
+`plattform_einstellungen.py`). Inhalt wie die übrigen Abschnitte der Seite „Pakete“ der Plattform:
+
+- Regeln für Pakete: „Paketwechsel ab“ (`plans.change_on`, `any_day` oder `month_start`).
+- Gesperrte E-Mail-Domains (`mail.blocked_domains`, höchstens 50, Vorgabe `azav-pilot.de`); Prüfung der Form wie im Produkt.
+- Wetter auf der Startseite (`startseite.wetter`, Vorgabe aus).
+
+Je geänderte Einstellung ein Auftrag der Art `einstellung` (Schlüssel = Name der Einstellung) an
+`PUT /einstellungen/{schluessel}` mit dem zuletzt gelesenen Stand; Konflikt = 409 `stand_veraltet`. Gelesen wird beim
+Öffnen, auf Knopfdruck und stündlich (`GET /einstellungen/{schluessel}`). Gegenstück im Produkt fehlt noch (Dienstkonto).

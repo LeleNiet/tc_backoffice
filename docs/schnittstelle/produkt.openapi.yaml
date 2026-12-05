@@ -295,6 +295,43 @@ paths:
         '200': {description: gespeichert, content: {application/json: {schema: {$ref: '#/components/schemas/PaketUebersicht'}}}}
         '409': {$ref: '#/components/responses/Fehler'}
         '422': {$ref: '#/components/responses/Fehler'}
+  /einstellungen/{schluessel}:
+    parameters:
+      - {name: schluessel, in: path, required: true, schema: {type: string, enum: [plans.change_on, mail.blocked_domains, startseite.wetter]}}
+    get:
+      operationId: einstellungLesen
+      summary: Eine Plattform-Einstellung, die das Backoffice pflegt (Recht pakete.pflegen)
+      description: |
+        Wie auf der Seite „Pakete“ der Plattform (plans.ts PLATFORM_SETTING_CATALOG). `plans.change_on`: Paketwechsel ab
+        `any_day` (Vorgabe) oder `month_start`; die erste Zuordnung eines Trägers geht immer an jedem Tag.
+        `mail.blocked_domains`: Liste gesperrter Domains (klein, ohne „@“, höchstens 50, Vorgabe [azav-pilot.de]); an sie
+        gehen keine automatischen E-Mails und es entsteht keine Einladung, Subdomains gelten mit.
+        `startseite.wetter`: Ob die Kachel „Wetter“ aller Träger die Vorhersage des Deutschen Wetterdienstes zeigt
+        (Bright Sky, nur gerundete Koordinaten). Aus: nur Uhrzeit, Datum und Ort. Vorgabe aus. In der Plattform steht der
+        Schalter auf der Seite „Pakete“ (WetterSection.tsx, Einstellung `startseite.wetter` in plans.ts).
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Einstellung'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+    put:
+      operationId: einstellungSpeichern
+      summary: Plattform-Einstellung setzen (Recht pakete.pflegen)
+      description: |
+        `stand` ist der zuletzt gelesene Stand; hat ihn inzwischen jemand geändert, 409 `stand_veraltet`. Ein unveränderter
+        Wert ergibt 200 ohne neuen Stand. Jede Änderung ist ein neuer Eintrag im Verlauf des Produkts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wert, stand]
+              properties:
+                wert: {description: 'je Einstellung: string (plans.change_on), string[] (mail.blocked_domains), boolean (startseite.wetter)'}
+                stand: {type: [integer, 'null']}
+      responses:
+        '200': {description: gespeichert, content: {application/json: {schema: {$ref: '#/components/schemas/Einstellung'}}}}
+        '409': {$ref: '#/components/responses/Fehler'}
+        '422': {$ref: '#/components/responses/Fehler'}
   /ki:
     get:
       operationId: kiLesen
@@ -543,6 +580,13 @@ components:
           type: [string, 'null']
           enum: [personal, teilnehmende, vertrieb, anbindung, ki, null]
           description: Bereich als Zusatzfunktion (PLAN_EXTRA_GROUPS); null = „Weitere Funktionen“. Auch bei Grundfunktionen gesetzt.
+    Einstellung:
+      type: object
+      required: [wert, stand, geaendert_am]
+      properties:
+        wert: {description: 'je Einstellung: string, string[] oder boolean'}
+        stand: {type: integer, description: 0 = Voreinstellung}
+        geaendert_am: {type: [string, 'null'], format: date-time}
     PaketUebersicht:
       type: object
       required: [grundfunktionen, zusatzfunktionen, pakete]

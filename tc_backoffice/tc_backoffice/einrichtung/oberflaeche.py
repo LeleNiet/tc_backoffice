@@ -44,6 +44,7 @@ def ist_test() -> bool:
 # links (`traeger_complete/sidebar/`). Einzelne Masken von Pakete und KI benennt plattform.TITEL danach genauer.
 TITEL = {
 	"TC Pakete": "Pakete",
+	"TC Plattform Einstellungen": "Plattform-Einstellungen",
 	"TC KI Einstellungen": "KI",
 	"TC Mandantenstatus": "Mandanten",
 	"TC Neuigkeit": "Was ist neu?",
