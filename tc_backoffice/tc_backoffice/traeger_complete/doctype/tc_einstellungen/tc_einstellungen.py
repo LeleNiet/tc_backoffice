@@ -13,6 +13,8 @@ class TCEinstellungen(Document):
 			frappe.throw(_("Der Nachlass muss zwischen 0 und unter 100 % liegen."))
 		if (self.jahresvertrag_monate or 0) < 1:
 			frappe.throw(_("Die Laufzeit des Jahresvertrags muss mindestens einen Monat betragen."))
+		if (self.jahresvertrag_verlaengerung or 0) < 0:
+			frappe.throw(_("Die Verlängerung des Jahresvertrags darf nicht negativ sein."))
 		if (self.rechnung_obergrenze or 0) <= 0:
 			frappe.throw(_("Die Obergrenze je Rechnung muss größer als 0 sein."))
 		if not 0 <= (self.abweichung_vormonat or 0) <= 1000:
