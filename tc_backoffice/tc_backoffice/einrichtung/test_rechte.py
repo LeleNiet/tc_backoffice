@@ -150,13 +150,16 @@ class TestRechte(IntegrationTestCase):
 
 		KACHELN_TITEL = [k["app_title"] for k in KACHELN.values()]
 
-		bootinfo = frappe._dict(app_data=get_app_data())
+		bootinfo = frappe._dict(app_data=get_app_data(), module_sidebars={"Traeger Complete": {"label": "Traeger Complete"}})
 		kacheln(bootinfo)
+		self.assertEqual(bootinfo.module_sidebars["Traeger Complete"]["label"], "App Control")
 		schreibtisch = [a for a in bootinfo.app_data if a["on_apps_screen"]]
 		titel = {a["app_name"]: a["app_title"] for a in schreibtisch}
-		self.assertEqual(titel["erpnext"], "Finanzen")
-		self.assertEqual(titel["hrms"], "Mitarbeiter")
+		self.assertEqual(titel["erpnext"], "ERP")
+		self.assertEqual(titel["hrms"], "Personalwesen")
 		self.assertEqual(titel["frappe"], "System")
+		self.assertEqual(titel["tc_backoffice"], "App Control")
+		self.assertEqual(frappe.db.get_value("Workspace", "Traeger Complete", "title"), "App Control")
 		self.assertFalse([t for t in titel.values() if "Frappe" in t or "ERPNext" in t])
 		# der Desk übersetzt die Namen noch einmal: sie müssen auf Deutsch gleich bleiben
 		from frappe.translate import get_all_translations
@@ -165,8 +168,13 @@ class TestRechte(IntegrationTestCase):
 		self.assertEqual({t: de.get(t, t) for t in KACHELN_TITEL}, {t: t for t in KACHELN_TITEL})
 		logos = {a["app_name"]: a["app_logo_url"] for a in schreibtisch}
 		self.assertTrue(logos["working_time"].endswith("/kachel-arbeitszeit.svg"))
-		self.assertTrue(logos["sipgate"].endswith("/kachel-telefonie.svg"))
+		self.assertTrue(logos["sipgate"].endswith("/kachel-sipgate.svg"))
 		self.assertTrue(logos["tc_backoffice"].endswith("/app-kachel.svg"))
+		reihe = [a["app_name"] for a in sorted(schreibtisch, key=lambda a: a["sequence_id"])]
+		self.assertEqual(
+			reihe,
+			["erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate", "frappe"],
+		)
 		# alle Kachelsymbole verschieden
 		self.assertEqual(len(set(map(str, logos.values()))), len(logos))
 		self.assertTrue(frappe.db.exists("Workspace", "Traeger Complete"))
