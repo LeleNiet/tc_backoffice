@@ -85,6 +85,12 @@ REGELN = {
 	("Supplier", "TC Steuerberater", 0): LESEN,
 	("Company", "TC Steuerberater", 0): LESEN,
 	("Fiscal Year", "TC Steuerberater", 0): LESEN,
+	# BO-18 Telefonie: Onboarding und Support nehmen an und pflegen die Notiz; Vertrieb, SDR und
+	# Geschäftsführung sehen Anrufe am Kunden. Anlegen nur über die Meldung von sipgate.
+	("Call Log", "TC Onboarding Support", 0): {"read": 1, "write": 1, "report": 1, "print": 1},
+	("Call Log", "TC Vertrieb", 0): LESEN,
+	("Call Log", "TC SDR", 0): LESEN,
+	("Call Log", "TC Geschäftsführung", 0): LESEN,
 }
 
 # Felder des Abos, die nur die Geschäftsführung setzt (Rechtestufe 1)
