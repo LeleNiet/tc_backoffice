@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""Simulator des Produkts nach docs/schnittstelle/produkt.openapi.yaml (SV-1).
+
+Nur für die lokale Umgebung und Tests. Daten liegen im Speicher und sind erfunden.
+Umgebung:
+  SIM_SCHLUESSEL   erwarteter Schlüssel des Dienstkontos (Standard: sim-schluessel)
+  SIM_MANDANTEN    Zahl vorab angelegter Beispielträger (Standard: 3)
+  SIM_PORT         Port (Standard: 8099)
+Steuerung für Tests (ohne Schlüssel nicht erreichbar):
+  POST /sim/zuruecksetzen            Zustand leeren, Beispielträger neu anlegen
+  POST /sim/stoerung {"anzahl": n}   die nächsten n Aufrufe mit 503 beantworten
+  POST /sim/nutzung                  Nutzung eines Monats fest vorgeben
+  POST /sim/einrichtung              Einrichtungsstand eines Mandanten setzen
+"""
+
+import calendar
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import threading
+import uuid
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PREFIX = "/api/betreiber/v1"
+PAKETE = ["basic", "premium", "ultra"]
+GRUENDE = {"zahlungsverzug", "vertragsende"}
+SCHLUESSEL = os.environ.get("SIM_SCHLUESSEL", "sim-schluessel")
+NUR_LESEN_JE_STUNDE = int(os.environ.get("SIM_NUR_LESEN_JE_STUNDE", "20"))
+KUNDENNUMMER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+KURZNAME = re.compile(r"^[a-z0-9-]{3,40}$")
+
+lock = threading.Lock()
+zustand: dict = {}
+
+
+def jetzt() -> dt.datetime:
+	return dt.datetime.now(dt.UTC).replace(microsecond=0)
+
+
+def heute() -> dt.date:
+	return dt.date.today()
+
+
+def iso(t: dt.datetime) -> str:
+	return t.isoformat().replace("+00:00", "Z")
+
+
+def plus_monat(d: dt.date) -> dt.date:
+	jahr, monat = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+	return dt.date(jahr, monat, min(d.day, calendar.monthrange(jahr, monat)[1]))
+
+
+def downgrade_ab(eingang: dt.date) -> dt.date:
+	"""Mindestens ein Monat, wirksam zum 15. oder Monatsende; das kleinere Paket gilt ab dem 16. bzw. 1."""
+	frist = plus_monat(eingang)
+	if frist.day <= 15:
+		return frist.replace(day=16)
+	return plus_monat(frist.replace(day=1))
+
+
+def zahl(seed: str, unten: int, oben: int) -> int:
+	h = int(hashlib.sha256(seed.encode()).hexdigest()[:8], 16)
+	return unten + h % (oben - unten + 1)
+
+
+def neuer_mandant(daten: dict, test: bool = False) -> dict:
+	kn = daten["kundennummer"]
+	n_standorte = zahl(kn + "s", 1, 3)
+	m = {
+		"kundennummer": kn,
+		"mandant_id": str(uuid.uuid5(uuid.NAMESPACE_URL, "tc-sim/" + kn)),
+		"kurzname": daten["kurzname"],
+		"name": daten["name"],
+		"zustand": "test" if test else "aktiv",
+		"grund": None,
+		"einrichtung": {"stand": "eingeladen", "schritt": None, "einladung": "offen", "erste_ue_am": None},
+		"paket": {"aktuell": daten["paket"], "seit": heute().isoformat(), "naechstes": None},
+		"laufzeit_ende": daten.get("laufzeit_ende"),
+		"zahlen": {"mitarbeitende": zahl(kn + "m", 1, 40), "teilnehmende": zahl(kn + "t", 0, 400), "standorte": n_standorte},
+		"standorte": [{"id": f"{kn}-st{i + 1}", "name": f"Standort {i + 1}", "aktiv": True} for i in range(n_standorte)],
+		"geaendert_am": iso(jetzt()),
+		"_anlage": {k: daten.get(k) for k in ("kurzname", "name", "paket", "weg")} | {"email": daten["einrichtung"]["email"]},
+	}
+	return m
+
+
+def zuruecksetzen() -> None:
+	zustand.clear()
+	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": []})
+	for i in range(int(os.environ.get("SIM_MANDANTEN", "3"))):
+		kn = f"SIM-{i + 1:05d}"
+		m = neuer_mandant(
+			{
+				"kundennummer": kn, "kurzname": f"sim-{i + 1}", "name": f"Beispielträger {i + 1}",
+				"paket": PAKETE[i % 3], "weg": "manuell", "einrichtung": {"name": "Beispiel", "email": f"gf{i + 1}@example.invalid"},
+			}
+		)
+		m["einrichtung"] = {"stand": "abgeschlossen", "schritt": None, "einladung": "angenommen", "erste_ue_am": "2026-11-02"}
+		zustand["mandanten"][kn] = m
+
+
+def oeffentlich(m: dict) -> dict:
+	return {k: v for k, v in m.items() if not k.startswith("_")}
+
+
+def geaendert(m: dict) -> None:
+	m["geaendert_am"] = iso(jetzt())
+
+
+def aktuelles_paket(m: dict) -> None:
+	n = m["paket"]["naechstes"]
+	if n and dt.date.fromisoformat(n["ab"]) <= heute():
+		m["paket"] = {"aktuell": n["paket"], "seit": n["ab"], "naechstes": None}
+		geaendert(m)
+
+
+def ue(wert) -> str:
+	return f"{Decimal(str(wert)).quantize(Decimal('0.01'))}"
+
+
+def nutzung(m: dict, monat: str) -> dict:
+	vorgabe = zustand["nutzung"].get((m["kundennummer"], monat))
+	if vorgabe is not None:
+		return {"kundennummer": m["kundennummer"], "monat": monat, **vorgabe}
+	zeilen = []
+	for st in m["standorte"]:
+		minuten = zahl(f"{m['kundennummer']}{st['id']}{monat}", 0, 400000)
+		zeilen.append({"standort_id": st["id"], "standort_name": st["name"], "paket": m["paket"]["aktuell"], "ue": ue(Decimal(minuten) / 45 / 10)})
+	return {"kundennummer": m["kundennummer"], "monat": monat, "zeilen": zeilen, "nachtraege": []}
+
+
+class Handler(BaseHTTPRequestHandler):
+	server_version = "tc-produkt-sim/1"
+
+	def log_message(self, fmt, *args):
+		if os.environ.get("SIM_LEISE") != "1":
+			super().log_message(fmt, *args)
+
+	def antwort(self, code: int, daten=None, kopf: dict | None = None):
+		body = b"" if daten is None else json.dumps(daten, ensure_ascii=False).encode()
+		self.send_response(code)
+		self.send_header("Content-Type", "application/json; charset=utf-8")
+		self.send_header("Content-Length", str(len(body)))
+		for k, v in (kopf or {}).items():
+			self.send_header(k, v)
+		self.end_headers()
+		self.wfile.write(body)
+
+	def fehler(self, code: int, kennung: str, meldung: str):
+		self.antwort(code, {"fehler": kennung, "meldung": meldung})
+
+	def koerper(self) -> dict:
+		laenge = int(self.headers.get("Content-Length") or 0)
+		if not laenge:
+			return {}
+		return json.loads(self.rfile.read(laenge))
+
+	def do_GET(self):
+		self.verteilen("GET")
+
+	def do_POST(self):
+		self.verteilen("POST")
+
+	def do_PUT(self):
+		self.verteilen("PUT")
+
+	def do_DELETE(self):
+		self.verteilen("DELETE")
+
+	def verteilen(self, methode: str):
+		pfad, _, abfrage = self.path.partition("?")
+		if self.headers.get("Authorization") != f"Bearer {SCHLUESSEL}":
+			return self.fehler(401, "nicht_angemeldet", "Schlüssel des Dienstkontos fehlt oder ist falsch")
+		try:
+			daten = self.koerper() if methode in ("POST", "PUT") else {}
+		except json.JSONDecodeError:
+			return self.fehler(400, "ungueltig", "Kein gültiges JSON")
+		with lock:
+			if pfad.startswith("/sim/"):
+				return self.steuerung(pfad, daten)
+			if zustand["stoerung"] > 0:
+				zustand["stoerung"] -= 1
+				return self.fehler(503, "stoerung", "Simulierte Störung")
+			if not pfad.startswith(PREFIX):
+				return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")
+			teile = [t for t in pfad[len(PREFIX):].split("/") if t]
+			try:
+				return self.route(methode, teile, daten, abfrage)
+			except (KeyError, ValueError, TypeError) as e:
+				return self.fehler(422, "ungueltig", f"Ungültige Angaben: {e}")
+
+	def steuerung(self, pfad: str, daten: dict):
+		if pfad == "/sim/zuruecksetzen":
+			zuruecksetzen()
+		elif pfad == "/sim/stoerung":
+			zustand["stoerung"] = int(daten.get("anzahl", 1))
+		elif pfad == "/sim/nutzung":
+			zustand["nutzung"][(daten["kundennummer"], daten["monat"])] = {"zeilen": daten["zeilen"], "nachtraege": daten.get("nachtraege", [])}
+		elif pfad == "/sim/einrichtung":
+			m = zustand["mandanten"][daten["kundennummer"]]
+			m["einrichtung"].update(daten["einrichtung"])
+			geaendert(m)
+		elif pfad == "/sim/zustand":
+			return self.antwort(200, {"mandanten": len(zustand["mandanten"]), "neuigkeiten": zustand["neuigkeiten"], "wartung": zustand["wartung"]})
+		else:
+			return self.fehler(404, "nicht_gefunden", "Unbekannte Steuerung")
+		return self.antwort(200, {"ok": True})
+
+	def mandant(self, kn: str) -> dict | None:
+		m = zustand["mandanten"].get(kn)
+		if m:
+			aktuelles_paket(m)
+		return m
+
+	def route(self, methode: str, t: list, d: dict, abfrage: str):
+		if t == ["mandanten"] and methode == "POST":
+			return self.anlegen(d)
+		if t == ["aenderungen"] and methode == "GET":
+			seit = None
+			for teil in abfrage.split("&"):
+				if teil.startswith("seit="):
+					seit = dt.datetime.fromisoformat(teil[5:].replace("%3A", ":").replace("Z", "+00:00").replace("%2B", "+"))
+			bis = jetzt()
+			liste = []
+			for m in zustand["mandanten"].values():
+				aktuelles_paket(m)
+				if seit is None or dt.datetime.fromisoformat(m["geaendert_am"].replace("Z", "+00:00")) >= seit:
+					liste.append(oeffentlich(m))
+			return self.antwort(200, {"bis": iso(bis), "mandanten": liste})
+		if t == ["funktionen"] and methode == "GET":
+			return self.antwort(200, [{"schluessel": s, "name": s.replace("_", " ").title()} for s in ("teilnehmende", "kurse", "rechnungen", "smart")])
+		if t == ["neuigkeiten"] and methode == "POST":
+			eintrag = {"schluessel": d["schluessel"], "titel": d["titel"], "text": d["text"], "funktion": d.get("funktion"), "zustand": "entwurf"}
+			alt = zustand["neuigkeiten"].get(d["schluessel"])
+			if alt:
+				eintrag["zustand"] = alt["zustand"]
+			zustand["neuigkeiten"][d["schluessel"]] = eintrag
+			return self.antwort(200, eintrag)
+		if len(t) == 3 and t[0] == "neuigkeiten" and methode == "POST":
+			eintrag = zustand["neuigkeiten"].get(t[1])
+			if not eintrag:
+				return self.fehler(404, "nicht_gefunden", "Eintrag unbekannt")
+			eintrag["zustand"] = {"veroeffentlichen": "veroeffentlicht", "zurueckziehen": "zurueckgezogen"}[t[2]]
+			return self.antwort(200, eintrag)
+		if t == ["wartung"] and methode == "PUT":
+			if dt.datetime.fromisoformat(d["ende"]) <= dt.datetime.fromisoformat(d["beginn"]):
+				return self.fehler(422, "ungueltig", "Ende vor Beginn")
+			zustand["wartung"] = {"beginn": d["beginn"], "ende": d["ende"], "hinweis": d.get("hinweis", "")}
+			return self.antwort(200, zustand["wartung"])
+		if t == ["wartung"] and methode == "DELETE":
+			zustand["wartung"] = None
+			return self.antwort(204)
+		if len(t) >= 2 and t[0] == "mandanten":
+			m = self.mandant(t[1])
+			if not m:
+				return self.fehler(404, "nicht_gefunden", "Mandant unbekannt")
+			rest = t[2:]
+			if rest == [] and methode == "GET":
+				return self.antwort(200, oeffentlich(m))
+			if rest == ["einladung"] and methode == "POST":
+				if m["einrichtung"]["einladung"] == "angenommen":
+					return self.fehler(409, "einladung_angenommen", "Die Einladung wurde schon angenommen")
+				if not EMAIL.match(d["email"]):
+					return self.fehler(422, "ungueltig", "E-Mail-Adresse ungültig")
+				m["_anlage"]["email"] = d["email"]
+				geaendert(m)
+				return self.antwort(200, oeffentlich(m))
+			if rest == ["paketwechsel"] and methode == "POST":
+				return self.paketwechsel(m, d)
+			if rest == ["laufzeit"] and methode == "PUT":
+				ende = d["laufzeit_ende"]
+				if ende is not None:
+					dt.date.fromisoformat(ende)
+				m["laufzeit_ende"] = ende
+				geaendert(m)
+				return self.antwort(200, oeffentlich(m))
+			if rest == ["einschraenkung"] and methode == "PUT":
+				return self.einschraenkung(m, d)
+			if len(rest) == 2 and rest[0] == "nutzung" and methode == "GET":
+				if not re.match(r"^\d{4}-\d{2}$", rest[1]):
+					return self.fehler(422, "ungueltig", "Monat als YYYY-MM")
+				if rest[1] >= heute().strftime("%Y-%m"):
+					return self.fehler(425, "monat_offen", "Der Monat ist noch nicht abgelaufen")
+				return self.antwort(200, nutzung(m, rest[1]))
+		return self.fehler(404, "nicht_gefunden", "Unbekannter Pfad")
+
+	def anlegen(self, d: dict):
+		for feld in ("kundennummer", "kurzname", "name", "paket", "weg", "einrichtung"):
+			if not d.get(feld):
+				return self.fehler(422, "ungueltig", f"{feld} fehlt")
+		if not KUNDENNUMMER.match(d["kundennummer"]) or not KURZNAME.match(d["kurzname"]):
+			return self.fehler(422, "ungueltig", "Kundennummer oder Kurzname ungültig")
+		if d["paket"] not in PAKETE or d["weg"] not in ("manuell", "azav_pilot") or not EMAIL.match(d["einrichtung"].get("email", "")):
+			return self.fehler(422, "ungueltig", "Paket, Weg oder E-Mail ungültig")
+		alt = zustand["mandanten"].get(d["kundennummer"])
+		if alt:
+			gleich = alt["_anlage"] == {k: d.get(k) for k in ("kurzname", "name", "paket", "weg")} | {"email": d["einrichtung"]["email"]}
+			if gleich:
+				return self.antwort(200, oeffentlich(alt))
+			return self.fehler(409, "daten_abweichend", "Die Kundennummer besteht schon mit anderen Daten")
+		if any(m["kurzname"] == d["kurzname"] for m in zustand["mandanten"].values()):
+			return self.fehler(409, "kurzname_vergeben", "Der Kurzname ist vergeben")
+		m = neuer_mandant(d)
+		zustand["mandanten"][d["kundennummer"]] = m
+		return self.antwort(201, oeffentlich(m))
+
+	def paketwechsel(self, m: dict, d: dict):
+		neu = d["paket"]
+		if neu not in PAKETE:
+			return self.fehler(422, "ungueltig", "Paket unbekannt")
+		eingang = dt.date.fromisoformat(d["eingang"])
+		alt = m["paket"]["aktuell"]
+		if neu == alt:
+			m["paket"]["naechstes"] = None
+			geaendert(m)
+			return self.antwort(200, {"art": "gleich", "paket": neu, "ab": m["paket"]["seit"], "vorgemerkt": False})
+		if PAKETE.index(neu) > PAKETE.index(alt):
+			ab, art, vorgemerkt = max(eingang, heute()), "upgrade", False
+			m["paket"] = {"aktuell": neu, "seit": ab.isoformat(), "naechstes": None}
+		else:
+			ab, art, vorgemerkt = downgrade_ab(eingang), "downgrade", False
+			if m["laufzeit_ende"]:
+				nach_laufzeit = dt.date.fromisoformat(m["laufzeit_ende"]) + dt.timedelta(days=1)
+				if ab < nach_laufzeit:
+					ab, vorgemerkt = nach_laufzeit, True
+			m["paket"]["naechstes"] = {"paket": neu, "ab": ab.isoformat()}
+		geaendert(m)
+		return self.antwort(200, {"art": art, "paket": neu, "ab": ab.isoformat(), "vorgemerkt": vorgemerkt})
+
+	def einschraenkung(self, m: dict, d: dict):
+		ziel, grund = d["zustand"], d["grund"]
+		if ziel not in ("nur_lesen", "aktiv") or grund not in GRUENDE:
+			return self.fehler(422, "ungueltig", "Zustand oder Grund ungültig")
+		if ziel == "nur_lesen":
+			if m["zustand"] != "nur_lesen":
+				grenze = jetzt() - dt.timedelta(hours=1)
+				zustand["nur_lesen"] = [t for t in zustand["nur_lesen"] if t > grenze]
+				if len(zustand["nur_lesen"]) >= NUR_LESEN_JE_STUNDE:
+					self.antwort(429, {"fehler": "zu_viele", "meldung": "Zu viele Einschränkungen in einer Stunde"}, {"Retry-After": "3600"})
+					return None
+				zustand["nur_lesen"].append(jetzt())
+			if m["grund"] != "vertragsende":
+				m["grund"] = grund
+			m["zustand"] = "nur_lesen"
+		else:
+			if m["zustand"] == "nur_lesen" and m["grund"] == "vertragsende" and grund != "vertragsende":
+				return self.fehler(409, "grund_vertragsende", "Nach Vertragsende hebt eine Zahlung die Einschränkung nicht auf")
+			if m["zustand"] == "nur_lesen":
+				m["zustand"], m["grund"] = "aktiv", None
+		geaendert(m)
+		return self.antwort(200, oeffentlich(m))
+
+
+def main():
+	zuruecksetzen()
+	port = int(os.environ.get("SIM_PORT", "8099"))
+	print(f"Produkt-Simulator auf Port {port}, {len(zustand['mandanten'])} Beispielträger", flush=True)
+	ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+	main()
