@@ -155,3 +155,6 @@ volumes:
 
 networks:
   tc:
+    # Mit IPv6 sieht Caddy die echte Adresse auch bei Zugriffen über IPv6 (sonst die des Docker-Proxys,
+    # und die IP-Freigabe sperrt alle IPv6-Zugriffe).
+    enable_ipv6: true
