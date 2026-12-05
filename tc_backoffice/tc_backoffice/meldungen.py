@@ -10,7 +10,10 @@ from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen im
 
 
 def raven_melden(text: str) -> bool:
-	"""Schreibt einen Alarm in den Raven-Kanal aus den Einstellungen. Gibt zurück, ob er geschrieben wurde."""
+	"""Schreibt einen Alarm in den Raven-Kanal aus den Einstellungen. Gibt zurück, ob er geschrieben wurde.
+
+	Die Meldung liegt in der Transaktion des Aufrufers: Wer danach zurückrollt, muss vorher committen.
+	"""
 	kanal = einstellungen().raven_kanal
 	if not kanal or "raven" not in frappe.get_installed_apps():
 		return False
@@ -35,7 +38,10 @@ def herzschlag(status: str = "up", nachricht: str = "OK") -> bool:
 		return False
 	try:
 		antwort = requests.get(url, params={"status": status, "msg": nachricht}, timeout=10)
-		return antwort.ok
-	except requests.RequestException:
-		frappe.log_error(title="TC Herzschlag an Uptime Kuma fehlgeschlagen")
+	except requests.RequestException as fehler:
+		# Die Adresse enthält das Token: nur die Art des Fehlers protokollieren, keinen Traceback.
+		frappe.log_error(title="TC Herzschlag an Uptime Kuma fehlgeschlagen", message=type(fehler).__name__)
 		return False
+	if not antwort.ok:
+		frappe.log_error(title="TC Herzschlag an Uptime Kuma abgelehnt", message=f"HTTP {antwort.status_code}")
+	return antwort.ok

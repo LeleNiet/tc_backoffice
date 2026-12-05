@@ -11,12 +11,17 @@ class TestTCEinstellungen(IntegrationTestCase):
 	def setUp(self):
 		self.doc = frappe.get_single("TC Einstellungen")
 
+	def tearDown(self):
+		# Die Datenbank rollt zurück, der Cache nicht: sonst sähe einstellungen() danach Testwerte.
+		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
+
 	def test_vorgaben_des_plans(self):
 		neu = frappe.new_doc("TC Einstellungen")
 		self.assertEqual(neu.jahresvertrag_nachlass, 20)
 		self.assertEqual(neu.jahresvertrag_monate, 12)
 		self.assertEqual(neu.abweichung_vormonat, 30)
 		self.assertEqual(neu.versand_aktiv, 0)
+		self.assertEqual(neu.rechnung_obergrenze, 10000)
 		for dienst in ("produkt", "documenso", "revolut", "revolut_lastschrift", "graph", "sipgate", "ki"):
 			self.assertEqual(neu.get(f"{dienst}_aktiv"), 0, dienst)
 
@@ -25,6 +30,13 @@ class TestTCEinstellungen(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, self.doc.save)
 		self.doc.reload()
 		self.doc.jahresvertrag_nachlass = -1
+		self.assertRaises(frappe.ValidationError, self.doc.save)
+
+	def test_obergrenze_und_abweichung(self):
+		self.doc.rechnung_obergrenze = 0
+		self.assertRaises(frappe.ValidationError, self.doc.save)
+		self.doc.reload()
+		self.doc.abweichung_vormonat = -1
 		self.assertRaises(frappe.ValidationError, self.doc.save)
 
 	def test_laufzeit_mindestens_ein_monat(self):

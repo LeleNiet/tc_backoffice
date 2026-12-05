@@ -6,7 +6,7 @@ Gilt für jede Sitzung. Lesen, was die Aufgabe braucht: die Auftragsdatei `docs/
 
 - Ein Paket ist eine Auftragsdatei, ein Zweig `claude/c-<paket-klein>`, ein PR gegen `main`. Nie auf `main` arbeiten oder pushen.
 - Bauen und testen nur in der Container-Umgebung (`make site`, ab BO-02 `make test`). Auf Servern wird nichts von Hand eingerichtet.
-- Je PR eine unabhängige Prüfung durch einen Prüf-Agenten mit Sonnet 5.5; bei Anmeldung, Rechten, eingehenden Meldungen, Geld, Schnittstelle, CI und `deploy/` zusätzlich Sicherheitsprüfung. Es laufen nur Opus 5.5, Sonnet 5.5 und Haiku 5.5.
+- Tempo-Regel (Vorgabe 5.12.2026, gilt für alle Pakete und Threads, bis sie aufgehoben wird): keine Prüf-Agenten. Der Thread testet selbst (`make test`, Skript-Tests) und führt seinen PR danach selbst per Squash nach `main` zusammen; Paketzweige werden nach dem Zusammenführen gelöscht. Es laufen nur Opus 5.5, Sonnet 5.5 und Haiku 5.5.
 - Dateien einzeln stagen, nie `git add .` oder `git add -A`.
 
 ## Leitplanken
