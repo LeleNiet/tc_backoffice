@@ -171,7 +171,7 @@ def auftrag_ausfuehren(name: str):
 		else:
 			auftrag.naechster_versuch = add_to_date(now_datetime(), minutes=ABSTAND_MINUTEN[auftrag.versuche - 1])
 		auftrag.save(ignore_permissions=True)
-		frappe.db.commit()
+		_festschreiben()
 		return
 	auftrag.status = "Erledigt"
 	auftrag.erledigt_am = now_datetime()
@@ -181,7 +181,7 @@ def auftrag_ausfuehren(name: str):
 	nachher = NACH_ERFOLG.get(auftrag.art)
 	if nachher:
 		nachher(auftrag, antwort)
-	frappe.db.commit()
+	_festschreiben()
 
 
 def _alarm(auftrag):
@@ -296,3 +296,9 @@ def _kontakt(kunde: str, deal):
 			"links": [{"link_doctype": "Customer", "link_name": kunde}],
 		}
 	).insert(ignore_permissions=True)
+
+
+def _festschreiben():
+	"""Commit nach jedem Schritt im Planer; in Tests bleibt alles in der Transaktion des Tests."""
+	if not frappe.flags.in_test:
+		frappe.db.commit()
