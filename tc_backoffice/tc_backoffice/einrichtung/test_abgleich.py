@@ -34,8 +34,10 @@ class TestAbgleich(IntegrationTestCase):
 		sim("/sim/zuruecksetzen", {"anzahl": 0})
 		k = kunde("Testträger Abgleich")
 		ausfuehren(produkt.mandant_anlegen(k, "abgleich", "premium", "manuell", "Eva Test", "eva@traeger-abgl.invalid"))
+		# Die Anlage schreibt den Status sofort (BO-13); der Abgleich liest ihn und ändert nichts
+		self.assertTrue(frappe.db.exists("TC Mandantenstatus", produkt.kundennummer(k)))
 		ergebnis = abgleich.abgleichen()
-		self.assertEqual(ergebnis["geschrieben"], 1)
+		self.assertEqual((ergebnis["gelesen"], ergebnis["geschrieben"]), (1, 0))
 		status = frappe.get_doc("TC Mandantenstatus", produkt.kundennummer(k))
 		self.assertEqual(status.kunde, k)
 		self.assertEqual(status.paket, "premium")

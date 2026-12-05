@@ -68,6 +68,8 @@ doc_events = {
 		"before_validate": [
 			"tc_backoffice.abo.rechnung_vor_pruefung",
 			"tc_backoffice.rechnung.zahlung.rechnung_zahlungsweg",
+			# BO-12: Ansprechpartner der Firma, Fälligkeit nach der Zahlungsbedingung des Kunden
+			"tc_backoffice.abrechnung.rechnung_vorbereiten",
 		],
 		"before_submit": "tc_backoffice.abo.rechnung_vor_buchung",
 		"after_einvoice_generation": "tc_backoffice.rechnung.zahlung.einvoice_ergaenzen",

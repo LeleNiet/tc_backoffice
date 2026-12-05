@@ -257,6 +257,11 @@ def mandant_anlegen(kunde: str, kurzname: str, paket: str, weg: str, einrichtung
 def _mandant_angelegt(auftrag, antwort: dict):
 	if auftrag.kunde and antwort.get("mandant_id"):
 		frappe.db.set_value("Customer", auftrag.kunde, "tc_mandant_id", antwort["mandant_id"], update_modified=False)
+	if antwort.get("kundennummer"):
+		# BO-13: Der neue Mandant steht sofort im Mandantenstatus (Laufzeitende, Paketstände am Abo)
+		from tc_backoffice.abgleich import uebernehmen
+
+		uebernehmen(antwort)
 
 
 NACH_ERFOLG["mandant_anlegen"] = _mandant_angelegt

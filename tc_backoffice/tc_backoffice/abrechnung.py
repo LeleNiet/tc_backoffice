@@ -222,6 +222,7 @@ def zeilen_anhaengen(rechnung: str) -> bool:
 	haupt = abo if abo.tc_abo_art != "Neben-Abo" else frappe.get_doc("Subscription", abo.tc_haupt_abo)
 	monat = monat_von(doc.from_date)
 	meldung = frappe.get_doc("TC Nutzungsmeldung", meldung_holen(haupt.party, monat))
+	neue = []  # (Zeile der Meldung, Zeile der Rechnung, Betrag)
 	for z in _zeilen_fuer(abo, meldung.zeilen):
 		menge = Decimal(str(z.ue)).quantize(CENT)
 		if not menge:
@@ -229,9 +230,10 @@ def zeilen_anhaengen(rechnung: str) -> bool:
 		artikel = PAKET_ARTIKEL[z.paket]
 		liste = listenpreis(artikel, doc.selling_price_list)
 		nachlass = Decimal(str(nachlass_am(haupt.name, monatsanfang(z.leistungsmonat)) or 0))
-		doc.append(
-			"items",
-			{
+		neue.append(
+			(
+				z,
+				{
 				"item_code": artikel,
 				"description": _beschreibung(z),
 				"qty": float(menge),
@@ -244,19 +246,63 @@ def zeilen_anhaengen(rechnung: str) -> bool:
 				"tc_standort_id": z.standort_id,
 				"tc_leistungsmonat": z.leistungsmonat,
 				"tc_ursprungsrechnung": z.ursprungsrechnung,
-			},
+				},
+				zeilenbetrag(menge, einzelpreis(liste, nachlass)),
+			)
 		)
+	# BO-12: Übersteigen die Stornos die Monatsrechnung, gehen sie je ursprünglicher Rechnung in eine Gutschrift
+	gesamt = sum((cent(i.amount) for i in doc.items), Decimal(0)) + sum((b for _z, _d, b in neue), Decimal(0))
+	abspalten = [(z, d) for z, d, b in neue if gesamt < 0 and b < 0 and z.ursprungsrechnung]
+	for z, d, _b in neue:
+		if not any(z is a for a, _ in abspalten):
+			doc.append("items", d)
 	datum = rechnungsdatum(monat)
 	doc.set_posting_time = 1
 	doc.posting_date = datum
-	doc.due_date = add_days(datum, abo.days_until_due or 14)
+	doc.due_date = faelligkeit(doc, abo)
 	doc.set("payment_schedule", [])  # ERPNext baut den Zahlungsplan aus dem neuen Fälligkeitstag neu
 	doc.tc_nutzungsmeldung = meldung.name
 	doc.flags.ignore_permissions = True
 	doc.save()
+	from tc_backoffice.rechnungslauf import anlegen, gutschrift_anlegen
+
+	gutschriften = [
+		gutschrift_anlegen(ursprung, [d for z, d in abspalten if z.ursprungsrechnung == ursprung], doc)
+		for ursprung in sorted({z.ursprungsrechnung for z, _d in abspalten})
+	]
+	anlegen(doc, gutschriften)  # BO-12: Stand je Abo und Monat
 	if abo.tc_abo_art != "Neben-Abo":
 		frappe.db.set_value("TC Nutzungsmeldung", meldung.name, {"status": "Angehängt", "rechnung": doc.name}, update_modified=False)
 	return True
+
+
+def faelligkeit(doc, abo=None):
+	"""Fälligkeit nach der Zahlungsbedingung der Rechnung (Überweisung, Lastschrift), sonst nach dem Abo."""
+	if doc.get("payment_terms_template"):
+		from erpnext.accounts.party import get_due_date_from_template
+
+		return getdate(get_due_date_from_template(doc.payment_terms_template, doc.posting_date, None))
+	tage = (abo.days_until_due if abo else None) or 14
+	return getdate(add_days(doc.posting_date, tage))
+
+
+def rechnung_vorbereiten(doc, method=None):
+	"""Hook an Sales Invoice.before_validate für Entwürfe.
+
+	Ansprechpartner der Firma aus den Einstellungen eintragen (die XRechnung verlangt ihn). Bei
+	Rechnungen aus dem Abo die Fälligkeit nach der Zahlungsbedingung des Kunden richten. Sonst lehnt
+	ERPNext die Rechnung ab, wenn die Frist am Abo länger ist (etwa 14 Tage am Abo, 5 Tage bei
+	Lastschrift)."""
+	if doc.docstatus != 0:
+		return
+	if not doc.get("company_contact_person") and einstellungen().get("rechnung_kontakt"):
+		doc.company_contact_person = einstellungen().rechnung_kontakt
+	if not doc.get("subscription") or not doc.get("payment_terms_template") or not doc.posting_date:
+		return
+	soll = faelligkeit(doc)
+	if not doc.due_date or getdate(doc.due_date) != soll:
+		doc.due_date = soll
+		doc.set("payment_schedule", [])
 
 
 def erwartete_summe(rechnung: str) -> Decimal:
@@ -301,6 +347,10 @@ def monatslauf(heute=None) -> dict:
 
 			raven_melden(_("Monatslauf: Verbrauchszeilen für Rechnung {0} nicht angehängt.").format(name))
 			_festschreiben()
+	# BO-12: prüfen, buchen, verschicken; setzt auch abgebrochene Läufe fort
+	from tc_backoffice.rechnungslauf import alle_fortsetzen
+
+	ergebnis["laeufe"] = alle_fortsetzen()
 	return ergebnis
 
 

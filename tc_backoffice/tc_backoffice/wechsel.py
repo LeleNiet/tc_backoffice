@@ -322,11 +322,11 @@ def ueberfaellig(kunde: str) -> bool:
 	)
 
 
-def vertragsende_pruefen():
+def vertragsende_pruefen(heute=None):
 	"""Planer, täglich: Nach dem Vertragsende (Tag nach „Kündigung zum“) wird der Zugang nur lesend."""
 	if not _abo_felder_da():
 		return
-	heute = getdate(nowdate())
+	heute = getdate(heute or nowdate())
 	for abo in frappe.get_all(
 		"Subscription",
 		filters={"party_type": "Customer", "tc_abo_art": HAUPT, "tc_kuendigung_zum": ["<", heute]},
