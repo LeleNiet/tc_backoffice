@@ -188,8 +188,8 @@
    "fieldname": "versand_aktiv",
    "fieldtype": "Check",
    "label": "Rechnungen automatisch versenden",
-   "default": "0",
-   "description": "Im ersten Abrechnungsmonat aus lassen: jede Rechnung wird einmal angesehen."
+   "default": "1",
+   "description": "Freigegeben am 5.12.2026: Rechnungen gehen nach Prüfung und Buchung selbst per E-Mail hinaus."
   },
   {
    "fieldname": "rechnung_absender",
@@ -399,15 +399,16 @@
   {
    "fieldname": "ki_section",
    "fieldtype": "Section Break",
-   "label": "KI-Auslesen (nur EU-Verarbeitung)"
+   "label": "KI-Auslesen"
   },
   {
    "fieldname": "ki_anbieter",
    "fieldtype": "Select",
    "label": "Anbieter",
-   "options": "Amazon Bedrock\nGoogle Vertex AI",
-   "default": "Amazon Bedrock",
-   "reqd": 1
+   "options": "Claude API\nAmazon Bedrock\nGoogle Vertex AI",
+   "default": "Claude API",
+   "reqd": 1,
+   "description": "Claude API zum Testen (nur Testdaten, keine EU-Region). Für echte Belege Bedrock oder Vertex in der EU mit AV-Vertrag."
   },
   {
    "fieldname": "ki_region",
@@ -415,15 +416,15 @@
    "label": "Region",
    "default": "eu-central-1",
    "reqd": 1,
-   "description": "Nur EU-Regionen: Bedrock z. B. eu-central-1, Vertex z. B. eu oder europe-west3."
+   "description": "Nur für Bedrock und Vertex, nur EU-Regionen: Bedrock z. B. eu-central-1, Vertex z. B. eu oder europe-west3."
   },
   {
    "fieldname": "ki_modell",
    "fieldtype": "Data",
    "label": "Modell",
-   "default": "anthropic.claude-haiku-5-5",
+   "default": "claude-haiku-5-5",
    "reqd": 1,
-   "description": "Claude Haiku 5.5. Bedrock: anthropic.claude-haiku-5-5, Vertex: claude-haiku-5-5."
+   "description": "Claude Haiku 5.5 (claude-haiku-5-5); für Bedrock wird „anthropic.“ vorangestellt."
   },
   {
    "fieldname": "ki_projekt",
@@ -442,8 +443,9 @@
   {
    "fieldname": "ki_zugang_schluessel",
    "fieldtype": "Password",
-   "label": "Geheimer Schlüssel bzw. Dienstkonto (JSON)",
-   "length": 8000
+   "label": "API-Schlüssel, geheimer Schlüssel bzw. Dienstkonto (JSON)",
+   "length": 8000,
+   "description": "Claude API: leer lassen und den Schlüssel als Geheimnis des Containers ablegen (TC_ANTHROPIC_SCHLUESSEL bzw. _DATEI)."
   },
   {
    "fieldname": "beleg_toleranz",
@@ -745,8 +747,8 @@
    "fieldname": "mahnung_versenden",
    "fieldtype": "Check",
    "label": "Mahnungen selbst buchen und per E-Mail senden",
-   "default": "0",
-   "description": "Vorschlag: aus. Dann bleiben die Mahnungen Entwurf; die Buchhaltung prüft, bucht und sendet sie in ERPNext."
+   "default": "1",
+   "description": "Freigegeben am 5.12.2026: Erinnerung und Mahnungen ohne Gebühren gehen selbst hinaus."
   },
   {
    "fieldname": "mahnung_anruf_pflicht",
@@ -758,7 +760,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 10:00:00",
+ "modified": "2026-12-05 11:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

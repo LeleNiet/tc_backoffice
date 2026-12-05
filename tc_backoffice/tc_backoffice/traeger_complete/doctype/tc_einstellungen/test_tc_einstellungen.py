@@ -23,7 +23,9 @@ class TestTCEinstellungen(IntegrationTestCase):
 		self.assertEqual(neu.jahresvertrag_nachlass, 20)
 		self.assertEqual(neu.jahresvertrag_monate, 12)
 		self.assertEqual(neu.abweichung_vormonat, 30)
-		self.assertEqual(neu.versand_aktiv, 0)
+		# Freigabe 5.12.2026: Rechnungen und Mahnungen gehen selbst hinaus
+		self.assertEqual(neu.versand_aktiv, 1)
+		self.assertEqual(neu.mahnung_versenden, 1)
 		self.assertEqual(neu.rechnung_obergrenze, 10000)
 		for dienst in ("produkt", "documenso", "revolut", "revolut_lastschrift", "graph", "sipgate", "ki"):
 			self.assertEqual(neu.get(f"{dienst}_aktiv"), 0, dienst)

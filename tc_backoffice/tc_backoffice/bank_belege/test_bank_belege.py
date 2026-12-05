@@ -4,6 +4,7 @@ Alle Namen, Nummern und IBANs sind erfunden (IBANs aus Beispielen der Banken).
 """
 
 import json
+import os
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -410,12 +411,38 @@ class TestBankBelege(IntegrationTestCase):
 
 	def test_ki_nur_in_der_eu(self):
 		e = frappe.get_single("TC Einstellungen")
+		e.ki_anbieter = "Amazon Bedrock"
 		e.ki_region = "us-east-1"
 		self.assertRaises(frappe.ValidationError, e.save)
 		e.reload()
 		for region in ("eu-central-1", "eu", "europe-west3"):
 			e.ki_region = region
 			e.save()
+		frappe.db.set_single_value("TC Einstellungen", {"ki_anbieter": "Claude API", "ki_region": "eu-central-1"})
+
+	def test_claude_api_zum_testen(self):
+		from tc_backoffice.bank_belege import ki
+
+		e = SimpleNamespace(ki_anbieter="Claude API", ki_modell="anthropic.claude-haiku-5-5")
+		self.assertEqual(ki.modell(e), "claude-haiku-5-5")
+		e.ki_anbieter = "Amazon Bedrock"
+		e.ki_modell = "claude-haiku-5-5"
+		self.assertEqual(ki.modell(e), "anthropic.claude-haiku-5-5")
+		# Ohne Schlüssel kein Aufruf; der Schlüssel kommt aus dem Container, nie aus dem Repository
+		e = frappe.get_single("TC Einstellungen")
+		e.ki_anbieter = "Claude API"
+		with patch.dict(os.environ, {}, clear=False):
+			os.environ.pop("TC_ANTHROPIC_SCHLUESSEL", None)
+			with patch.object(e, "get_password", return_value=None), patch.dict(frappe.conf, {"tc_anthropic_schluessel": None}):
+				self.assertRaises(ki.KIFehler, ki._client, e)
+			# Das Paket anthropic als Attrappe: Es fehlt im Entwicklungs-Image, und es wird nichts gesendet
+			paket = SimpleNamespace(Anthropic=lambda api_key: SimpleNamespace(api_key=api_key))
+			with (
+				patch.dict(os.environ, {"TC_ANTHROPIC_SCHLUESSEL": "attrappe"}),
+				patch.object(e, "get_password", return_value=None),
+				patch.dict("sys.modules", {"anthropic": paket}),
+			):
+				self.assertEqual(ki._client(e).api_key, "attrappe")
 
 	# Revolut
 

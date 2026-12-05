@@ -20,6 +20,7 @@ x-frappe: &frappe
     TC_DOCUMENSO_GEHEIMNIS_DATEI: /run/secrets/tc/documenso_geheimnis
     TC_SIPGATE_GEHEIMNIS_DATEI: /run/secrets/tc/sipgate_geheimnis
     TC_GRAPH_GEHEIMNIS_DATEI: /run/secrets/tc/graph_geheimnis
+    TC_ANTHROPIC_SCHLUESSEL_DATEI: /run/secrets/tc/anthropic_schluessel
     FRAPPE_REDIS_CACHE: redis://redis-cache:6379
     FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
   restart: unless-stopped
