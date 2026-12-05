@@ -20,6 +20,9 @@ add_to_apps_screen = [
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
 
+# Nicht benötigte Bereiche nach jeder Aktualisierung wieder aus der Leiste links ausblenden
+after_migrate = ["tc_backoffice.einrichtung.navigation.einrichten"]
+
 doc_events = {
 	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden
 	# BO-06: Rechnungsformat und Zahlungsweg (nach der Debitorennummer, sie ist die Käuferreferenz)
