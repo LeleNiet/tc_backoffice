@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 04:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "paket",
+  "ab",
+  "vorgemerkt"
+ ],
+ "fields": [
+  {
+   "fieldname": "paket",
+   "fieldtype": "Select",
+   "label": "Paket",
+   "options": "Basic\nPremium\nUltra",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ab",
+   "fieldtype": "Date",
+   "label": "Gilt ab",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "vorgemerkt",
+   "fieldtype": "Check",
+   "label": "Vorgemerkt",
+   "in_list_view": 1,
+   "read_only": 1,
+   "description": "Downgrade im Jahresvertrag, wirksam nach dem Laufzeitende"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 04:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Abo Paketstand",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1
+}
