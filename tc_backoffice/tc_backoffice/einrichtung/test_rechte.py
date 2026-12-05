@@ -162,27 +162,17 @@ class TestRechte(IntegrationTestCase):
 		self.assertFalse(sichtbar(self.ma))
 
 	def test_app_umschalter(self):
-		from tc_backoffice.einrichtung.oberflaeche import apps_liste
+		"""CRM, Helpdesk und Lernen holen frappe.apps.get_apps unverändert; die Titel kommen über Übersetzungen."""
+		from frappe.apps import get_apps
 
-		apps = apps_liste()
-		self.assertEqual(
-			[a["name"] for a in apps],
-			["erpnext", "crm", "helpdesk", "tc_backoffice", "hrms", "working_time", "lms", "raven", "sipgate", "insights"],
-		)
-		titel = {a["name"]: a["title"] for a in apps}
+		frappe.local.lang = "de"
+		titel = {a["name"]: a["title"] for a in get_apps()}
 		self.assertEqual(titel["erpnext"], "ERP")
 		self.assertEqual(titel["hrms"], "Personalwesen")
+		self.assertEqual(titel["working_time"], "Arbeitszeit")
+		self.assertEqual(titel["sipgate"], "sipgate")
 		self.assertEqual(titel["tc_backoffice"], "App Control")
-		logos = {a["name"]: a["logo"] for a in apps}
-		self.assertTrue(logos["sipgate"].endswith("/kachel-sipgate.svg"))
-		self.assertTrue(logos["working_time"].endswith("/kachel-arbeitszeit.svg"))
-		self.assertEqual(frappe.get_hooks("override_whitelisted_methods")["frappe.apps.get_apps"][-1],
-			"tc_backoffice.einrichtung.oberflaeche.apps_liste")
-		frappe.set_user(self.ma)
-		try:
-			self.assertNotIn("insights", [a["name"] for a in apps_liste()])
-		finally:
-			frappe.set_user("Administrator")
+		self.assertFalse(frappe.get_hooks("override_whitelisted_methods", app_name="tc_backoffice"))
 
 	def test_kacheln(self):
 		from frappe.boot import get_app_data
