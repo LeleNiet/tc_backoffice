@@ -12,6 +12,7 @@ from tc_backoffice.einrichtung import (
 	grunddaten,
 	oberflaeche,
 	produkt,
+	rechnung,
 	rechte,
 	vertrag,
 	vertrieb,
@@ -28,5 +29,6 @@ def einrichten():
 	bank_belege.einrichten()
 	abo.einrichten()
 	wechsel.einrichten()  # braucht die Abo-Felder aus abo
+	rechnung.einrichten()
 	vertrag.einrichten()
 	frappe.db.commit()
