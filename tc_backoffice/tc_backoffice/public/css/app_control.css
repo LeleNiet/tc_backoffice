@@ -4,11 +4,15 @@
 [data-fieldname="pakete_section"] .section-body {
 	flex-wrap: nowrap;
 	gap: 16px;
-	margin: 4px 0 28px;
+	margin-top: 4px;
 	padding: 20px;
 	border-radius: var(--border-radius-lg, 12px);
 	background: color-mix(in srgb, #64748b 8%, var(--bg-color));
 	border: 1px solid color-mix(in srgb, #64748b 16%, var(--border-color));
+}
+/* Abstand zum Trennstrich der Seite unter der Fläche (Frappe setzt den Außenabstand des Abschnitts auf 0) */
+.form-section[data-fieldname="pakete_section"] {
+	padding-bottom: 28px;
 }
 [data-fieldname="pakete_section"] .form-column[data-fieldname$="_spalte"] {
 	--kopf-grund: linear-gradient(135deg, #1d4ed8, #0369a1);
