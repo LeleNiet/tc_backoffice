@@ -26,6 +26,28 @@
   "graph_aktiv",
   "sipgate_aktiv",
   "ki_aktiv",
+  "bank_belege_tab",
+  "revolut_section",
+  "revolut_basis_url",
+  "revolut_client_id",
+  "revolut_aussteller",
+  "revolut_bankkonto",
+  "revolut_konto_id",
+  "column_break_revolut",
+  "revolut_privater_schluessel",
+  "revolut_refresh_token",
+  "revolut_abruf_ab",
+  "revolut_letzter_abruf",
+  "ki_section",
+  "ki_anbieter",
+  "ki_region",
+  "ki_modell",
+  "ki_projekt",
+  "column_break_ki",
+  "ki_zugang_id",
+  "ki_zugang_schluessel",
+  "beleg_toleranz",
+  "beleg_aufwandskonto",
   "meldungen_tab",
   "raven_kanal",
   "uptime_kuma_url"
@@ -164,6 +186,138 @@
    "default": "0"
   },
   {
+   "fieldname": "bank_belege_tab",
+   "fieldtype": "Tab Break",
+   "label": "Bank und Belege"
+  },
+  {
+   "fieldname": "revolut_section",
+   "fieldtype": "Section Break",
+   "label": "Revolut"
+  },
+  {
+   "fieldname": "revolut_basis_url",
+   "fieldtype": "Data",
+   "label": "Adresse der Revolut-API",
+   "default": "https://b2b.revolut.com/api/1.0",
+   "reqd": 1,
+   "description": "Testzugang: https://sandbox-b2b.revolut.com/api/1.0"
+  },
+  {
+   "fieldname": "revolut_client_id",
+   "fieldtype": "Data",
+   "label": "Revolut Client-ID"
+  },
+  {
+   "fieldname": "revolut_aussteller",
+   "fieldtype": "Data",
+   "label": "Aussteller (Domain der Weiterleitung)",
+   "description": "Wert iss im signierten Anmeldenachweis, z. B. backoffice.traeger-complete.de"
+  },
+  {
+   "fieldname": "revolut_bankkonto",
+   "fieldtype": "Link",
+   "label": "Bankkonto in ERPNext",
+   "options": "Bank Account",
+   "description": "Hierhin werden die Umsätze von Revolut geschrieben."
+  },
+  {
+   "fieldname": "revolut_konto_id",
+   "fieldtype": "Data",
+   "label": "ID des Revolut-Kontos",
+   "description": "Nur Umsätze dieses Kontos werden übernommen. Leer: alle Konten."
+  },
+  {
+   "fieldname": "column_break_revolut",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revolut_privater_schluessel",
+   "fieldtype": "Password",
+   "label": "Privater Schlüssel (PEM)",
+   "length": 8000
+  },
+  {
+   "fieldname": "revolut_refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh-Token",
+   "length": 2000
+  },
+  {
+   "fieldname": "revolut_abruf_ab",
+   "fieldtype": "Date",
+   "label": "Umsätze abholen ab"
+  },
+  {
+   "fieldname": "revolut_letzter_abruf",
+   "fieldtype": "Datetime",
+   "label": "Letzter Abruf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ki_section",
+   "fieldtype": "Section Break",
+   "label": "KI-Auslesen (nur EU-Verarbeitung)"
+  },
+  {
+   "fieldname": "ki_anbieter",
+   "fieldtype": "Select",
+   "label": "Anbieter",
+   "options": "Amazon Bedrock\nGoogle Vertex AI",
+   "default": "Amazon Bedrock",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ki_region",
+   "fieldtype": "Data",
+   "label": "Region",
+   "default": "eu-central-1",
+   "reqd": 1,
+   "description": "Nur EU-Regionen: Bedrock z. B. eu-central-1, Vertex z. B. eu oder europe-west3."
+  },
+  {
+   "fieldname": "ki_modell",
+   "fieldtype": "Data",
+   "label": "Modell",
+   "default": "anthropic.claude-haiku-5-5",
+   "reqd": 1,
+   "description": "Claude Haiku 5.5. Bedrock: anthropic.claude-haiku-5-5, Vertex: claude-haiku-5-5."
+  },
+  {
+   "fieldname": "ki_projekt",
+   "fieldtype": "Data",
+   "label": "Projekt (nur Vertex)"
+  },
+  {
+   "fieldname": "column_break_ki",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ki_zugang_id",
+   "fieldtype": "Data",
+   "label": "Zugangsschlüssel-ID (nur Bedrock)"
+  },
+  {
+   "fieldname": "ki_zugang_schluessel",
+   "fieldtype": "Password",
+   "label": "Geheimer Schlüssel bzw. Dienstkonto (JSON)",
+   "length": 8000
+  },
+  {
+   "fieldname": "beleg_toleranz",
+   "fieldtype": "Currency",
+   "label": "Rundungstoleranz der Summenprüfung",
+   "default": "0",
+   "description": "Vorschlag, Bestätigung offen: 0,00 €, also centgenau."
+  },
+  {
+   "fieldname": "beleg_aufwandskonto",
+   "fieldtype": "Link",
+   "label": "Aufwandskonto ohne Vorgeschichte",
+   "options": "Account",
+   "description": "Für Lieferanten ohne frühere Buchung. Vorschlag, Bestätigung offen: SKR04 6300 Sonstige betriebliche Aufwendungen."
+  },
+  {
    "fieldname": "meldungen_tab",
    "fieldtype": "Tab Break",
    "label": "Meldungen"
@@ -183,7 +337,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 03:00:00",
+ "modified": "2026-12-05 03:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

@@ -6,9 +6,10 @@ was Menschen im Desk geändert haben dürfen (z. B. Preise).
 
 import frappe
 
-from tc_backoffice.einrichtung import grunddaten
+from tc_backoffice.einrichtung import bank_belege, grunddaten
 
 
 def einrichten():
 	grunddaten.einrichten()
+	bank_belege.einrichten()
 	frappe.db.commit()
