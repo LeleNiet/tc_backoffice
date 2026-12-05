@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "autoname": "format:AKT-{YYYY}-{####}",
+ "creation": "2026-12-05 06:00:00",
+ "description": "Geplante Aktualisierung des Produkts: Zeitfenster, das allen Trägern angekündigt wird (BO-20).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "beginn",
+  "ende",
+  "column_break_1",
+  "zustand",
+  "stand_im_produkt",
+  "section_break_1",
+  "hinweis"
+ ],
+ "fields": [
+  {
+   "fieldname": "beginn",
+   "fieldtype": "Datetime",
+   "label": "Beginn",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ende",
+   "fieldtype": "Datetime",
+   "label": "Ende",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zustand",
+   "fieldtype": "Select",
+   "label": "Zustand",
+   "options": "Entwurf\nEingetragen\nAbgesagt\nErsetzt",
+   "default": "Entwurf",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "stand_im_produkt",
+   "fieldtype": "Data",
+   "label": "Stand im Produkt",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "hinweis",
+   "fieldtype": "Small Text",
+   "label": "Hinweis an die Träger",
+   "description": "Optional, höchstens 500 Zeichen, ohne E-Mail-Adressen. Zeiten in Ortszeit."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 06:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Aktualisierung",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "beginn",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
