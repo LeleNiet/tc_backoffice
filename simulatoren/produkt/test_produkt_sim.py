@@ -49,6 +49,12 @@ class SimTest(unittest.TestCase):
 		_, zustand = self.ruf("POST", "/sim/zustand", {})
 		self.assertEqual(zustand["mandanten"], 25)
 
+	def test_zuruecksetzen_mit_kundennummern_ab(self):
+		self.ruf("POST", "/sim/zuruecksetzen", {"anzahl": 2, "nummer_ab": 20000})
+		status, m = self.ruf("GET", "/mandanten/20001")
+		self.assertEqual(status, 200)
+		self.assertEqual(m["kundennummer"], "20001")
+
 	def test_ohne_schluessel_verweigert(self):
 		self.assertEqual(self.ruf("GET", "/aenderungen", schluessel="falsch")[0], 401)
 
