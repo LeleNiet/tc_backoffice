@@ -14,6 +14,16 @@ FELDER = {
 			no_copy=1,
 			insert_after="subscription",
 		),
+		# BO-24: Zeitpunkt der Ablage im Produkt
+		dict(
+			fieldname="tc_im_produkt_am",
+			label="Im Produkt abgelegt am",
+			fieldtype="Datetime",
+			read_only=1,
+			no_copy=1,
+			allow_on_submit=1,
+			insert_after="tc_nutzungsmeldung",
+		),
 	],
 	"Sales Invoice Item": [
 		dict(fieldname="tc_standort_id", label="Standort-ID", fieldtype="Data", read_only=1, no_copy=1, insert_after="description"),

@@ -99,6 +99,26 @@ class SimTest(unittest.TestCase):
 		self.assertEqual((code, n["zeilen"], n["nachtraege"]), (200, zeilen, []))
 		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/nutzung/2099-02")[0], 425)
 
+	def test_rechnung_ablegen_wiederholbar_und_unveraenderlich(self):
+		import base64
+		import hashlib
+
+		pdf = b"%PDF-1.4 Beispielrechnung"
+		daten = {
+			"nummer": "RE-1", "art": "rechnung", "datum": "2027-04-02", "faellig_am": "2027-04-16", "leistungsmonat": "2027-03",
+			"betrag": "12.34", "sha256": hashlib.sha256(pdf).hexdigest(), "pdf": base64.b64encode(pdf).decode(),
+		}
+		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/rechnungen/RE-1", daten)[0], 201)
+		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/rechnungen/RE-1", daten)[0], 200)
+		code, liste = self.ruf("GET", "/mandanten/SIM-00001/rechnungen")
+		self.assertEqual((code, [r["nummer"] for r in liste]), (200, ["RE-1"]))
+		self.assertNotIn("pdf", liste[0])
+		anders = b"%PDF-1.4 geaendert"
+		code, _ = self.ruf("PUT", "/mandanten/SIM-00001/rechnungen/RE-1", {**daten, "sha256": hashlib.sha256(anders).hexdigest(), "pdf": base64.b64encode(anders).decode()})
+		self.assertEqual(code, 409)
+		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/rechnungen/RE-2", {**daten, "nummer": "RE-2", "sha256": "0" * 64})[0], 422)
+		self.assertEqual(self.ruf("PUT", "/mandanten/SIM-00001/rechnungen/RE-3", {**daten, "nummer": "RE-3", "pdf": base64.b64encode(b"kein pdf").decode()})[0], 422)
+
 	def test_stoerung(self):
 		self.ruf("POST", "/sim/stoerung", {"anzahl": 1})
 		self.assertEqual(self.ruf("GET", "/aenderungen")[0], 503)
