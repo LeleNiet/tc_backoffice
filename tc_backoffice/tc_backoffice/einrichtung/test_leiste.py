@@ -53,6 +53,26 @@ class TestLeiste(IntegrationTestCase):
 		self.assertEqual(boot.module_sidebars["Verträge und Abrechnung"]["app"], "erpnext")
 		self.assertEqual(boot.module_sidebars["Ein- und Austritt"]["app"], "hrms")
 
+	def test_helpdesk_kurz_und_deutsch(self):
+		"""Helpdesk liefert keine Leiste; ohne eigene listete der Desk alle HD-Masken mit „HD“ davor (Nutzer 5.12.2026)."""
+		if "helpdesk" not in frappe.get_installed_apps():
+			self.skipTest("Helpdesk nicht installiert")
+		from tc_backoffice.einrichtung import navigation
+
+		navigation.leisten_einlesen()
+		frappe.set_user("Administrator")
+		leiste = get_module_sidebars()["Helpdesk"]
+		self.assertFalse(leiste.get("computed"))
+		links = [i for i in leiste["items"] if i["type"] == "Link"]
+		self.assertLessEqual(len(links), 15)
+		self.assertFalse([i["label"] for i in leiste["items"] if i["label"].startswith("HD ")])
+		ziele = {i.get("link_to") for i in links}
+		for ziel in ("Helpdesk", "HD Ticket", "HD Customer", "HD Agent", "HD Team", "HD Settings", "Ticket Analytics"):
+			self.assertIn(ziel, ziele)
+		self.assertNotIn("DocType", ziele)  # kein „12 weitere nicht angezeigt“
+		self.assertIn("/helpdesk", {i.get("url") for i in links})
+		self.assertEqual(leiste.get("app"), "helpdesk")  # gehört unter „Module“ zu Helpdesk, nicht zu App Control
+
 	def test_namen_ohne_tc(self):
 		oberflaeche.einrichten()
 		frappe.local.lang = "de"
