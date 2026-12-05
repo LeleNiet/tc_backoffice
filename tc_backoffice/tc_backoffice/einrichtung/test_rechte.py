@@ -139,5 +139,8 @@ class TestRechte(IntegrationTestCase):
 
 	def test_oberflaeche(self):
 		self.assertEqual(frappe.db.get_single_value("Website Settings", "app_name"), "Träger Complete")
+		# Anmeldeseite und E-Mails haben weißen Grund: Logo mit dunklem Schriftzug
+		for single in ("Website Settings", "Navbar Settings"):
+			self.assertTrue(frappe.db.get_single_value(single, "app_logo").endswith("/logo-waagerecht-hell.svg"))
 		self.assertTrue(frappe.db.exists("Workspace", "Traeger Complete"))
 		self.assertTrue(frappe.db.exists("Module Profile", "TC Standard"))

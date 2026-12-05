@@ -7,7 +7,9 @@ rotes Band „TEST“ und der Name den Zusatz, damit niemand Test und Produktion
 import frappe
 
 NAME = "Träger Complete"
-LOGO = "/assets/tc_backoffice/images/marke/logo-waagerecht-dunkel.svg"
+# Helle Variante (dunkler Schriftzug): Frappe zeigt dieses Logo nur auf weißem Grund, auf der
+# Anmeldeseite und in E-Mails. Im Desk steht stattdessen das App-Symbol aus hooks.py.
+LOGO = "/assets/tc_backoffice/images/marke/logo-waagerecht-hell.svg"
 SYMBOL = "/assets/tc_backoffice/images/marke/favicon.svg"
 
 
