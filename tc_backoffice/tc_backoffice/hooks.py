@@ -1,5 +1,5 @@
 app_name = "tc_backoffice"
-app_title = "Träger Complete"
+app_title = "App Control"
 app_publisher = "Träger Complete"
 app_description = "Backoffice Träger Complete: eigene Erweiterungen"
 app_email = "noreply@traeger-complete.de"
@@ -7,12 +7,13 @@ app_license = "mit"
 
 required_apps = ["frappe/erpnext"]
 
-# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk; führt in den Workspace „Träger Complete“.
+# Eigene Kachel auf dem Schreibtisch („Apps“), wie CRM und Helpdesk; führt in den Workspace „App Control“.
+# Die eigene App heißt „App Control“; Marke und Firmenname bleiben „Träger Complete“.
 add_to_apps_screen = [
 	{
 		"name": "tc_backoffice",
 		"logo": "/assets/tc_backoffice/images/marke/app-kachel.svg",
-		"title": "Träger Complete",
+		"title": "App Control",
 		"route": "/desk/traeger-complete",
 	}
 ]
