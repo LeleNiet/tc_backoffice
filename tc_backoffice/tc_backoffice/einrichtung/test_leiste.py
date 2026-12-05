@@ -26,7 +26,7 @@ class TestStartseite(IntegrationTestCase):
 	def test_kennzahlen_und_uebersicht(self):
 		oberflaeche.startseite()
 		ws = frappe.get_doc("Workspace", "Traeger Complete")
-		self.assertEqual([k.number_card_name for k in ws.number_cards], ["Aktive Mandanten", "Offene Rechnungen", "Belege zur Freigabe", "Aufträge mit Fehler"])
+		self.assertFalse(ws.number_cards)  # Kennzahlen kommen aus kennzahlen.werte im Block selbst
 		block = frappe.get_doc("Custom HTML Block", oberflaeche.STARTSEITE)
 		self.assertFalse(block.private)
 		for gruppe in ("Produkt", "Kunden und Verträge", "Abrechnung", "Bank und Belege", "Team", "Technik"):

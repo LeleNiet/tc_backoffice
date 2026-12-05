@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"tc-kz0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Aktive Mandanten\", \"col\": 3}}, {\"id\": \"tc-kz1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Offene Rechnungen\", \"col\": 3}}, {\"id\": \"tc-kz2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Belege zur Freigabe\", \"col\": 3}}, {\"id\": \"tc-kz3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Aufträge mit Fehler\", \"col\": 3}}, {\"id\": \"tc-uebersicht\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"App Control Übersicht\", \"col\": 12}}]",
+ "content": "[{\"id\": \"tc-uebersicht\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"App Control Übersicht\", \"col\": 12}}]",
  "creation": "2026-12-05 03:30:00",
  "custom_blocks": [
   {
@@ -18,28 +18,11 @@
  "is_hidden": 0,
  "label": "Traeger Complete",
  "links": [],
- "modified": "2026-12-05 18:00:00",
+ "modified": "2026-12-05 18:30:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",
- "number_cards": [
-  {
-   "label": "Aktive Mandanten",
-   "number_card_name": "Aktive Mandanten"
-  },
-  {
-   "label": "Offene Rechnungen",
-   "number_card_name": "Offene Rechnungen"
-  },
-  {
-   "label": "Belege zur Freigabe",
-   "number_card_name": "Belege zur Freigabe"
-  },
-  {
-   "label": "Aufträge mit Fehler",
-   "number_card_name": "Aufträge mit Fehler"
-  }
- ],
+ "number_cards": [],
  "owner": "Administrator",
  "parent_page": "",
  "public": 1,
