@@ -5,6 +5,10 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "firma_tab",
+  "firma_name",
+  "firma_kuerzel",
+  "debitor_start",
   "abrechnung_tab",
   "jahresvertrag_nachlass",
   "jahresvertrag_monate",
@@ -27,6 +31,34 @@
   "uptime_kuma_url"
  ],
  "fields": [
+  {
+   "fieldname": "firma_tab",
+   "fieldtype": "Tab Break",
+   "label": "Firma"
+  },
+  {
+   "fieldname": "firma_name",
+   "fieldtype": "Data",
+   "label": "Name der Firma",
+   "default": "Träger Complete GmbH",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung offen. Wird bei der Einrichtung als Firma angelegt."
+  },
+  {
+   "fieldname": "firma_kuerzel",
+   "fieldtype": "Data",
+   "label": "Kürzel der Firma",
+   "default": "TC",
+   "reqd": 1
+  },
+  {
+   "fieldname": "debitor_start",
+   "fieldtype": "Int",
+   "label": "Erste Debitorennummer",
+   "default": "10000",
+   "reqd": 1,
+   "description": "DATEV-Bereich 10000 bis 69999. Neue Kunden erhalten die nächste freie Nummer."
+  },
   {
    "fieldname": "abrechnung_tab",
    "fieldtype": "Tab Break",
@@ -151,7 +183,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 02:00:00",
+ "modified": "2026-12-05 03:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",

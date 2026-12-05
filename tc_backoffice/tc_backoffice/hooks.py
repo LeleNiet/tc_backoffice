@@ -16,3 +16,8 @@ add_to_apps_screen = [
 		"route": "/app/traeger-complete",
 	}
 ]
+
+doc_events = {
+	# BO-03: Debitorennummer für DATEV beim Anlegen und Speichern eines Kunden
+	"Customer": {"validate": "tc_backoffice.einrichtung.debitoren.vergeben"},
+}
