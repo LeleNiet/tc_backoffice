@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -131,13 +132,9 @@ class TestRechte(IntegrationTestCase):
 		from tc_backoffice.einrichtung import rechte
 
 		frappe.db.delete("Has Role", {"parenttype": "Report", "parent": "DATEV", "role": "TC Steuerberater"})
-		alt_modus = frappe.conf.developer_mode
-		frappe.conf.developer_mode = 0
-		try:
+		with patch.dict(frappe.conf, {"developer_mode": 0}):
 			rechte._berichte()
 			rechte._berichte()
-		finally:
-			frappe.conf.developer_mode = alt_modus
 		rollen = [r.role for r in frappe.get_doc("Report", "DATEV").roles]
 		self.assertEqual(rollen.count("TC Steuerberater"), 1)
 
