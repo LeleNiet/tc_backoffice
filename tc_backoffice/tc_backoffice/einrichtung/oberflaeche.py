@@ -46,7 +46,7 @@ TITEL = {
 	"TC Pakete": "Pakete",
 	"TC Plattform Einstellungen": "Plattform-Einstellungen",
 	"TC KI Einstellungen": "KI",
-	"TC Mandantenstatus": "Mandanten",
+	"TC Mandantenstatus": "Träger (Stand)",
 	"TC Neuigkeit": "Was ist neu?",
 	"TC Aktualisierung": "Geplante Aktualisierungen",
 	"TC Vertrag": "Verträge",

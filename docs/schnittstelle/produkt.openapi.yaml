@@ -12,12 +12,20 @@ info:
     - Neun Rechte, sonst nichts: mandant.anlegen, paket.wechsel, mandant.einschraenken, rechnung.ablegen,
       mandant.lesen (Zustand, Standorte, Nutzung, Änderungen), neuigkeiten.pflegen, wartung.pflegen,
       pakete.pflegen (Inhalt der drei Pakete), ki.pflegen (Einstellungen und Anweisungen von Smart, Smart je Träger).
-      Löschen gibt es nicht. Schlüssel des Sprachmodells gehen nur hinein (`PUT /ki`, `schluessel_neu`), nie heraus;
+      Dazu für die Betreiberseiten (Plattform-Verwaltung in App Control): traeger.lesen, traeger.verwalten,
+      traeger.zugang (Link, Code, Zurücksetzen, Notfallweg), traeger.loeschen, loeschprobelauf.lesen,
+      betreiber.verwalten, ki.lesen. Löschen und Zurücksetzen eines Trägers gibt es nur über einen Antrag mit
+      zweiter Person (`/mandanten/{kundennummer}/antraege`). Schlüssel des Sprachmodells gehen nur hinein (`PUT /ki`, `schluessel_neu`), nie heraus;
       Antworten nennen nur, ob einer hinterlegt ist, und die letzten Zeichen.
     - Pakete und KI: Das Produkt hält den geltenden Stand und wendet ihn an; das Backoffice ist die Pflegeoberfläche.
       Jeder schreibende Aufruf nennt den gelesenen `stand`. Ist er veraltet, gilt 409 `stand_veraltet`, außer der
       gewünschte Inhalt ist schon der geltende: dann 200 ohne Änderung (Wiederholung nach verlorener Antwort).
-    - Schlüssel eines Mandanten ist die Kundennummer aus ERPNext.
+    - Schlüssel eines Mandanten ist die Kundennummer aus ERPNext; nie die interne Kennung der Plattform.
+    - Jeder Aufruf trägt die angemeldete Person des Backoffice im Kopf `X-Betreiber` (E-Mail-Adresse). Das Produkt
+      ordnet sie einem aktiven Betreiberkonto zu (sonst 403 `betreiber_unbekannt`) und schreibt sie ins Protokoll;
+      die handelnde Person kommt nie aus dem Körper. Ohne Kopf bei einem Aufruf der Betreiberseiten: 400.
+    - Anlegende Aufrufe der Betreiberseiten tragen `Idempotency-Key`; gleiche Kennung mit anderem Inhalt: 409
+      `request_conflict`. Einladungslink und Code stehen nur in der Antwort, nie im Protokoll.
     - Schreibende Aufrufe sind wiederholbar: Derselbe Aufruf mit denselben Daten liefert dasselbe Ergebnis
       und legt nichts doppelt an. Abweichende Daten zu einer vorhandenen Kundennummer ergeben 409.
     - Unterrichtseinheiten (UE) als Zeichenkette mit genau zwei Nachkommastellen, z. B. "12.25".
@@ -425,6 +433,260 @@ paths:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/KiTraeger'}}}}
         '404': {$ref: '#/components/responses/Fehler'}
         '422': {$ref: '#/components/responses/Fehler'}
+  # --- Betreiberseiten (Plattform-Verwaltung in App Control) ------------------------------------
+  /mandanten/{kundennummer}/akte:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: akteLesen
+      summary: Trägerakte (Recht traeger.lesen) – Name, Zeitzone, Weg, Zugang, Prüfpunkte, Voraussetzungen und Schritte der Übernahme, Grunddaten, Smart; nur Zähler, keine Personen
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Akte'}}}}
+        '404': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/stammdaten:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    put:
+      operationId: stammdatenSetzen
+      summary: „Träger bearbeiten“ – Name und Zeitzone (Recht traeger.verwalten). Zeitzone gesperrt, sobald Daten mit Ortsbezug bestehen.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, stand]
+              properties:
+                name: {type: string, maxLength: 200}
+                zeitzone: {type: string, example: Europe/Berlin}
+                stand: {type: string}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Akte'}}}}
+        '409': {description: 'zeitzone_gesperrt oder stand_veraltet', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/zustand:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    post:
+      operationId: zustandAendern
+      summary: Sperren, Entsperren (Ziel aktiv oder test), Testträger freischalten (Recht traeger.verwalten)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aktion, stand]
+              properties:
+                aktion: {type: string, enum: [sperren, entsperren, freischalten]}
+                ziel: {type: string, enum: [aktiv, test]}
+                stand: {type: string}
+      responses:
+        '200': {description: ok}
+        '409': {description: 'schon_gesperrt, nicht_gesperrt, kein_testtraeger, stand_veraltet', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+  /mandanten/{kundennummer}/zugang:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    post:
+      operationId: zugangZeigen
+      summary: Einladungslink oder Code der ersten verwaltenden Person (Recht traeger.zugang). Wert nur in der Antwort.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aktion]
+              properties:
+                aktion: {type: string, enum: [link, code]}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  art: {type: string, enum: [link, code]}
+                  wert: {type: string}
+                  gueltig_bis: {type: string, format: date-time}
+        '409': {description: zugang_aktiv, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+  /mandanten/{kundennummer}/antraege:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: antraegeLesen
+      summary: Anträge mit zweiter Person (Notfallweg, Zugang zurücksetzen, Einrichtung zurücksetzen, Löschen) mit Stand
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Antrag'}}}}}
+    post:
+      operationId: antragStellen
+      summary: Vier Augen, Schritt 1 (Person A aus X-Betreiber). Das Produkt hält den Antrag; ausgeführt wird erst mit der Bestätigung der zweiten Person.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [art, zweite_person]
+              properties:
+                art: {type: string, enum: [notfallweg, zugang_zuruecksetzen, einrichtung_zuruecksetzen, loeschen]}
+                zweite_person: {type: string, description: E-Mail-Adresse eines aktiven Betreiberkontos, nicht die eigene}
+                bestaetigung: {type: string, description: Kurzname; Pflicht bei einrichtung_zuruecksetzen und loeschen}
+                grund: {type: string, maxLength: 500}
+                antrag:
+                  type: object
+                  description: Pflicht beim Notfallweg
+                  properties:
+                    vertretung: {type: string}
+                    datum: {type: string, format: date}
+                    abgeglichen: {type: boolean}
+                    pdf: {type: string, contentEncoding: base64, description: unterschriebener Antrag, höchstens 10 MB}
+      responses:
+        '201': {description: beantragt, content: {application/json: {schema: {$ref: '#/components/schemas/Antrag'}}}}
+        '409': {description: 'own_account, schon_beantragt, freigabe_fehlt, request_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /mandanten/{kundennummer}/antraege/{id}/{aktion}:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: aktion, in: path, required: true, schema: {type: string, enum: [bestaetigen, ablehnen, abbrechen]}}
+    post:
+      operationId: antragEntscheiden
+      summary: Vier Augen, Schritt 2. Bestätigen und Ablehnen nur die angefragte zweite Person (nie die antragstellende), Abbrechen nur die antragstellende. Bestätigen führt aus.
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Antrag'}}}}
+        '403': {description: 'nicht_angefragt, nicht_antragsteller', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '409': {description: 'own_account, nicht_offen', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+  /mandanten/{kundennummer}/loeschbestaetigung:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: loeschbestaetigungLesen
+      summary: Löschbestätigung eines gelöschten Trägers (Zeitpunkt, beide Personen, Zähler)
+      responses:
+        '200': {description: ok}
+        '409': {description: nicht_geloescht, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+  /mandanten/{kundennummer}/verwaltung:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: verwaltungVorschau
+      summary: „Verwaltende Person wiederherstellen“, Vorschau (Anzahl, alle Rechte, nötig)
+      responses:
+        '200': {description: ok}
+    post:
+      operationId: verwaltungEinsetzen
+      summary: Verwaltende Person einsetzen (neues Konto oder vorhandenes Konto des Trägers)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modus]
+              properties:
+                modus: {type: string, enum: [neu, vorhanden]}
+                name: {type: string}
+                email: {type: string, format: email}
+                konto_id: {type: string, format: uuid}
+      responses:
+        '200': {description: ok}
+        '409': {description: nicht_noetig, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+  /mandanten/{kundennummer}/vorlagenrollen:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: vorlagenVorschau
+      summary: Rolle „Geschäftsführung“ ergänzen, Vorschau (Rollen, neue Rechte)
+      responses:
+        '200': {description: ok}
+    post:
+      operationId: vorlagenAbgleichen
+      summary: Neue Rechte in den Vorlagenrollen ergänzen; bewusst entzogene bleiben entzogen
+      responses:
+        '200': {description: ok}
+  /mandanten/{kundennummer}/uebernahme/bericht:
+    parameters:
+      - {$ref: '#/components/parameters/Kundennummer'}
+    get:
+      operationId: uebernahmeBericht
+      summary: Bericht der Datenübernahme als CSV (nur Zähler und Zustände)
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, properties: {dateiname: {type: string}, csv: {type: string}}}}}}
+  /ki/nutzung:
+    get:
+      operationId: kiNutzung
+      summary: KI-Übersicht (Recht ki.lesen) – Anfragen, Kosten (Mikro-US-Dollar), Websuchen des Monats und des Vormonats, je Träger, Verlauf 14 Tage
+      responses:
+        '200': {description: ok}
+  /ki/meldungen:
+    get:
+      operationId: kiMeldungen
+      summary: Gemeldete Antworten von Smart (Frage, Antwort, Grund, Notiz; keine Personen)
+      responses:
+        '200': {description: ok}
+  /ki/meldungen/{id}/erledigt:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: kiMeldungErledigen
+      summary: Meldung als erledigt markieren (Recht ki.pflegen)
+      responses:
+        '200': {description: ok}
+  /ki/rueckmeldungen:
+    get:
+      operationId: kiRueckmeldungen
+      summary: Rückmeldungen über Smart, bereinigt, mit Gruppen ähnlicher Rückmeldungen
+      responses:
+        '200': {description: ok}
+  /ki/rueckmeldungen/{id}/bearbeiten:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: kiRueckmeldungBearbeiten
+      summary: Zustand, Grund der Ablehnung, Eintrag in „Was ist neu?“, Priorität 1–5, Bereich, Umfang (mit version)
+      responses:
+        '200': {description: ok}
+        '409': {description: stand_veraltet, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '422': {$ref: '#/components/responses/Fehler'}
+  /ki/rueckmeldungen/{id}/loeschen:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: kiRueckmeldungLoeschen
+      summary: Rückmeldung löschen, mit Grund (im Protokoll bleiben Art und Zustand)
+      responses:
+        '200': {description: ok}
+  /ki/rueckmeldungen/paket:
+    post:
+      operationId: kiRueckmeldungenPaket
+      summary: „Als Paket ausgeben“ – gewählte Rückmeldungen als JSON (1 bis 200)
+      responses:
+        '200': {description: ok}
+  /loeschprobelauf:
+    get:
+      operationId: loeschprobelauf
+      summary: Löschprobelauf (Recht loeschprobelauf.lesen) – zählt jetzt, was nach den Fristen fällig wäre; ändert nichts
+      responses:
+        '200': {description: ok}
+  /betreiber:
+    get:
+      operationId: betreiberLesen
+      summary: Betreiberkonten (Name, E-Mail, Zwei-Faktor, zuletzt angemeldet, aktiv, eigenes Konto des Dienstkontos); Anlegen gibt es nicht
+      responses:
+        '200': {description: ok}
+  /betreiber/{id}/deaktivieren:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: betreiberDeaktivieren
+      summary: Betreiberkonto deaktivieren (Recht betreiber.verwalten)
+      responses:
+        '200': {description: ok}
+        '409': {description: 'eigenes_konto, letztes_konto', content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
 components:
   securitySchemes:
     dienstkonto: {type: http, scheme: bearer}
@@ -441,6 +703,35 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Fehler'}
   schemas:
+    Akte:
+      type: object
+      required: [kundennummer, stand, name]
+      properties:
+        kundennummer: {type: string}
+        stand: {type: string}
+        name: {type: string}
+        kurzname: {type: string}
+        zeitzone: {type: string}
+        angelegt_am: {type: string, format: date}
+        weg: {type: string, enum: [manuell, azav_pilot]}
+        zugang: {type: object, properties: {stand: {type: string, enum: [kein, eingeladen, aktiv]}, verwaltende: {type: integer}, alle_rechte: {type: boolean}, notfallweg_moeglich: {type: boolean}}}
+        pruefpunkte: {type: object, description: 'Prüfpunkte 2 bis 8 der Einrichtung als Zähler (offen, gesamt, punkte)'}
+        voraussetzungen: {type: object}
+        quellen: {type: array, description: 'Quellsysteme mit Schritten in fester Reihenfolge und dem Zustand je Art', items: {type: object}}
+        grunddaten: {type: [object, 'null']}
+        smart: {type: object, description: 'an/aus, Modell, Standardmodell, Anfragen und Kosten des Monats, aktive Nutzer (Zahl), Verlauf 7 Tage'}
+    Antrag:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        art: {type: string, enum: [notfallweg, zugang_zuruecksetzen, einrichtung_zuruecksetzen, loeschen]}
+        zustand: {type: string, enum: [wartet, ausgefuehrt, abgelehnt, abgebrochen]}
+        beantragt_von: {type: string}
+        zweite_person: {type: string}
+        beantragt_am: {type: string, format: date-time}
+        erledigt_am: {type: [string, 'null'], format: date-time}
+        pdf_da: {type: boolean}
+        ergebnis: {type: [object, 'null']}
     RechnungKopf:
       type: object
       required: [nummer, art, datum, betrag, sha256, abgelegt_am]

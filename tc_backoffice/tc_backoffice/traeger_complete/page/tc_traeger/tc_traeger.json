@@ -1,0 +1,39 @@
+{
+ "content": null,
+ "creation": "2026-12-05 21:00:00",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "",
+ "idx": 0,
+ "modified": "2026-12-05 21:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "tc-traeger",
+ "owner": "Administrator",
+ "page_name": "tc-traeger",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "TC Technik"
+  },
+  {
+   "role": "TC Onboarding Support"
+  },
+  {
+   "role": "TC Geschäftsführung"
+  },
+  {
+   "role": "TC Vertrieb"
+  },
+  {
+   "role": "TC Buchhaltung"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Träger"
+}
