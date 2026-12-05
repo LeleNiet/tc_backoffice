@@ -6,8 +6,8 @@ from frappe.tests import IntegrationTestCase
 from tc_backoffice import meldungen
 from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import dienst_aktiv
 
-# BO-17: Die Felder Bankkonto und Aufwandskonto (Links) zögen sonst die Testdaten von ERPNext samt _Test Company nach.
-IGNORE_TEST_RECORD_DEPENDENCIES = ["Bank Account", "Account"]
+# BO-17, BO-12: Die Felder Bankkonto, Aufwandskonto und Ansprechpartner (Links) zögen sonst die Testdaten von ERPNext samt _Test Company nach.
+IGNORE_TEST_RECORD_DEPENDENCIES = ["Bank Account", "Account", "Contact"]
 
 
 class TestTCEinstellungen(IntegrationTestCase):

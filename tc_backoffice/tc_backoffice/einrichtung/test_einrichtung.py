@@ -89,10 +89,16 @@ class TestEinrichtung(IntegrationTestCase):
 	def test_vorgaben_fuer_spaeter_hinzugekommene_einstellungen(self):
 		from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import vorgaben_eintragen
 
-		frappe.db.delete("Singles", {"doctype": "TC Einstellungen", "field": "eintritt_vorlauf_werktage"})
-		self.assertIn("eintritt_vorlauf_werktage", vorgaben_eintragen())
-		self.assertEqual(frappe.db.get_single_value("TC Einstellungen", "eintritt_vorlauf_werktage"), 5)
-		# Ein bewusst gesetzter Wert, auch 0, bleibt stehen
-		frappe.db.set_single_value("TC Einstellungen", "eintritt_vorlauf_werktage", 0)
-		self.assertNotIn("eintritt_vorlauf_werktage", vorgaben_eintragen())
-		self.assertEqual(frappe.db.get_single_value("TC Einstellungen", "eintritt_vorlauf_werktage"), 0)
+		vorher = frappe.db.get_single_value("TC Einstellungen", "eintritt_vorlauf_werktage")
+		try:
+			frappe.db.delete("Singles", {"doctype": "TC Einstellungen", "field": "eintritt_vorlauf_werktage"})
+			self.assertIn("eintritt_vorlauf_werktage", vorgaben_eintragen())
+			self.assertEqual(frappe.db.get_single_value("TC Einstellungen", "eintritt_vorlauf_werktage"), 5)
+			# Ein bewusst gesetzter Wert, auch 0, bleibt stehen
+			frappe.db.set_single_value("TC Einstellungen", "eintritt_vorlauf_werktage", 0)
+			self.assertNotIn("eintritt_vorlauf_werktage", vorgaben_eintragen())
+			self.assertEqual(frappe.db.get_single_value("TC Einstellungen", "eintritt_vorlauf_werktage"), 0)
+		finally:
+			# Spätere Klassen committen (einrichten()); der Testwert darf nicht stehen bleiben
+			frappe.db.set_single_value("TC Einstellungen", "eintritt_vorlauf_werktage", vorher)
+			frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")

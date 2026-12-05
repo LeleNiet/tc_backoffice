@@ -14,6 +14,7 @@ from tc_backoffice.einrichtung.test_rechte import person
 from tc_backoffice.rechnung.test_rechnung import _adresse, _kunde
 
 R = rechnungslauf
+GEAENDERT = ("produkt_aktiv", "produkt_url", "bundesland_sitz", "versand_aktiv", "rechnung_kontakt", "rechnung_obergrenze", "abweichung_vormonat")
 
 
 class TestRechnungslauf(IntegrationTestCase):
@@ -59,6 +60,8 @@ class TestRechnungslauf(IntegrationTestCase):
 		frappe.local.conf.host_name = "http://frontend:8080"
 
 	def setUp(self):
+		# Spätere Testklassen committen (einrichten()); Einstellungen nach jedem Test zurücksetzen
+		self.vorher = {f: frappe.db.get_single_value("TC Einstellungen", f) for f in GEAENDERT}
 		self.umgebung = patch.dict(os.environ, {"TC_PRODUKT_SCHLUESSEL": "sim-schluessel"})
 		self.umgebung.start()
 		doc = frappe.get_single("TC Einstellungen")
@@ -80,6 +83,8 @@ class TestRechnungslauf(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		self.umgebung.stop()
+		for feld, wert in self.vorher.items():
+			frappe.db.set_single_value("TC Einstellungen", feld, wert)
 		sim("/sim/zuruecksetzen")
 		frappe.clear_document_cache("TC Einstellungen", "TC Einstellungen")
 
