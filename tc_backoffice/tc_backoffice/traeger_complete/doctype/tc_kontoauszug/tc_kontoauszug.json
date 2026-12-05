@@ -1,0 +1,101 @@
+{
+ "actions": [],
+ "autoname": "format:AUSZUG-{YYYY}-{####}",
+ "creation": "2026-12-05 03:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "bank_account",
+  "datei",
+  "column_break_auszug",
+  "status",
+  "anzahl_neu",
+  "anzahl_doppelt",
+  "fehler"
+ ],
+ "fields": [
+  {
+   "fieldname": "bank_account",
+   "fieldtype": "Link",
+   "label": "Bankkonto",
+   "options": "Bank Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "datei",
+   "fieldtype": "Attach",
+   "label": "Kontoauszug (CAMT.053)",
+   "reqd": 1,
+   "description": "XML-Datei der Bank. CSV und Excel liest ERPNext selbst ein (Bank Statement Import)."
+  },
+  {
+   "fieldname": "column_break_auszug",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Neu\nEingelesen\nFehler",
+   "default": "Neu",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "anzahl_neu",
+   "fieldtype": "Int",
+   "label": "Neue Umsätze",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "anzahl_doppelt",
+   "fieldtype": "Int",
+   "label": "Schon vorhanden",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fehler",
+   "fieldtype": "Small Text",
+   "label": "Fehler",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 03:30:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Kontoauszug",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 0,
+   "share": 0
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 0,
+   "print": 1,
+   "email": 0,
+   "share": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
