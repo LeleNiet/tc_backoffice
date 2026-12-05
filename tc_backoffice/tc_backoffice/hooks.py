@@ -104,6 +104,8 @@ doc_events = {
 		"on_update": ["tc_backoffice.vertrieb.deal_geaendert", "tc_backoffice.vertrag.deal_geaendert"],
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
+	# Bundesland deutscher Anschriften aus der Postleitzahl
+	"Address": {"validate": "tc_backoffice.bundesland.anschrift_vor_pruefung"},
 	# BO-07: Abo-Modul fest eingestellt, Kündigung nur über die eigene App
 	"Subscription": {
 		"before_insert": "tc_backoffice.abo.vor_anlage",

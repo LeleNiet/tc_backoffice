@@ -9,6 +9,8 @@ import json
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+from tc_backoffice import bundesland
+
 # Stufen im Vertrieb (Plan, 1. Vertrieb; gekürzt nach Vorgabe vom 5.12.2026: „Angebot“ entfällt, weil die
 # Preise in der Preisliste stehen). Lead-Stufen im Lead, ab „Termin“ ein Deal. Es gibt nur diese Stufen:
 # Die englischen Standardstufen von Frappe CRM werden entfernt, sonst ließen sich die Pflichtfelder umgehen.
@@ -117,6 +119,17 @@ DEAL = QUALI + [
 	dict(fieldname="tc_vertretungsberechtigt", label="Vertretungsberechtigt", fieldtype="Small Text"),
 	dict(fieldname="tc_registergericht", label="Registergericht", fieldtype="Data"),
 	dict(fieldname="tc_registernummer", label="Registernummer", fieldtype="Data"),
+	# Bundesland zur Auswertung im Vertrieb. Entscheidung 6.12.2026: kein Feld in der Anschrift, niemand sucht es
+	# heraus. Es wird aus der PLZ gesetzt (bundesland.py) und steht deshalb in keiner Maske des CRM.
+	dict(fieldname="tc_auswertung_abschnitt", label="Auswertung", fieldtype="Section Break", collapsible=1),
+	dict(
+		fieldname="tc_bundesland",
+		label="Bundesland",
+		fieldtype="Select",
+		options="\n" + "\n".join(bundesland.laender()),
+		read_only=1,
+		description="Wird automatisch aus der PLZ gesetzt.",
+	),
 ]
 TICKET = [
 	dict(fieldname="tc_mandant", label="Mandant (Kurzname)", fieldtype="Data", insert_after="ticket_type"),
@@ -235,6 +248,7 @@ def einrichten():
 	_skript()
 	_projektvorlagen()
 	_helpdesk()
+	bundesland.nachziehen()
 
 
 def _felder():

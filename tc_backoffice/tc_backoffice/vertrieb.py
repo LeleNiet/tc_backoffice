@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, getdate, nowdate
 
+from tc_backoffice import bundesland
 from tc_backoffice.einrichtung.grunddaten import PAKET_ARTIKEL, PREISLISTE
 from tc_backoffice.einrichtung.vertrieb import DEAL_STUFEN, LEAD_STUFEN, STUFEN, kanban_spalten
 
@@ -187,6 +188,7 @@ def naechste_sdr() -> str | None:
 def deal_pruefen(doc, method=None):
 	_vorbelegen(doc)
 	_produktangaben(doc)
+	bundesland.deal_setzen(doc)
 	_stufe(doc, DEAL_STUFEN)
 	_pflicht(doc, DEAL_PFLICHT)
 	if doc.get("status") == "Vertrag" or doc.get("status") == "Gewonnen":
