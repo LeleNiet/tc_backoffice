@@ -1,0 +1,241 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "smart_section",
+  "aktiv",
+  "anbieter",
+  "modell",
+  "region",
+  "column_break_1",
+  "aufwand",
+  "berater",
+  "grenzen_section",
+  "websuchen_je_tag",
+  "column_break_2",
+  "kostenwarnung_an",
+  "waehrung",
+  "kostenwarnung",
+  "fachquellen_section",
+  "fachquellen",
+  "schluessel_section",
+  "schluessel_hinweis",
+  "abgleich_section",
+  "uebergabe",
+  "stand",
+  "column_break_3",
+  "abgeglichen_am",
+  "letzter_fehler",
+  "modelle"
+ ],
+ "fields": [
+  {
+   "fieldname": "smart_section",
+   "fieldtype": "Section Break",
+   "label": "Smart für alle Träger"
+  },
+  {
+   "fieldname": "aktiv",
+   "fieldtype": "Check",
+   "label": "Smart eingeschaltet",
+   "description": "Aus: Kein Träger kann Smart nutzen. Einschalten mit der Claude API verlangt einen in der Plattform hinterlegten Schlüssel."
+  },
+  {
+   "fieldname": "anbieter",
+   "fieldtype": "Select",
+   "label": "Anbieter",
+   "options": "Claude API\nAWS Bedrock",
+   "default": "Claude API",
+   "reqd": 1
+  },
+  {
+   "fieldname": "modell",
+   "fieldtype": "Autocomplete",
+   "label": "Modell",
+   "reqd": 1,
+   "default": "claude-haiku-5-5"
+  },
+  {
+   "fieldname": "region",
+   "fieldtype": "Data",
+   "label": "Region (nur AWS Bedrock, nur EU)",
+   "depends_on": "eval:doc.anbieter=='AWS Bedrock'",
+   "description": "Leer: eu-central-1."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "aufwand",
+   "fieldtype": "Select",
+   "label": "Aufwand beim Nachdenken",
+   "options": "Niedrig\nMittel\nHoch",
+   "default": "Mittel",
+   "description": "Höher heißt langsamer und teurer."
+  },
+  {
+   "fieldname": "berater",
+   "fieldtype": "Select",
+   "label": "Beratung durch ein stärkeres Modell",
+   "options": "Aus\nClaude Opus 5.5\nClaude Sonnet 5.5",
+   "default": "Aus",
+   "description": "Höchstens zweimal je Antwort."
+  },
+  {
+   "fieldname": "grenzen_section",
+   "fieldtype": "Section Break",
+   "label": "Grenzen"
+  },
+  {
+   "fieldname": "websuchen_je_tag",
+   "fieldtype": "Int",
+   "label": "Websuchen je Träger und Tag",
+   "default": "50",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "kostenwarnung_an",
+   "fieldtype": "Check",
+   "label": "Warnung bei Kosten",
+   "default": "1"
+  },
+  {
+   "fieldname": "waehrung",
+   "fieldtype": "Link",
+   "label": "Währung",
+   "options": "Currency",
+   "default": "USD",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "kostenwarnung",
+   "fieldtype": "Currency",
+   "label": "Warnung ab Kosten je Monat (US-Dollar)",
+   "options": "waehrung",
+   "default": "20",
+   "non_negative": 1,
+   "depends_on": "kostenwarnung_an",
+   "description": "Der Anbieter rechnet in US-Dollar ab."
+  },
+  {
+   "fieldname": "fachquellen_section",
+   "fieldtype": "Section Break",
+   "label": "Fachquellen"
+  },
+  {
+   "fieldname": "fachquellen",
+   "fieldtype": "Small Text",
+   "label": "Fachquellen für die Websuche",
+   "description": "Eine Adresse je Zeile, z. B. arbeitsagentur.de."
+  },
+  {
+   "fieldname": "schluessel_section",
+   "fieldtype": "Section Break",
+   "label": "Schlüssel des Sprachmodells"
+  },
+  {
+   "fieldname": "schluessel_hinweis",
+   "fieldtype": "Data",
+   "label": "Hinterlegt",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Nur die letzten Zeichen. Den Schlüssel setzt die Technik in der Plattform; er läuft nie über das Backoffice."
+  },
+  {
+   "fieldname": "abgleich_section",
+   "fieldtype": "Section Break",
+   "label": "Abgleich mit dem Produkt",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "uebergabe",
+   "fieldtype": "Select",
+   "label": "Übergabe",
+   "options": "\nIm Produkt\nWird übergeben\nFehler",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "stand",
+   "fieldtype": "Data",
+   "label": "Stand im Produkt",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "abgeglichen_am",
+   "fieldtype": "Datetime",
+   "label": "Zuletzt abgeglichen",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "letzter_fehler",
+   "fieldtype": "Small Text",
+   "label": "Letzter Fehler",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "modelle",
+   "fieldtype": "Code",
+   "label": "Zulässige Modelle",
+   "options": "JSON",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 12:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC KI Einstellungen",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Technik",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Geschäftsführung",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "TC Onboarding Support",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "description": "Einstellungen von Smart (KI im Produkt) für alle Träger. Gepflegt hier, gilt im Produkt ab der nächsten Nachricht."
+}

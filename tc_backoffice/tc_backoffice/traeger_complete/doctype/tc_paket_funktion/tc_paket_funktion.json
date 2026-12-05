@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "funktion",
+  "bezeichnung",
+  "gruppe",
+  "enthalten"
+ ],
+ "fields": [
+  {
+   "fieldname": "funktion",
+   "fieldtype": "Data",
+   "label": "Schlüssel",
+   "in_list_view": 1,
+   "read_only": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "bezeichnung",
+   "fieldtype": "Data",
+   "label": "Funktion",
+   "in_list_view": 1,
+   "read_only": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "gruppe",
+   "fieldtype": "Data",
+   "label": "Gruppe",
+   "in_list_view": 1,
+   "read_only": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "enthalten",
+   "fieldtype": "Check",
+   "label": "Im Paket",
+   "in_list_view": 1,
+   "columns": 2
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-05 12:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Paket Funktion",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": [],
+ "description": "Zusatzfunktion eines Pakets (Haken)."
+}

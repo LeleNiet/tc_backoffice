@@ -16,6 +16,7 @@ from tc_backoffice.einrichtung import (
 	mahnung,
 	nummernkreise,
 	oberflaeche,
+	plattform,
 	produkt,
 	rechnung,
 	rechte,
@@ -47,4 +48,5 @@ def einrichten():
 	mahnung.einrichten()  # braucht die Firma aus grunddaten
 	bestand.einrichten()
 	nummernkreise.einrichten()  # nach grunddaten (Firma) und den Custom Fields
+	plattform.einrichten()  # nach produkt (Felder am Kunden)
 	frappe.db.commit()
