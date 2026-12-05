@@ -175,10 +175,12 @@ class TestBankBelege(IntegrationTestCase):
 					"iban": LIEFERANT_IBAN,
 				}
 			).insert()
-		if not frappe.db.exists("Customer", KUNDE):
-			frappe.get_doc(
-				{"doctype": "Customer", "customer_name": KUNDE, "customer_type": "Company"}
-			).insert()
+		# Kunden heißen KD-<Debitorennummer>: über den Kundennamen suchen
+		cls.kunde = frappe.db.get_value("Customer", {"customer_name": KUNDE}) or (
+			frappe.get_doc({"doctype": "Customer", "customer_name": KUNDE, "customer_type": "Company"})
+			.insert()
+			.name
+		)
 		frappe.db.commit()
 
 	def setUp(self):
@@ -201,7 +203,7 @@ class TestBankBelege(IntegrationTestCase):
 			{
 				"doctype": "Sales Invoice",
 				"company": self.company,
-				"customer": KUNDE,
+				"customer": self.kunde,
 				"posting_date": nowdate(),
 				"due_date": nowdate(),
 				"items": [{"item_code": "UE-BASIC", "qty": menge, "rate": 0.20}],
