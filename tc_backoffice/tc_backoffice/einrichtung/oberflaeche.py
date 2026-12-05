@@ -1,4 +1,8 @@
-"""BO-04: Name und Logo oben im Desk, Browser-Symbol. Dateien unter public/images/marke/ (aus dem Produkt)."""
+"""BO-04: Name und Logo oben im Desk, Browser-Symbol. Dateien unter public/images/marke/ (aus dem Produkt).
+
+BO-22: Auf test-office steht in der site_config.json „tc_umgebung": "test". Dann trägt der Desk ein
+rotes Band „TEST“ und der Name den Zusatz, damit niemand Test und Produktion verwechselt.
+"""
 
 import frappe
 
@@ -7,10 +11,29 @@ LOGO = "/assets/tc_backoffice/images/marke/logo-waagerecht-dunkel.svg"
 SYMBOL = "/assets/tc_backoffice/images/marke/favicon.svg"
 
 
+TEST_BAND = "<b>TEST</b>: Testumgebung, nur mit Testdaten und der Testinstanz des Produkts verbunden."
+
+
+def ist_test() -> bool:
+	return frappe.conf.get("tc_umgebung") == "test"
+
+
 def einrichten():
-	_setzen("Website Settings", {"app_name": NAME, "app_logo": LOGO, "favicon": SYMBOL})
+	name = f"TEST {NAME}" if ist_test() else NAME
+	_setzen("Website Settings", {"app_name": name, "app_logo": LOGO, "favicon": SYMBOL})
 	_setzen("Navbar Settings", {"app_logo": LOGO})
-	_setzen("System Settings", {"app_name": NAME})
+	_setzen("System Settings", {"app_name": name})
+	if ist_test():
+		_setzen(
+			"Navbar Settings",
+			{
+				"announcement_widget": TEST_BAND,
+				"announcement_widget_color": "#C62828",
+				"dismissible_announcement_widget": 0,
+			},
+		)
+	elif frappe.db.get_single_value("Navbar Settings", "announcement_widget") == TEST_BAND:
+		_setzen("Navbar Settings", {"announcement_widget": ""})
 
 
 def _setzen(single: str, werte: dict):

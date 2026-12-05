@@ -1,0 +1,23 @@
+# BO-22: Vorderseite des Überwachungsservers
+{
+	email {$TC_ACME_MAIL}
+}
+
+{$TC_KUMA_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+	}
+	reverse_proxy uptime-kuma:3001
+}
+
+# Nur der Backoffice-Server darf Sicherungen abliefern
+{$TC_RESTIC_DOMAIN} {
+	@fremd not remote_ip {$TC_RESTIC_NETZE}
+	respond @fremd 403
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	request_body {
+		max_size 1GB
+	}
+	reverse_proxy rest-server:8000
+}

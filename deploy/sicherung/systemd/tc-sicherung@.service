@@ -1,0 +1,13 @@
+# BO-22: eine Sicherung der Art %i (db, dateien, pruefen); siehe deploy/sicherung/sicherung.sh
+[Unit]
+Description=Sicherung Backoffice (%i)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/tc-backoffice/sicherung.env
+WorkingDirectory=/opt/tc_backoffice
+ExecStart=/opt/tc_backoffice/deploy/sicherung/sicherung.sh %i
+Nice=10
+IOSchedulingClass=idle

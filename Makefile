@@ -16,7 +16,7 @@ CA_BUNDLE ?=
 comma := ,
 BUILD_PROXY := $(if $(CA_BUNDLE),--secret id=ca$(comma)src=$(CA_BUNDLE) --network host --build-arg HTTPS_PROXY --build-arg https_proxy)
 
-.PHONY: help up site down reset logs shell console status image apps-check test sim-test \
+.PHONY: help up site down reset logs shell console status image apps-check test sim-test server-test \
 	image-produktion skript-test waechter rauchtest python-stand fingerabdruck aktualisierungstest ausrollen
 
 help: ## Diese Übersicht
@@ -68,6 +68,9 @@ test: ## Tests der eigenen App (MODULE=… für ein Modul)
 
 sim-test: ## Tests des Produkt-Simulators (ohne Docker)
 	python3 -m unittest discover -s simulatoren/produkt -t simulatoren/produkt
+
+server-test: ## Prüfungen der Serverdateien (BO-22, ohne Docker)
+	python3 scripts/test_server.py
 
 status: ## Dienste und installierte Apps
 	$(COMPOSE) ps

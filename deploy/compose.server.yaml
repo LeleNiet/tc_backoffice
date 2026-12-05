@@ -1,0 +1,154 @@
+# BO-22: Compose-Datei der Server office und test-office. Eigenständig, nicht mit compose.dev.yaml mischen.
+# Das Image ist genau das in der CI geprüfte (TC_IMAGE, etwa ghcr.io/leleniet/tc_backoffice@sha256:…).
+# Geheimnisse liegen als Dateien unter /etc/tc-backoffice/geheimnisse (nur root lesbar, nie im Repository,
+# nie in der Sicherung der Dateien); Ablauf docs/BETRIEB.md.
+# Aufruf auf dem Server: TC_COMPOSE="docker compose -f /opt/tc_backoffice/deploy/compose.server.yaml --env-file /etc/tc-backoffice/server.env"
+name: tc-backoffice
+
+x-frappe: &frappe
+  image: ${TC_IMAGE:?TC_IMAGE fehlt}
+  networks: [tc]
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+    - sicherung:/home/frappe/sicherung
+    - /etc/tc-backoffice/geheimnisse:/run/secrets/tc:ro
+  environment:
+    TC_PRODUKT_SCHLUESSEL_DATEI: /run/secrets/tc/produkt_schluessel
+    TC_DOCUMENSO_SCHLUESSEL_DATEI: /run/secrets/tc/documenso_schluessel
+    TC_DOCUMENSO_GEHEIMNIS_DATEI: /run/secrets/tc/documenso_geheimnis
+    TC_SIPGATE_GEHEIMNIS_DATEI: /run/secrets/tc/sipgate_geheimnis
+    TC_GRAPH_GEHEIMNIS_DATEI: /run/secrets/tc/graph_geheimnis
+    FRAPPE_REDIS_CACHE: redis://redis-cache:6379
+    FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
+  restart: unless-stopped
+
+x-after-config: &after-config
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+    redis-cache:
+      condition: service_started
+    redis-queue:
+      condition: service_started
+
+services:
+  configurator:
+    <<: *frappe
+    restart: "no"
+    entrypoint: [bash, -c]
+    command:
+      - >
+        set -e;
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache redis://redis-cache:6379;
+        bench set-config -g redis_queue redis://redis-queue:6379;
+        bench set-config -g redis_socketio redis://redis-queue:6379;
+        bench set-config -gp socketio_port 9000;
+        bench set-config -gp developer_mode 0;
+        bench set-config -gp allow_tests 0;
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: [*frappe, *after-config]
+
+  websocket:
+    <<: [*frappe, *after-config]
+    command: [node, /home/frappe/frappe-bench/apps/frappe/socketio.js]
+
+  queue:
+    <<: [*frappe, *after-config]
+    command: [bench, worker, --queue, "long,default,short"]
+
+  scheduler:
+    <<: [*frappe, *after-config]
+    command: [bench, schedule]
+
+  frontend:
+    <<: *frappe
+    command: [nginx-entrypoint.sh]
+    stop_signal: SIGQUIT
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: ${TC_SITE:?TC_SITE fehlt}
+      # Caddy steht davor und setzt X-Forwarded-For; nur ihm wird geglaubt.
+      UPSTREAM_REAL_IP_ADDRESS: 0.0.0.0/0
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 50m
+    # Kein Port nach außen: nur Caddy erreicht das Frontend. Lokal für Rauchtest und Betriebsskripte.
+    ports:
+      - "127.0.0.1:${TC_PORT:-8080}:8080"
+    depends_on: [backend, websocket]
+
+  # TLS, HSTS, noindex, IP-Freigabe auf test-office; Zugriffsprotokoll für fail2ban (deploy/server/Caddyfile)
+  caddy:
+    image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    networks: [tc]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      TC_DOMAIN: ${TC_DOMAIN:?TC_DOMAIN fehlt}
+      TC_ERLAUBTE_NETZE: ${TC_ERLAUBTE_NETZE:-0.0.0.0/0 ::/0}
+      TC_ACME_MAIL: ${TC_ACME_MAIL:?TC_ACME_MAIL fehlt}
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - /var/log/tc-backoffice:/var/log/caddy
+    depends_on: [frontend]
+    restart: unless-stopped
+
+  db:
+    image: mariadb:11.8
+    networks: [tc]
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --innodb-snapshot-isolation=OFF
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/tc/db_root_passwort
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - db-data:/var/lib/mysql
+      - /etc/tc-backoffice/geheimnisse:/run/secrets/tc:ro
+    restart: unless-stopped
+
+  redis-cache:
+    image: redis:6.2-alpine
+    networks: [tc]
+    restart: unless-stopped
+
+  redis-queue:
+    image: redis:6.2-alpine
+    networks: [tc]
+    volumes:
+      - redis-queue-data:/data
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  redis-queue-data:
+  sites:
+  logs:
+  # Arbeitsordner der Sicherung (deploy/sicherung/sicherung.sh); restic liest ihn vom Server aus.
+  sicherung:
+  caddy-data:
+  caddy-config:
+
+networks:
+  tc:
