@@ -99,6 +99,7 @@ services:
       - "443:443/udp"
     environment:
       TC_DOMAIN: ${TC_DOMAIN:?TC_DOMAIN fehlt}
+      TC_WEITERE_ADRESSEN: ${TC_WEITERE_ADRESSEN:-}
       TC_ERLAUBTE_NETZE: ${TC_ERLAUBTE_NETZE:-0.0.0.0/0 ::/0}
       TC_ACME_MAIL: ${TC_ACME_MAIL:?TC_ACME_MAIL fehlt}
     volumes:
