@@ -19,7 +19,7 @@ add_to_apps_screen = [
 ]
 
 # Kopfzeile: Suche mittig neben dem breiten Logo, heller Schriftzug im Dunkelmodus
-app_include_css = "/assets/tc_backoffice/css/kopfzeile.css"
+app_include_css = ["/assets/tc_backoffice/css/kopfzeile.css", "/assets/tc_backoffice/css/app_control.css"]
 
 # Kachelnamen und -symbole der übrigen Apps (einrichtung/oberflaeche.py)
 extend_bootinfo = "tc_backoffice.einrichtung.oberflaeche.kacheln"
