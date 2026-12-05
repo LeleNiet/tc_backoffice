@@ -8,6 +8,7 @@ import frappe
 
 from tc_backoffice.einrichtung import (
 	abo,
+	apps,
 	abrechnung,
 	bank_belege,
 	bestand,
@@ -49,6 +50,7 @@ def einrichten():
 	lastschrift.einrichten()
 	mahnung.einrichten()  # braucht die Firma aus grunddaten
 	bestand.einrichten()
+	apps.einrichten()  # Grundeinrichtung der übrigen Apps nach dem Plan
 	nummernkreise.einrichten()  # nach grunddaten (Firma) und den Custom Fields
 	plattform.einrichten()  # nach produkt (Felder am Kunden)
 	frappe.db.commit()

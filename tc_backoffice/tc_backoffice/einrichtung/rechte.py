@@ -30,14 +30,18 @@ ROLLEN = [
 
 # Rollenprofil -> Rollen. Standardrollen der Apps nur, wo deren Oberfläche sie verlangt
 # (Frappe CRM: Sales User, Helpdesk: Agent).
+# Insights, Learning und HR-Freigaben: Standardrollen der Apps (Plan, Apps und Module „Rollen“).
 PROFILE = {
-	"TC Technik und Betrieb": ["TC Technik", "System Manager"],
-	"TC Onboarding und Support": ["TC Onboarding Support", "Sales User", "Projects User", "Agent"],
-	"TC Buchhaltung": ["TC Buchhaltung", "Accounts User"],
+	"TC Technik und Betrieb": ["TC Technik", "System Manager", "Insights Admin", "Raven Admin"],
+	"TC Onboarding und Support": ["TC Onboarding Support", "Sales User", "Projects User", "Agent", "Course Creator", "Moderator"],
+	"TC Buchhaltung": ["TC Buchhaltung", "Accounts User", "Insights User"],
 	"TC Vertrieb (AE)": ["TC Vertrieb", "Sales User"],
 	"TC SDR": ["TC SDR", "Sales User"],
-	"TC Geschäftsführung": ["TC Geschäftsführung", "Sales Manager", "Accounts Manager", "Projects Manager"],
-	"TC HR": ["TC HR", "HR User", "HR Manager"],
+	"TC Geschäftsführung": [
+		"TC Geschäftsführung", "Sales Manager", "Accounts Manager", "Projects Manager", "Insights User",
+		"Leave Approver", "Expense Approver",
+	],
+	"TC HR": ["TC HR", "HR User", "HR Manager", "Leave Approver"],
 	"TC Mitarbeitende": ["TC Mitarbeitende", "Employee", "Employee Self Service"],
 	"TC Steuerberater": ["TC Steuerberater"],
 }
