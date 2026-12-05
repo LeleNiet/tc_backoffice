@@ -1,0 +1,175 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 02:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "abrechnung_tab",
+  "jahresvertrag_nachlass",
+  "jahresvertrag_monate",
+  "rechnung_obergrenze",
+  "abweichung_vormonat",
+  "column_break_abr",
+  "versand_aktiv",
+  "bundesland_sitz",
+  "dienste_tab",
+  "produkt_aktiv",
+  "documenso_aktiv",
+  "revolut_aktiv",
+  "revolut_lastschrift_aktiv",
+  "column_break_dienste",
+  "graph_aktiv",
+  "sipgate_aktiv",
+  "ki_aktiv",
+  "meldungen_tab",
+  "raven_kanal",
+  "uptime_kuma_url"
+ ],
+ "fields": [
+  {
+   "fieldname": "abrechnung_tab",
+   "fieldtype": "Tab Break",
+   "label": "Abrechnung"
+  },
+  {
+   "fieldname": "jahresvertrag_nachlass",
+   "fieldtype": "Percent",
+   "label": "Nachlass Jahresvertrag auf UE",
+   "default": "20",
+   "reqd": 1,
+   "description": "Gilt nur für neue Verträge; bei Vertragsschluss wird der Satz am Abo gespeichert."
+  },
+  {
+   "fieldname": "jahresvertrag_monate",
+   "fieldtype": "Int",
+   "label": "Laufzeit Jahresvertrag (Monate)",
+   "default": "12",
+   "reqd": 1
+  },
+  {
+   "fieldname": "rechnung_obergrenze",
+   "fieldtype": "Currency",
+   "label": "Obergrenze je Rechnung (netto)",
+   "default": "10000",
+   "reqd": 1,
+   "description": "Vorschlag, Bestätigung offen. Höhere Rechnungen bleiben Entwurf."
+  },
+  {
+   "fieldname": "abweichung_vormonat",
+   "fieldtype": "Percent",
+   "label": "Zulässige Abweichung zum Vormonat",
+   "default": "30",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_abr",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "versand_aktiv",
+   "fieldtype": "Check",
+   "label": "Rechnungen automatisch versenden",
+   "default": "0",
+   "description": "Im ersten Abrechnungsmonat aus lassen: jede Rechnung wird einmal angesehen."
+  },
+  {
+   "fieldname": "bundesland_sitz",
+   "fieldtype": "Select",
+   "label": "Bundesland des Sitzes",
+   "options": "\nBaden-Württemberg\nBayern\nBerlin\nBrandenburg\nBremen\nHamburg\nHessen\nMecklenburg-Vorpommern\nNiedersachsen\nNordrhein-Westfalen\nRheinland-Pfalz\nSaarland\nSachsen\nSachsen-Anhalt\nSchleswig-Holstein\nThüringen",
+   "description": "Feiertagskalender für den 2. Werktag."
+  },
+  {
+   "fieldname": "dienste_tab",
+   "fieldtype": "Tab Break",
+   "label": "Dienste"
+  },
+  {
+   "fieldname": "produkt_aktiv",
+   "fieldtype": "Check",
+   "label": "Schnittstelle zum Produkt",
+   "default": "0"
+  },
+  {
+   "fieldname": "documenso_aktiv",
+   "fieldtype": "Check",
+   "label": "Documenso (Unterschrift)",
+   "default": "0"
+  },
+  {
+   "fieldname": "revolut_aktiv",
+   "fieldtype": "Check",
+   "label": "Revolut (Konto und Belege)",
+   "default": "0"
+  },
+  {
+   "fieldname": "revolut_lastschrift_aktiv",
+   "fieldtype": "Check",
+   "label": "Revolut Lastschrift",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_dienste",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "graph_aktiv",
+   "fieldtype": "Check",
+   "label": "Microsoft Graph (Termine)",
+   "default": "0"
+  },
+  {
+   "fieldname": "sipgate_aktiv",
+   "fieldtype": "Check",
+   "label": "sipgate (Telefonie)",
+   "default": "0"
+  },
+  {
+   "fieldname": "ki_aktiv",
+   "fieldtype": "Check",
+   "label": "KI-Auslesen von Belegen",
+   "default": "0"
+  },
+  {
+   "fieldname": "meldungen_tab",
+   "fieldtype": "Tab Break",
+   "label": "Meldungen"
+  },
+  {
+   "fieldname": "raven_kanal",
+   "fieldtype": "Data",
+   "label": "Raven-Kanal für Alarme",
+   "description": "Name des Kanals, z. B. backoffice-alarme. Leer: keine Meldung."
+  },
+  {
+   "fieldname": "uptime_kuma_url",
+   "fieldtype": "Password",
+   "label": "Uptime Kuma Push-Adresse",
+   "description": "Herzschlag nach jedem Abgleich. Leer: kein Herzschlag."
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-05 02:00:00",
+ "modified_by": "Administrator",
+ "module": "Traeger Complete",
+ "name": "TC Einstellungen",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "print": 0,
+   "read": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

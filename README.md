@@ -21,6 +21,7 @@ Danach im Browser `http://localhost:8080` öffnen, Anmeldung als `Administrator`
 | `make image` | Image aus `deploy/apps.json` bauen |
 | `make apps-check` | prüfen, dass jede App einen festen Commit hat |
 | `make site` | Site anlegen, falls sie fehlt, fehlende Apps installieren, migrieren; Entwicklermodus an |
+| `make test` | Tests der eigenen App `tc_backoffice` (`MODULE=…` für ein Modul) |
 | `make status` | Dienste und installierte Apps |
 | `make logs` | Protokolle verfolgen |
 | `make shell` | Kommandozeile im Backend (`bench …`) |
@@ -39,5 +40,6 @@ Bricht `make site` mittendrin ab, bleibt eine halbe Site zurück. Dann `make res
 | Pfad | Inhalt |
 | --- | --- |
 | `deploy/compose.dev.yaml` | lokale Umgebung auf Basis von `pwd.yml` aus [frappe_docker](https://github.com/frappe/frappe_docker) |
+| `tc_backoffice/` | eigene App: Einstellungen, Meldungen, Einrichtung; lokal in alle Frappe-Container eingehängt |
 | `docs/BACKOFFICE_PLAN.md` | fachlicher Plan, Stand 4.12.2026 |
 | `docs/pakete/` | eine Auftragsdatei je Arbeitspaket |
