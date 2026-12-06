@@ -92,6 +92,16 @@ class TestApps(IntegrationTestCase):
 		konto = frappe.new_doc("User")
 		apps.hd_einfuehrung_aus(konto)
 		self.assertTrue(all(s["completed"] for s in frappe.parse_json(konto.onboarding_status)[apps.HD_EINFUEHRUNG]))
+		# Nach jeder Aktualisierung auch für Konten, die vor der Einrichtung entstanden sind
+		self.assertIn("tc_backoffice.einrichtung.apps.hd_einfuehrung_alle", frappe.get_hooks("after_migrate"))
+		alt = frappe.db.get_value("User", "Administrator", "onboarding_status")
+		frappe.db.set_value("User", "Administrator", "onboarding_status", None, update_modified=False)
+		try:
+			apps.hd_einfuehrung_alle()
+			status = frappe.parse_json(frappe.db.get_value("User", "Administrator", "onboarding_status"))
+			self.assertTrue(all(s["completed"] for s in status[apps.HD_EINFUEHRUNG]))
+		finally:
+			frappe.db.set_value("User", "Administrator", "onboarding_status", alt, update_modified=False)
 
 	def _insights_quelle(self):
 		if not frappe.db.exists("DocType", "Insights Query"):

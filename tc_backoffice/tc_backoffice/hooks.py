@@ -49,6 +49,8 @@ after_migrate = [
 	"tc_backoffice.einrichtung.team.personalwesen",
 	# Startseite von App Control aus den Dateien (einrichtung/startseite/), damit entfernte Seiten auch dort verschwinden
 	"tc_backoffice.einrichtung.oberflaeche.startseite",
+	# Ohne die englische Einführung von Helpdesk, auch für Konten von vor der Einrichtung
+	"tc_backoffice.einrichtung.apps.hd_einfuehrung_alle",
 ]
 
 # Vertrieb liest Rechnungen, Zahlungen und Mahnungen nur eigener Kunden (eigene_kunden.py)
