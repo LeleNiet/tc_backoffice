@@ -46,6 +46,9 @@ EINGEHAENGT = {
 
 
 # Leisten und Workspace aus den Dateien der App, die nach jeder Aktualisierung genau so in der Datenbank stehen müssen.
+# Dazu gehört `sidebar/helpdesk`: die Leiste des Moduls Helpdesk. Helpdesk liefert keine eigene, deshalb baute der Desk
+# eine aus allen 27 HD-Masken (Nutzer 5.12.2026: „wieso so viele Punkte?“). Eine Leiste, die nach dem Modul heißt, ersetzt
+# die errechnete; die Dateien von Helpdesk bleiben unberührt.
 EIGENE_DATEIEN = ("sidebar", "workspace")
 NICHT_VERGLEICHEN = {"name", "creation", "modified", "modified_by", "owner", "parent", "parentfield", "parenttype", "doctype", "idx", "docstatus"}
 
@@ -126,6 +129,8 @@ def leisten_einlesen() -> list[str]:
 		if pfad in doppelt:
 			continue
 		soll = read_doc_from_file(pfad)
+		if soll.get("module") and not frappe.db.exists("Module Def", soll["module"]):
+			continue  # Leiste einer App, die hier nicht installiert ist
 		ist = frappe.get_doc(soll["doctype"], soll["name"]).as_dict() if frappe.db.exists(soll["doctype"], soll["name"]) else None
 		if ist is not None and _abdruck(soll, ist) == _abdruck(soll, soll):
 			continue
