@@ -3,7 +3,7 @@
  "creation": "2026-12-05 16:00:00.000000",
  "docstatus": 0,
  "doctype": "Sidebar",
- "header_icon": "",
+ "header_icon": "sliders-horizontal",
  "idx": 0,
  "items": [
   {
@@ -203,7 +203,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-06 08:00:00.000000",
+ "modified": "2026-12-06 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "Traeger Complete",

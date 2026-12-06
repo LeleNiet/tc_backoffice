@@ -52,6 +52,8 @@ class TestLeiste(IntegrationTestCase):
 		self.assertEqual(boot.module_sidebars["Bank und Belege"]["app"], "erpnext")
 		self.assertEqual(boot.module_sidebars["Verträge und Abrechnung"]["app"], "erpnext")
 		self.assertEqual(boot.module_sidebars["Ein- und Austritt"]["app"], "hrms")
+		# Im Menü „Module“ steht App Control mit Symbol (vorher leer, Meldung Nutzer 6.12.)
+		self.assertEqual(boot.module_sidebars["Traeger Complete"].get("header_icon"), "sliders-horizontal")
 
 	def test_helpdesk_kurz_und_deutsch(self):
 		"""Helpdesk liefert keine Leiste; ohne eigene listete der Desk alle HD-Masken mit „HD“ davor (Nutzer 5.12.2026)."""
