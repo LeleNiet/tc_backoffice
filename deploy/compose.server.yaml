@@ -49,6 +49,8 @@ services:
         bench set-config -g redis_queue redis://redis-queue:6379;
         bench set-config -g redis_socketio redis://redis-queue:6379;
         bench set-config -gp socketio_port 9000;
+        bench set-config -g webserver_host backend;
+        bench set-config -gp webserver_port 8000;
         bench set-config -gp developer_mode 0;
         bench set-config -gp allow_tests 0;
     depends_on:
@@ -58,6 +60,9 @@ services:
   backend:
     <<: [*frappe, *after-config]
 
+  # Der Echtzeit-Dienst prüft jede Verbindung mit einer Rückfrage an Frappe. Ohne webserver_host/-port
+  # (configurator) ginge sie an die öffentliche Adresse, also über Caddy, und dort sperrt TC_ERLAUBTE_NETZE
+  # die eigene Server-IP: Flow-Antworten, Fortschritt und Hinweise kämen dann erst nach Neuladen an.
   websocket:
     <<: [*frappe, *after-config]
     command: [node, /home/frappe/frappe-bench/apps/frappe/socketio.js]
