@@ -74,6 +74,12 @@ class TestServer(unittest.TestCase):
 		self.assertIn("TC_WARTEZEIT_STUNDEN:-20", text)
 		self.assertIn("tc-nachziehen.timer", (DEPLOY / "server/einrichten.sh").read_text())
 
+	def test_nachziehen_nutzt_server_compose(self):
+		"""Ohne TC_COMPOSE fiele lib_betrieb.sh auf die Entwicklungs-Compose zurück (06.12.2026 hielt das test-office an)."""
+		text = (DEPLOY / "server/nachziehen.sh").read_text()
+		self.assertIn("export TC_COMPOSE=${TC_COMPOSE:-docker compose -f $REPO/deploy/compose.server.yaml", text)
+		self.assertLess(text.index("export TC_COMPOSE"), text.index("\"$REPO/scripts/ausrollen.sh\""))
+
 	def test_zeitplan_alle_vier_stunden_und_taeglich(self):
 		systemd = DEPLOY / "sicherung/systemd"
 		self.assertIn("00/4:15:00", (systemd / "tc-sicherung-db.timer").read_text())

@@ -365,9 +365,16 @@ def _helpdesk():
 		"HD Article", filters={"title": HD_DEMO_ARTIKEL, "owner": "Administrator", "status": ["!=", "Archived"]}, pluck="name"
 	):
 		frappe.db.set_value("HD Article", artikel, "status", "Archived")
+	hd_einfuehrung_alle()
+	_hd_feiertage()
+
+
+def hd_einfuehrung_alle():
+	"""Einführung von Helpdesk für alle Systemkonten als erledigt (after_migrate und Einrichtung)."""
+	if not _da("HD Settings"):
+		return
 	for nutzer in frappe.get_all("User", filters={"user_type": "System User"}, pluck="name"):
 		_hd_einfuehrung_erledigt(nutzer)
-	_hd_feiertage()
 
 
 def hd_einfuehrung_aus(doc, method=None):

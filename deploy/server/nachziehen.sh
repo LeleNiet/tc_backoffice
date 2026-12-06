@@ -22,6 +22,8 @@ if [ -e "$SPERRE" ]; then
 	log "Ausrollen gesperrt: $(cat "$SPERRE")"
 	exit 0
 fi
+# Ohne TC_COMPOSE fiele scripts/lib_betrieb.sh auf die Entwicklungs-Compose zurück und hielte die Server-Umgebung an.
+export TC_COMPOSE=${TC_COMPOSE:-docker compose -f $REPO/deploy/compose.server.yaml --env-file /etc/tc-backoffice/server.env --env-file /etc/tc-backoffice/image.env}
 TC_DB_ROOT_PASSWORD=$(cat "${TC_DB_ROOT_PASSWORD_DATEI:-/etc/tc-backoffice/geheimnisse/db_root_passwort}")
 export TC_DB_ROOT_PASSWORD
 
