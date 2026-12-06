@@ -90,6 +90,8 @@ doc_events = {
 		"on_update": "tc_backoffice.rechnung.zahlung.einstellungen_uebernehmen",
 	},
 	# BO-05: Vertrieb in Frappe CRM, Kontakte im Helpdesk
+	# Pipeline im CRM: Spalten sind die eigenen Stufen in ihren Farben
+	"CRM View Settings": {"before_save": "tc_backoffice.vertrieb.ansicht_vor_speichern"},
 	"CRM Lead": {
 		"before_insert": "tc_backoffice.vertrieb.lead_vor_anlage",
 		"validate": "tc_backoffice.vertrieb.lead_pruefen",
@@ -102,6 +104,8 @@ doc_events = {
 		"on_update": ["tc_backoffice.vertrieb.deal_geaendert", "tc_backoffice.vertrag.deal_geaendert"],
 	},
 	"Contact": {"validate": "tc_backoffice.support.kontakt_abgleichen"},
+	# Bundesland deutscher Anschriften aus der Postleitzahl
+	"Address": {"validate": "tc_backoffice.bundesland.anschrift_vor_pruefung"},
 	# BO-07: Abo-Modul fest eingestellt, Kündigung nur über die eigene App
 	"Subscription": {
 		"before_insert": "tc_backoffice.abo.vor_anlage",

@@ -91,6 +91,20 @@ class TestZweitpruefung(IntegrationTestCase):
 		frappe.set_user(self.gf)
 		gutschrift.vor_buchung(self._korrektur(-500.00))
 
+	def test_gutschrift_ab_schwelle_braucht_zweite_person(self):
+		"""Bestätigt am 5.12.2026: ab 500 € netto stimmt eine zweite Person zu. Wer anlegt, bucht nicht selbst."""
+		frappe.set_user(self.gf)
+		eigene = self._korrektur(-500.00)
+		eigene.owner = self.gf
+		self.assertRaises(frappe.PermissionError, gutschrift.vor_buchung, eigene)
+		fremde = self._korrektur(-500.00)
+		fremde.owner = self.buchhaltung
+		gutschrift.vor_buchung(fremde)
+		# unter der Schwelle bucht auch, wer angelegt hat
+		klein = self._korrektur(-499.99)
+		klein.owner = self.gf
+		gutschrift.vor_buchung(klein)
+
 	def test_gutschrift_schwelle_abschaltbar_und_lauf_bucht_als_system(self):
 		frappe.set_user(self.buchhaltung)
 		# Der Monatslauf bucht als System; ab der Schwelle hält ihn vorher die Prüfregel an (Freigabe im Lauf)

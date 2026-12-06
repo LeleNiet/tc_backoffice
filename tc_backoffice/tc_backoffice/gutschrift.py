@@ -1,6 +1,7 @@
 """Freigabe „Gutschrift ab Schwelle“ (Plan, Rollen: Geschäftsführung).
 
-Eine Rechnungskorrektur ab dem Betrag aus den Einstellungen bucht nur die Geschäftsführung. Im Monatslauf
+Eine Rechnungskorrektur ab dem Betrag aus den Einstellungen (500 € netto, bestätigt am 5.12.2026) bucht nur die
+Geschäftsführung, und zwar eine andere Person als die, die sie angelegt hat. Im Monatslauf
 wird sie zur Ausnahme und wartet auf die Freigabe (rechnungslauf.regel_gutschrift).
 """
 
@@ -28,6 +29,15 @@ def vor_buchung(doc, method=None):
 	if FREIGEBER not in frappe.get_roles():
 		frappe.throw(
 			_("Eine Rechnungskorrektur ab {0} € netto bucht nur die Geschäftsführung.").format(frappe.format(schwelle(), "Float")),
+			frappe.PermissionError,
+			title=_("Freigabe"),
+		)
+	# Zustimmung einer zweiten Person (bestätigt am 5.12.2026): Wer die Korrektur angelegt hat, bucht sie nicht selbst
+	if doc.get("owner") and doc.owner == frappe.session.user:
+		frappe.throw(
+			_("Eine Rechnungskorrektur ab {0} € netto braucht die Zustimmung einer zweiten Person aus der Geschäftsführung.").format(
+				frappe.format(schwelle(), "Float")
+			),
 			frappe.PermissionError,
 			title=_("Freigabe"),
 		)

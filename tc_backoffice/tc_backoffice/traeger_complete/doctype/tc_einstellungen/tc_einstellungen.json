@@ -191,7 +191,7 @@
    "fieldtype": "Currency",
    "label": "Rechnungskorrektur: Freigabe der Geschäftsführung ab (netto)",
    "default": "500",
-   "description": "Vorschlag, Bestätigung offen. Ab diesem Betrag bucht eine Rechnungskorrektur (Gutschrift) nur die Geschäftsführung, im Monatslauf wartet sie auf deren Freigabe. 0: keine Schwelle."
+   "description": "Bestätigt am 5.12.2026. Ab diesem Betrag bucht eine Rechnungskorrektur (Gutschrift) nur die Geschäftsführung und nicht die Person, die sie angelegt hat; im Monatslauf wartet sie auf die Freigabe. 0: keine Schwelle."
   },
   {
    "fieldname": "abweichung_vormonat",
@@ -855,7 +855,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 17:30:00",
+ "modified": "2026-12-06 00:10:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Einstellungen",
