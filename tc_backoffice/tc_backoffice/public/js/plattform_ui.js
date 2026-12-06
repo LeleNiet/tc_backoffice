@@ -193,9 +193,30 @@
 		$ziel.html(`<div class="tcp-laden">${__("Wird geladen …")}</div>`);
 	}
 
+	// Meldung des Servers aus der Ablehnung von frappe.call (dort kommt die jQuery-Anfrage an, nicht r.message).
+	function servermeldung(e) {
+		if (!e) return { text: "" };
+		if (typeof e === "string") return { text: e };
+		const r = e.responseJSON || e;
+		let text = e.message || "";
+		try {
+			text = text || JSON.parse(r._server_messages || "[]")
+				.map((m) => (typeof m === "string" ? JSON.parse(m) : m).message)
+				.filter(Boolean)
+				.join(" ");
+		} catch (_) {
+			// Meldung nicht lesbar: allgemeiner Text
+		}
+		return { text: $("<div>").html(text).text(), art: r.exc_type };
+	}
+
+	// Lesen beim Öffnen einer Seite: Fehler an Ort und Stelle statt als Dialog (Aufruf mit silent: true).
 	function fehler($ziel, e, neu) {
-		const text = (e && (e.message || e.exc_type)) || __("Das hat nicht geklappt.");
-		$ziel.html(hinweis(esc(text), "fehler") + (neu ? `<p>${knopf(__("Erneut versuchen"), { aktion: "neu" })}</p>` : ""));
+		const m = servermeldung(e);
+		const getrennt = m.art === "ProduktNichtVerbunden";
+		const text = m.text || __("Das hat nicht geklappt.");
+		const inhalt = getrennt ? `<strong>${esc(__("Produkt nicht verbunden"))}</strong><br>${esc(text)}` : esc(text);
+		$ziel.html(hinweis(inhalt, getrennt ? "warnung" : "fehler") + (neu ? `<p>${knopf(__("Erneut versuchen"), { aktion: "neu" })}</p>` : ""));
 		if (neu) $ziel.find('[data-aktion="neu"]').on("click", neu);
 	}
 

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from tc_backoffice import abgleich, plattform_verwaltung
+from tc_backoffice import abgleich, plattform_verwaltung, produkt
 from tc_backoffice.einrichtung import einrichten
 from tc_backoffice.einrichtung.test_produkt import SIM, sim
 from tc_backoffice.einrichtung.test_rechte import person
@@ -53,6 +53,35 @@ class TestPlattformVerwaltung(IntegrationTestCase):
 			self.assertFalse(frappe.db.exists("Page", seite), seite)
 		for name in ("loeschprobelauf", "betreiber", "betreiber_deaktivieren"):
 			self.assertFalse(hasattr(plattform_verwaltung, name), name)
+
+	def _einstellen(self, **werte):
+		doc = frappe.get_single("TC Einstellungen")
+		doc.update(werte)
+		doc.save()
+
+	def _grund(self) -> str:
+		with self.assertRaises(plattform_verwaltung.ProduktNichtVerbunden) as fall:
+			plattform_verwaltung.ki_uebersicht()
+		return str(fall.exception)
+
+	def test_produkt_nicht_verbunden(self):
+		"""Ohne Gegenseite (Testserver ohne Simulator) nennen die Seiten den Grund statt „Das hat nicht geklappt“."""
+		self._einstellen(produkt_aktiv=0)
+		self.assertIn("ausgeschaltet", self._grund())
+		self._einstellen(produkt_aktiv=1, produkt_url="")
+		self.assertIn("keine Adresse des Produkts", self._grund())
+		self._einstellen(produkt_url="http://127.0.0.1:9/api/betreiber/v1")
+		self.assertIn("http://127.0.0.1:9/api/betreiber/v1 antwortet kein Produkt", self._grund())
+		# Einstellungen zeigen den zuletzt gelesenen Stand mit dem Grund
+		self.assertIn("antwortet kein Produkt", plattform_verwaltung.ki_einstellungen()["nicht_verbunden"])
+		self._einstellen(produkt_url=SIM + "/api/betreiber/v1")
+		self.assertIsNone(plattform_verwaltung.ki_einstellungen()["nicht_verbunden"])
+		with patch.dict(os.environ, {"TC_PRODUKT_SCHLUESSEL": "falsch"}):
+			self.assertIn("Schlüssel des Dienstkontos abgelehnt", self._grund())
+		# Fachliche Fehler bleiben, wie sie sind
+		self.assertIsNone(produkt.nicht_verbunden(produkt.ProduktFehler(409, "falscher_zustand", "")))
+		self.assertIn("noch nicht an", produkt.nicht_verbunden(produkt.ProduktFehler(404, "fehler", "")))
+		self.assertIsNone(produkt.nicht_verbunden(produkt.ProduktFehler(404, "unbekannt", "")))
 
 	# --- KI ----------------------------------------------------------------------------------
 

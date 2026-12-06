@@ -40,11 +40,24 @@ def _pflegen():
 	frappe.only_for(PFLEGEN)
 
 
+class ProduktNichtVerbunden(frappe.ValidationError):
+	"""Das Produkt ist nicht angebunden; die Seite zeigt den Grund an ihrer Stelle."""
+
+
+def _nicht_verbunden(grund: str):
+	frappe.throw(grund, ProduktNichtVerbunden, title=_("Produkt nicht verbunden"))
+
+
 def _rufen(methode: str, pfad: str, daten: dict | None = None):
+	if grund := produkt.nicht_verbunden():
+		_nicht_verbunden(grund)
 	try:
 		return produkt.aufruf(methode, pfad, daten)[1]
 	except ProduktFehler as e:
 		from tc_backoffice.plattform import KI_FEHLERTEXTE
+
+		if grund := produkt.nicht_verbunden(e):
+			_nicht_verbunden(grund)
 
 		bekannt = FEHLERTEXT.get(e.kennung) or KI_FEHLERTEXTE.get(e.kennung)
 		text = _(bekannt) if bekannt else _("Das Produkt hat abgelehnt: {0}").format(e.meldung or e.kennung)
@@ -88,6 +101,7 @@ def ki_einstellungen() -> dict:
 
 	plattform.abholen("ki")
 	plattform.abholen("anweisungen")
+	nicht_verbunden = frappe.flags.tc_nicht_verbunden
 	doc = frappe.get_single("TC KI Einstellungen")
 	werte = {f: doc.get(f) for f in KI_FELDER}
 	fassungen = frappe.get_all(
@@ -104,6 +118,7 @@ def ki_einstellungen() -> dict:
 		"fassungen": fassungen,
 		"entwurf": frappe.get_doc("TC KI Anweisung", entwurf.name).as_dict() if entwurf else None,
 		"darf_pflegen": _darf_pflegen(),
+		"nicht_verbunden": nicht_verbunden,
 		"optionen": {
 			f: (frappe.get_meta("TC KI Einstellungen").get_field(f).options or "").split("\n") for f in ("anbieter", "berater", "aufwand")
 		},
