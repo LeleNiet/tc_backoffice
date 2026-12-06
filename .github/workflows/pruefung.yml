@@ -46,7 +46,8 @@ jobs:
           make site test COMPOSE="$PROD_COMPOSE"
           TC_RAUCHTEST_BENUTZER=Administrator TC_RAUCHTEST_PASSWORT=admin make rauchtest SCHREIBEN=1 COMPOSE="$PROD_COMPOSE"
       - name: Image ablegen (nur main)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # auch beim ausdrücklichen Start auf main (nächtlicher Lauf nach dem Auto-Merge)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

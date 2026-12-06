@@ -28,10 +28,10 @@ Gleicher Bau, gleiches Image: Auch die Python-Pakete stehen fest, in `deploy/pyt
 
 Workflow `naechtlich` jede Nacht um 2:17 Uhr (Winterzeit):
 
-1. `scripts/pin_apps.py` hebt jede App ohne `"fest": true` auf den Stand ihres Zweigs, `--basis` hebt das Basis-Image auf den neuesten Tag `v16.x.y` und übernimmt die Commits von Frappe und ERPNext daraus. Nie angehoben werden die Hauptversion (v17), Raven, Insights und Telephony: das geschieht von Hand.
+1. `scripts/pin_apps.py` hebt jede App ohne `"fest": true` auf den Stand ihres Zweigs, `--basis` hebt das Basis-Image auf den neuesten Tag `v16.x.y` und übernimmt die Commits von Frappe und ERPNext daraus. Nie angehoben werden die Hauptversion (v17), Raven, Insights und Telephony: das geschieht von Hand. Hat eine dieser festen Apps einen neueren Stand, meldet der Lauf das in Raven (`pin_apps.py --feste-melden`), damit er nicht übersehen wird.
 2. Gibt es nichts Neues, endet der Lauf.
 3. Sonst wird das neue Produktions-Image gebaut (Python-Pakete frei aufgelöst und danach in `deploy/python-pakete.txt` festgehalten) und mit `scripts/aktualisierungstest.sh` gegen eine Kopie der Site geprüft: Site auf dem alten Image (`:main`) mit Einrichtung und Beispieldaten, Wechsel auf das neue Image, `bench migrate`, alle Tests von `tc_backoffice`, Rauchtest mit Anmeldung, Rechnung und Ticket.
-4. Grün: Der neue Stand (`apps.json`, `Containerfile`, `python-pakete.txt`) kommt als PR `nacht/anheben-…` mit Auto-Merge nach `main`; `verify` baut und legt das Image ab.
+4. Grün: Der neue Stand (`apps.json`, `Containerfile`, `python-pakete.txt`) kommt als PR `nacht/anheben-…` mit Auto-Merge nach `main`. Ein Merge aus der CI startet auf `main` keine Prüfung; der Job `ausliefern` wartet deshalb auf den Merge (höchstens 3 Stunden) und startet `pruefung` auf `main` ausdrücklich. Erst dieser Lauf legt das Image `:main` ab, das die Server nachziehen.
 5. Rot: `main` bleibt unverändert, Raven meldet die angehobenen Apps und den roten Schritt.
 
 Mit Daten des Vortags: `make aktualisierungstest ALT=<Image> NEU=<Image> SICHERUNG=<Ordner>` spielt eine Sicherung von test-office (`*-database.sql.gz`, `*-files.tar`, `*-private-files.tar`) auf dem alten Image ein und prüft dann wie oben. Der Lauf auf test-office mit der Sicherung des Vortags gehört zum Server (BO-22).

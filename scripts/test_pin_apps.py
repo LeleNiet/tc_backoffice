@@ -100,6 +100,17 @@ class TestZweige(unittest.TestCase):
         self.assertEqual([a["name"] for a in aenderungen], ["crm"])
         self.assertEqual([a["commit"] for a in apps], [SHA_A, SHA_B, SHA_A])
 
+    def test_feste_apps_nur_melden(self):
+        apps = [app("frappe", fest=True), app("crm"), app("raven", fest=True, branch="main")]
+        with mock.patch.object(pin_apps, "head", return_value=SHA_B):
+            neu = pin_apps.feste_pruefen(apps)
+        self.assertEqual(neu, [{"name": "raven", "alt": SHA_A, "neu": SHA_B}])
+        self.assertEqual([a["commit"] for a in apps], [SHA_A, SHA_A, SHA_A])
+
+    def test_feste_apps_auf_stand(self):
+        with mock.patch.object(pin_apps, "head", return_value=SHA_A):
+            self.assertEqual(pin_apps.feste_pruefen([app("insights", fest=True, branch="main")]), [])
+
 
 if __name__ == "__main__":
     unittest.main()
