@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+# Schlanker Bau ohne GitHub-Prüfminuten (Vorgabe 6.12.2026): ein vorhandenes Produktions-Image ist die
+# Grundlage, nur die eigene App tc_backoffice wird ausgetauscht. Die fremden Apps bleiben, wie sie sind;
+# hat sich deploy/apps.json geändert, bricht der Bau ab, dann braucht es den vollen Bau (make image-produktion).
+# Aufruf über scripts/schlank_bauen.sh.
+ARG BASIS
+FROM ${BASIS}
+ARG TC_COMMIT=unbekannt
+COPY --chown=frappe:0 deploy/apps.json /tmp/apps.json
+RUN set -eu; \
+    cmp -s /tmp/apps.json apps.json || { echo "deploy/apps.json weicht vom Grund-Image ab: voller Bau nötig" >&2; exit 1; }; \
+    rm -rf apps/tc_backoffice /tmp/apps.json
+COPY --chown=frappe:0 tc_backoffice /home/frappe/frappe-bench/apps/tc_backoffice
+# wie die Stufe produktion in deploy/Containerfile
+RUN set -eu; \
+    ls -1 apps > sites/apps.txt; \
+    ln -sfn ../assets sites/assets; \
+    bench build --app tc_backoffice; \
+    unlink sites/assets; \
+    test -e assets/tc_backoffice/images/marke/logo-waagerecht-hell.svg; \
+    env/bin/python -c 'import tc_backoffice.hooks'; \
+    jq --arg c "$TC_COMMIT" '. + {tc_backoffice: $c}' app-revisions.json > /tmp/rev.json; \
+    mv /tmp/rev.json app-revisions.json
