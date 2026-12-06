@@ -48,6 +48,11 @@ class TestServer(unittest.TestCase):
 		offen = re.findall(r'^\s+- "(?!127\.0\.0\.1)([^"]+)"$', text, re.M)
 		self.assertEqual(sorted(offen), ["443:443", "443:443/udp", "80:80"])
 
+	def test_echtzeit_fragt_frappe_intern_nicht_ueber_caddy(self):
+		text = (DEPLOY / "compose.server.yaml").read_text()
+		self.assertIn("bench set-config -g webserver_host backend;", text)
+		self.assertIn("bench set-config -gp webserver_port 8000;", text)
+
 	def test_fremde_images_fest_verankert(self):
 		for datei in ("compose.server.yaml", "ueberwachung/compose.yaml"):
 			for image in re.findall(r"image: (\S+)", (DEPLOY / datei).read_text()):
