@@ -28,6 +28,8 @@ jobs:
   anheben:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    outputs:
+      pr: ${{ steps.uebernehmen.outputs.pr }}
     env:
       TC_RAVEN_URL: ${{ secrets.TC_RAVEN_URL }}
       TC_RAVEN_TOKEN: ${{ secrets.TC_RAVEN_TOKEN }}
@@ -42,6 +44,14 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
+      - name: Neue Stände der festen Apps melden (Raven, Insights, Telephony werden von Hand angehoben)
+        continue-on-error: true
+        run: |
+          neu=$(python3 scripts/pin_apps.py --feste-melden)
+          if [ -n "$neu" ]; then
+            echo "$neu"
+            python3 scripts/raven_melden.py "Backoffice: neuer Stand für fest gepinnte Apps, bitte in der Testumgebung prüfen und von Hand anheben: $(echo "$neu" | paste -sd ';' -)"
+          fi
       - name: Neue Stände suchen
         id: suchen
         run: |
@@ -80,6 +90,7 @@ jobs:
         if: steps.suchen.outputs.geaendert == 'ja'
         run: scripts/aktualisierungstest.sh tc-backoffice:alt tc-backoffice:neu
       - name: Neuen Stand übernehmen (PR mit Auto-Merge)
+        id: uebernehmen
         if: steps.suchen.outputs.geaendert == 'ja'
         run: |
           zweig="nacht/anheben-$(TZ=Europe/Berlin date +%Y%m%d-%H%M)"
@@ -96,6 +107,7 @@ jobs:
             -f title="Nächtliche Aktualisierung $(TZ=Europe/Berlin date +%d.%m.%Y)" \
             -f body="Neue Stände: $(cat .local/anhebung.txt). Aktualisierungstest grün (Lauf $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." \
             --jq .number)
+          echo "pr=$nummer" >> "$GITHUB_OUTPUT"
           # Ein PR aus diesem Lauf startet keine Prüfung von selbst: verify ausdrücklich auf dem Zweig starten.
           gh workflow run pruefung.yml --ref "$zweig"
           gh pr merge "$nummer" --auto --squash --delete-branch || echo "Auto-Merge nicht möglich: PR $nummer bitte zusammenführen."
@@ -104,3 +116,33 @@ jobs:
         if: failure()
         run: |
           python3 scripts/raven_melden.py "Backoffice: nächtliche Aktualisierung ROT, alter Stand bleibt. Apps: $(cat .local/anhebung.txt 2>/dev/null || echo unbekannt). Schritt: $(cat .local/aktualisierung.txt 2>/dev/null || echo vor dem Test). Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  # Ein Merge mit dem Schlüssel dieses Laufs (Auto-Merge) startet auf main keine Prüfung, also auch kein neues
+  # Image :main, und die Server zögen den neuen Stand nie nach. Deshalb hier auf den Merge warten und die
+  # Prüfung von main ausdrücklich starten; sie legt danach das Image ab.
+  ausliefern:
+    needs: anheben
+    if: needs.anheben.outputs.pr != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    env:
+      TC_RAVEN_URL: ${{ secrets.TC_RAVEN_URL }}
+      TC_RAVEN_TOKEN: ${{ secrets.TC_RAVEN_TOKEN }}
+      TC_RAVEN_KANAL: ${{ secrets.TC_RAVEN_KANAL }}
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ needs.anheben.outputs.pr }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - name: Auf den Merge warten, dann main prüfen und Image ablegen
+        run: |
+          for _ in $(seq 1 36); do
+            zustand=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.merged, .state] | @tsv')
+            case "$zustand" in
+              true*) gh workflow run pruefung.yml --ref main; echo "PR $PR zusammengeführt, Prüfung von main gestartet"; exit 0 ;;
+              *closed) echo "PR $PR ohne Merge geschlossen"; exit 0 ;;
+            esac
+            sleep 300
+          done
+          python3 scripts/raven_melden.py "Backoffice: PR $PR der nächtlichen Aktualisierung nach 3 Stunden nicht zusammengeführt; neues Image erst mit dem nächsten Merge auf main."

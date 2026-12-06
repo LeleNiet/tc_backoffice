@@ -7,6 +7,8 @@ Aufruf:
   python3 scripts/pin_apps.py --basis [vX.Y.Z]
         # Basis-Image (frappe/erpnext) auf den neuesten Tag v16.x.y oder den genannten heben und die
         # Commits von frappe und erpnext aus dessen app-revisions.json übernehmen (braucht Docker)
+  python3 scripts/pin_apps.py --feste-melden
+        # nichts ändern, nur nennen, welche feste App (raven, insights, telephony) einen neueren Stand hat
   Mit --bericht <datei> steht jede Änderung zusätzlich als JSON in der Datei (für den nächtlichen Lauf).
 
 Apps mit "fest": true werden nie automatisch angehoben:
@@ -154,6 +156,21 @@ def zweige_anheben(apps: list) -> list[dict]:
     return aenderungen
 
 
+def feste_pruefen(apps: list) -> list[dict]:
+    """Feste Apps mit eigenem Zweig, deren Zweig weiter ist als der Commit in der Liste. Ändert nichts.
+
+    frappe und erpnext folgen dem Basis-Image und fehlen hier; die übrigen festen Apps hebt niemand
+    automatisch an, deshalb meldet der nächtliche Lauf einen neuen Stand, damit er nicht übersehen wird."""
+    neu = []
+    for app in apps:
+        if not app.get("fest") or app["name"] in ("frappe", "erpnext"):
+            continue
+        kopf = head(app["url"], app["branch"])
+        if kopf != app.get("commit"):
+            neu.append({"name": app["name"], "alt": app.get("commit", ""), "neu": kopf})
+    return neu
+
+
 def _argument(name: str) -> str | None:
     if name not in sys.argv:
         return None
@@ -170,6 +187,10 @@ def main() -> int:
     if "--check" in sys.argv:
         basis_lesen(CONTAINERFILE.read_text(encoding="utf-8"))
         print(f"{len(apps)} Apps mit festem Commit")
+        return 0
+    if "--feste-melden" in sys.argv:
+        for a in feste_pruefen(apps):
+            print(f"{a['name']}: {a['alt'][:12]} -> {a['neu'][:12]} (von Hand prüfen und anheben)")
         return 0
     if "--basis" in sys.argv:
         aenderungen = basis_anheben(apps, _argument("--basis"))
