@@ -53,6 +53,22 @@ class TestLeiste(IntegrationTestCase):
 		self.assertEqual(boot.module_sidebars["Verträge und Abrechnung"]["app"], "erpnext")
 		self.assertEqual(boot.module_sidebars["Ein- und Austritt"]["app"], "hrms")
 
+	def test_kachel_oeffnet_app_control(self):
+		"""Eine weitere Leiste im Modul (alte Datei „Ein- und Austritt“ auf dem Mac, 5.12.) darf den Workspace nicht führen,
+		sonst landet der Klick auf die Kachel dort."""
+		leisten = get_module_sidebars()
+		fremd = {**leisten["Ein- und Austritt"], "module": "Traeger Complete", "workspaces": ["Traeger Complete"]}
+		boot = frappe._dict(module_sidebars={"Ein- und Austritt": fremd, **leisten}, app_data=[])
+		oberflaeche.kacheln(boot)
+		fuehrend = [n for n, l in boot.module_sidebars.items() if "Traeger Complete" in (l.get("workspaces") or [])]
+		self.assertEqual(fuehrend, ["Traeger Complete"])
+
+	def test_doppelte_leiste_wird_nicht_eingelesen(self):
+		from tc_backoffice.einrichtung import navigation
+
+		docs = {"a.json": {"doctype": "Sidebar", "name": "X"}, "b.json": {"doctype": "Sidebar", "name": "X"}, "c.json": {"doctype": "Sidebar", "name": "Y"}}
+		self.assertEqual(navigation._doppelte(list(docs), docs.get), ["a.json", "b.json"])
+
 	def test_namen_ohne_tc(self):
 		oberflaeche.einrichten()
 		frappe.local.lang = "de"

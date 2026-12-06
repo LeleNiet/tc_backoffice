@@ -2,20 +2,27 @@
  "actions": [],
  "autoname": "format:AKT-{YYYY}-{####}",
  "creation": "2026-12-05 06:00:00",
- "description": "Geplante Aktualisierung des Produkts: Zeitfenster, das allen Trägern angekündigt wird (BO-20).",
+ "description": "Angekündigte Aktualisierungen erscheinen bei allen Trägern als Hinweisband und in der Glocke.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "zeitzone",
   "beginn",
   "ende",
-  "vorlauf_stunden",
   "column_break_1",
   "zustand",
+  "angekuendigt_am",
   "stand_im_produkt",
   "section_break_1",
   "hinweis"
  ],
  "fields": [
+  {
+   "fieldname": "zeitzone",
+   "fieldtype": "HTML",
+   "label": "Zeitzone",
+   "options": "<p class=\"text-muted\">Alle Zeiten in Ortszeit Europe/Berlin, unabhängig von der Zeitzone dieses Geräts.</p>"
+  },
   {
    "fieldname": "beginn",
    "fieldtype": "Datetime",
@@ -28,15 +35,8 @@
    "fieldtype": "Datetime",
    "label": "Ende",
    "reqd": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "vorlauf_stunden",
-   "fieldtype": "Int",
-   "label": "Vorlauf der Ankündigung (Stunden)",
-   "default": "24",
-   "non_negative": 1,
-   "description": "Wie viele Stunden vor Beginn einer Aktualisierung der Hinweis erscheint (Vorschlag 24 Stunden, 1 bis 168). Gilt im Produkt für jede Ankündigung."
+   "in_list_view": 1,
+   "description": "Ein Aktualisierungsfenster dauert höchstens 24 Stunden."
   },
   {
    "fieldname": "column_break_1",
@@ -46,11 +46,19 @@
    "fieldname": "zustand",
    "fieldtype": "Select",
    "label": "Zustand",
-   "options": "Entwurf\nEingetragen\nAbgesagt\nErsetzt",
+   "options": "Entwurf\nAngekündigt\nZurückgenommen\nErsetzt",
    "default": "Entwurf",
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "angekuendigt_am",
+   "fieldtype": "Datetime",
+   "label": "Angekündigt",
+   "read_only": 1,
+   "in_list_view": 1,
    "no_copy": 1
   },
   {
@@ -67,12 +75,13 @@
   {
    "fieldname": "hinweis",
    "fieldtype": "Small Text",
-   "label": "Hinweis an die Träger",
-   "description": "Optional, höchstens 200 Zeichen, ohne E-Mail-Adressen und Telefonnummern. Zeiten in Ortszeit, das Zeitfenster dauert höchstens 24 Stunden."
+   "label": "Zusatz für die Träger",
+   "default": "Speichern Sie vorher Ihre Arbeit.",
+   "description": "Kurz. Der Tag und die Uhrzeit stehen schon im Hinweis."
   }
  ],
  "links": [],
- "modified": "2026-12-05 21:00:00",
+ "modified": "2026-12-06 09:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Aktualisierung",

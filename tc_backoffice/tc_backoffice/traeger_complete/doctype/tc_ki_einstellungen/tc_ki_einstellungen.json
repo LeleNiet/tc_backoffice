@@ -8,6 +8,8 @@
   "schalter_section",
   "aktiv",
   "modell_section",
+  "modellwechsel",
+  "modellwechsel_teurer",
   "anbieter",
   "modell",
   "region",
@@ -63,6 +65,21 @@
    "fieldname": "modell_section",
    "fieldtype": "Section Break",
    "label": "Modell und Grenzen"
+  },
+  {
+   "fieldname": "modellwechsel",
+   "fieldtype": "Small Text",
+   "label": "Hinweis zum Modellwechsel",
+   "read_only": 1,
+   "depends_on": "modellwechsel",
+   "description": "Nach dem letzten Speichern, wie in der Plattform."
+  },
+  {
+   "fieldname": "modellwechsel_teurer",
+   "fieldtype": "Check",
+   "label": "Neues Modell ist teurer",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "anbieter",
@@ -284,7 +301,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-05 17:30:00",
+ "modified": "2026-12-06 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC KI Einstellungen",

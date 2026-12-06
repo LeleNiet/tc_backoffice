@@ -2,10 +2,11 @@
  "actions": [],
  "autoname": "format:NEU-{YYYY}-{####}",
  "creation": "2026-12-05 06:00:00",
- "description": "Eintrag „Was ist neu?“ für alle Träger. Gepflegt hier, übergeben ans Produkt (BO-20).",
+ "description": "Einträge erscheinen bei allen Trägern unter Hilfe › Was ist neu?; mit „Nur bei Funktion“ nur dort, wo die Funktion eingeschaltet ist.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "datenschutz",
   "art",
   "titel",
   "funktion",
@@ -18,15 +19,20 @@
  ],
  "fields": [
   {
+   "fieldname": "datenschutz",
+   "fieldtype": "HTML",
+   "label": "Hinweis",
+   "options": "<p class=\"text-muted\">Einträge sehen alle Mitarbeiter aller Träger. Bitte keine Personendaten, keine Namen von Trägern oder Kunden und keine E-Mail-Adressen eintragen.</p>"
+  },
+  {
    "fieldname": "art",
    "fieldtype": "Select",
    "label": "Art",
-   "options": "Neu\nVerbessert\nBehoben",
-   "default": "Neu",
+   "options": "\nNeu\nVerbessert\nBehoben",
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Wie im Produkt: steht bei den Trägern vor dem Eintrag."
+   "description": "Steht bei den Trägern vor dem Eintrag."
   },
   {
    "fieldname": "titel",
@@ -34,13 +40,12 @@
    "label": "Titel",
    "reqd": 1,
    "length": 120,
-   "in_list_view": 1,
-   "description": "Höchstens 120 Zeichen. Keine Namen von Personen oder Kunden."
+   "in_list_view": 1
   },
   {
    "fieldname": "funktion",
    "fieldtype": "Autocomplete",
-   "label": "Funktion",
+   "label": "Nur bei Funktion",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Leer: alle Träger sehen den Eintrag. Mit Funktion: nur Träger, bei denen sie eingeschaltet ist."
@@ -84,11 +89,11 @@
    "fieldtype": "Text",
    "label": "Text",
    "reqd": 1,
-   "description": "Reiner Text, höchstens 4000 Zeichen, ohne E-Mail-Adressen."
+   "description": "Kurz und in der Sprache der Kunden: was ist neu, wo finde ich es."
   }
  ],
  "links": [],
- "modified": "2026-12-05 20:30:00",
+ "modified": "2026-12-06 09:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Neuigkeit",
