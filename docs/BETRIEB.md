@@ -146,6 +146,15 @@ Danach in der Konsole: `bench --site <site> execute tc_backoffice.probelauf.beri
 | --- | --- | --- |
 | | | (folgt auf test-office) |
 
+## Beispieldaten (nur test-office)
+
+Zum Durchklicken füllt `bench --site <site> execute tc_backoffice.beispieldaten.anlegen` die Test-Site mit erfundenen Daten: Mitarbeitende mit Rollen, Ein- und Austrittslisten, Tageszettel, Leads und Deals in allen Stufen, Kunden mit Abo (Basic, Premium, Ultra), Rechnungen, eine Gutschrift, Zahlungen, Mahnungen, Kontobewegungen, Tickets, „Was ist neu“, eine geplante Aktualisierung und einen Kurs.
+
+- Läuft nur mit `"tc_umgebung": "test"` in der site_config.json, sonst bricht es ab. Vorher eine Sicherung anlegen.
+- Wiederholbar: Ein zweiter Lauf legt nichts doppelt an.
+- Alle Adressen enden auf `traeger-beispiel.example` (reserviert, nie zustellbar). E-Mails sind im Lauf stumm; die Schalter `versand_aktiv`, `mahnung_versenden`, `lohnbericht_aktiv` und `eintritt_willkommensmail` schaltet der Lauf aus.
+- Aufträge an das Produkt aus dem Lauf werden abgebrochen, weil test-office kein Produkt angebunden hat.
+
 ## Überwachung
 
 Uptime Kuma auf dem Überwachungsserver (`deploy/ueberwachung/compose.yaml`). Monitore:
