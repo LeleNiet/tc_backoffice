@@ -42,7 +42,7 @@ frappe.pages["tc-ki"].on_page_show = function (wrapper) {
 function tckUebersicht(s) {
 	s.$teil.off(); // erneutes Laden im selben Reiter bindet nichts doppelt
 	tcp.laden(s.$teil);
-	frappe.call(TCK + "ki_uebersicht").then((r) => {
+	frappe.call({ method: TCK + "ki_uebersicht", silent: true }).then((r) => {
 		const d = r.message || {};
 		const summe = d.summe || {};
 		const vor = d.vormonat || {};
@@ -91,7 +91,7 @@ function tckUebersicht(s) {
 
 function tckEinstellungen(s) {
 	tcp.laden(s.$teil);
-	frappe.call(TCK + "ki_einstellungen").then((r) => tckEinstellungenZeichnen(s, r.message), (e) => tcp.fehler(s.$teil, e, () => tckEinstellungen(s)));
+	frappe.call({ method: TCK + "ki_einstellungen", silent: true }).then((r) => tckEinstellungenZeichnen(s, r.message), (e) => tcp.fehler(s.$teil, e, () => tckEinstellungen(s)));
 }
 
 // Speichern geht als Auftrag ans Produkt. Wie in der Plattform kommt die Bestätigung erst, wenn das Produkt sie
@@ -205,7 +205,11 @@ function tckEinstellungenZeichnen(s, d) {
 			${tcp.knopf(__("Neue Fassung veröffentlichen"), { art: "haupt", aktion: "veroeffentlichen", klein: true, deaktiviert: true })}</div>` : ""}`,
 	});
 	const fassungen = tcp.karte({ symbol: "clock", titel: __("Fassungen der Anweisungen"), unter: "", inhalt: `<div class="tck-fassungen"></div>` });
-	s.$teil.html(uebergabe + schalter.replace('<div class="tcp-karte-titelblock"><h2>', `<div class="tcp-karte-titelblock tck-zeile"><h2>`).replace("</h2>", `</h2>${tcp.kapsel(w.aktiv ? __("Eingeschaltet") : __("Ausgeschaltet"), w.aktiv ? "erfolg" : "aus")}`) + modell + technik + schluessel + anweisungen + fassungen);
+	// Ohne Gegenseite zeigt die Seite den zuletzt gelesenen Stand und sagt, warum.
+	const getrennt = d.nicht_verbunden
+		? tcp.hinweis(`<strong>${tcp.esc(__("Produkt nicht verbunden"))}</strong><br>${tcp.esc(d.nicht_verbunden)} ${tcp.esc(__("Angezeigt wird der zuletzt gelesene Stand."))}`, "warnung")
+		: "";
+	s.$teil.html(getrennt + uebergabe + schalter.replace('<div class="tcp-karte-titelblock"><h2>', `<div class="tcp-karte-titelblock tck-zeile"><h2>`).replace("</h2>", `</h2>${tcp.kapsel(w.aktiv ? __("Eingeschaltet") : __("Ausgeschaltet"), w.aktiv ? "erfolg" : "aus")}`) + modell + technik + schluessel + anweisungen + fassungen);
 
 	tcp.tabelle(s.$teil.find(".tck-schluessel"), [
 		{ id: "smart", name: __("Schlüssel für Smart"), stand: w.schluessel_hinweis, feld: "neuer_schluessel_smart" },
@@ -377,7 +381,7 @@ function tckSchluessel(s, z) {
 
 function tckMeldungen(s) {
 	tcp.laden(s.$teil);
-	frappe.call(TCK + "ki_meldungen").then((r) => {
+	frappe.call({ method: TCK + "ki_meldungen", silent: true }).then((r) => {
 		const alle = r.message || [];
 		const zeichnen = () => {
 			const zeilen = alle.filter((m) => s.erledigte || !m.erledigt);
@@ -438,7 +442,7 @@ const tckTitel = (titel) => titel || __("Zurückgezogen, Text entfernt");
 function tckRueckmeldungen(s) {
 	s.$teil.off(); // erneutes Laden im selben Reiter bindet nichts doppelt
 	tcp.laden(s.$teil);
-	frappe.call(TCK + "rueckmeldungen").then((r) => {
+	frappe.call({ method: TCK + "rueckmeldungen", silent: true }).then((r) => {
 		const d = r.message || {};
 		const alle = d.eintraege || [];
 		const darf = d.darf_pflegen;

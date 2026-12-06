@@ -22,6 +22,7 @@ from frappe.utils import now_datetime
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 
 from tc_backoffice.produkt import ProduktFehler, aufruf, auftrag_anlegen, kundennummer
+from tc_backoffice.produkt import nicht_verbunden as produkt_nicht_verbunden
 from tc_backoffice.traeger_complete.doctype.tc_einstellungen.tc_einstellungen import dienst_aktiv
 
 PAKETE = ("basic", "premium", "ultra")
@@ -792,7 +793,9 @@ def abholen(was: str = "alles") -> bool:
 	lesbar = any(frappe.has_permission(d, "read") for d in (PAKETE_DT, KI, "TC KI Anweisung", "TC Plattform Einstellungen"))
 	if not lesbar:
 		frappe.throw(_("Keine Berechtigung."), frappe.PermissionError)
-	if not dienst_aktiv("produkt"):
+	# Grund, warum nicht gelesen werden konnte; Seiten mit eigenem Aufbau zeigen ihn an (plattform_verwaltung)
+	frappe.flags.tc_nicht_verbunden = produkt_nicht_verbunden()
+	if frappe.flags.tc_nicht_verbunden:
 		return False
 	geaendert = False
 	try:
@@ -805,8 +808,14 @@ def abholen(was: str = "alles") -> bool:
 		if was in ("alles", "einstellungen"):
 			geaendert |= frappe.get_attr("tc_backoffice.plattform_einstellungen.abholen")()
 	except ProduktFehler as e:
+		grund = frappe.flags.tc_nicht_verbunden = produkt_nicht_verbunden(e)
 		if frappe.request:
-			frappe.msgprint(_("Das Produkt ist gerade nicht erreichbar ({0}). Angezeigt wird der zuletzt gelesene Stand.").format(e.kennung), indicator="orange")
+			text = (
+				_("{0} Angezeigt wird der zuletzt gelesene Stand.").format(grund)
+				if grund
+				else _("Das Produkt ist gerade nicht erreichbar ({0}). Angezeigt wird der zuletzt gelesene Stand.").format(e.kennung)
+			)
+			frappe.msgprint(text, title=_("Produkt nicht verbunden") if grund else None, indicator="orange")
 		return False
 	return geaendert
 

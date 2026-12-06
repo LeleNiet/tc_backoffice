@@ -39,6 +39,36 @@ class ProduktFehler(Exception):
 		return self.status in ENDGUELTIG
 
 
+# Fehler, die nicht an einem einzelnen Aufruf liegen, sondern daran, dass das Produkt (noch) nicht angebunden ist.
+# Die Seiten in App Control nennen dann den Grund statt einer allgemeinen Fehlermeldung.
+NICHT_VERBUNDEN = {
+	"ausgeschaltet": "Die Verbindung zum Produkt ist ausgeschaltet (Technik → Einstellungen, „Schnittstelle zum Produkt“).",
+	"keine_adresse": "In Technik → Einstellungen ist keine Adresse des Produkts eingetragen.",
+	"kein_schluessel": "Auf dem Server ist kein Schlüssel für das Dienstkonto des Produkts hinterlegt.",
+	"nicht_erreichbar": "Unter {0} antwortet kein Produkt.",
+	"zugang": "Das Produkt hat den Schlüssel des Dienstkontos abgelehnt.",
+	"keine_schnittstelle": "Das Produkt unter {0} bietet die Schnittstelle für das Backoffice noch nicht an.",
+}
+
+
+def nicht_verbunden(e: "ProduktFehler | None" = None) -> str | None:
+	"""Grund, warum das Produkt nicht verbunden ist, als Satz für die Oberfläche; None bei einem fachlichen Fehler.
+	Ohne `e`: nur der Schalter in den Einstellungen."""
+	if e is None:
+		return None if dienst_aktiv("produkt") else _(NICHT_VERBUNDEN["ausgeschaltet"])
+	adresse = (einstellungen().get("produkt_url") or "").rstrip("/")
+	if e.kennung in ("keine_adresse", "kein_schluessel"):
+		return _(NICHT_VERBUNDEN[e.kennung])
+	if e.kennung == "nicht_erreichbar" or e.status in (502, 503, 504):
+		return _(NICHT_VERBUNDEN["nicht_erreichbar"]).format(adresse)
+	if e.status in ZUGANG:
+		return _(NICHT_VERBUNDEN["zugang"])
+	# Ohne fachliche Kennung im Körper (etwa eine HTML-Seite „nicht gefunden“) gibt es den Aufruf dort nicht.
+	if e.status in (404, 405, 501) and e.kennung == "fehler":
+		return _(NICHT_VERBUNDEN["keine_schnittstelle"]).format(adresse)
+	return None
+
+
 def schluessel() -> str:
 	wert = os.environ.get("TC_PRODUKT_SCHLUESSEL")
 	datei = os.environ.get("TC_PRODUKT_SCHLUESSEL_DATEI")

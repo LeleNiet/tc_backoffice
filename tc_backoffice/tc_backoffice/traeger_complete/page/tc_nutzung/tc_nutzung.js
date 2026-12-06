@@ -6,7 +6,7 @@ frappe.pages["tc-nutzung"].on_page_load = function (wrapper) {
 frappe.pages["tc-nutzung"].on_page_show = function (wrapper) {
 	const { $inhalt } = wrapper.tcn;
 	tcp.laden($inhalt);
-	frappe.call("tc_backoffice.plattform_verwaltung.nutzung").then((r) => {
+	frappe.call({ method: "tc_backoffice.plattform_verwaltung.nutzung", silent: true }).then((r) => {
 		const d = r.message || {};
 		const s = d.summe || {};
 		$inhalt.html(
@@ -32,5 +32,5 @@ frappe.pages["tc-nutzung"].on_page_show = function (wrapper) {
 			summe: { titel: __("Summe aller Träger"), zeile: s },
 			zeilenklick: (z) => (z.kunde ? frappe.set_route("Form", "Customer", z.kunde) : frappe.set_route("Form", "TC Mandantenstatus", z.name)),
 		});
-	}, (e) => tcp.fehler($inhalt, e));
+	}, (e) => tcp.fehler($inhalt, e, () => frappe.pages["tc-nutzung"].on_page_show(wrapper)));
 };

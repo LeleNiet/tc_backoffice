@@ -152,6 +152,8 @@ So reagiert das Backoffice auf Antworten der Plattform (`tc_backoffice/produkt.p
 | 429 | zu viele Aufrufe (nur bei „nur lesen“), mit `Retry-After`; wird wiederholt. |
 | 5xx, Zeitüberschreitung, keine Verbindung | wird wiederholt. |
 
+Fehler sollen einen JSON-Körper mit `fehler` (Kennung) haben. Ein 404, 405 oder 501 ohne diesen Körper (etwa die Seite „nicht gefunden“ der Plattform) liest das Backoffice als „Schnittstelle gibt es noch nicht“. Die Seiten in App Control zeigen dann „Produkt nicht verbunden“ mit dem Grund. Dasselbe gilt bei ausgeschaltetem Schalter, fehlender Adresse, fehlendem Schlüssel, keiner Verbindung und 401/403.
+
 Wiederholung: nach 1, 5, 15, 60, 240 und 720 Minuten, danach „Fehler“ mit Meldung. Zeitlimit je Aufruf 20 Sekunden. Aufträge derselben Art und derselben Kundennummer laufen streng nacheinander. Jeder Aufruf steht im Backoffice im „TC Schnittstellenprotokoll“ (Methode, Pfad, Status, Dauer, Fehlerkennung, ohne Inhalt).
 
 ### Protokoll in der Plattform
