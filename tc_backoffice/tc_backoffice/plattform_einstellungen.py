@@ -1,8 +1,8 @@
 """Plattform-Einstellungen für alle Träger, im Backoffice gepflegt, im Produkt angewandt.
 
 Wie auf der Seite „Pakete“ der Plattform (PlansPages.tsx): „Regeln für Pakete“ (plans.change_on), „Gesperrte
-E-Mail-Domains“ (mail.blocked_domains, MailBlockSection.tsx) und „Wetter auf der Startseite“ (startseite.wetter,
-WetterSection.tsx). Im Backoffice auf einer eigenen Seite (Wunsch Nutzer 5.12.2026).
+E-Mail-Domains“ (mail.blocked_domains, MailBlockSection.tsx), „Wetter auf der Startseite“ (startseite.wetter,
+WetterSection.tsx) und der Vorlauf der geplanten Aktualisierung (platform.maintenance_lead_hours, MaintenanceSection.tsx). Im Backoffice auf einer eigenen Seite (Wunsch Nutzer 5.12.2026).
 
 Jede geänderte Einstellung ist ein eigener Auftrag (Art „einstellung“, Schlüssel = Name der Einstellung), streng
 nacheinander je Einstellung. Die Nutzlast entsteht erst beim Ausführen aus der Maske und trägt den zuletzt gelesenen
@@ -38,10 +38,16 @@ def _wert(doc, schluessel: str):
 		return PAKETWECHSEL.get(doc.paketwechsel_ab, "any_day")
 	if schluessel == "mail.blocked_domains":
 		return _domains(doc)
+	if schluessel == VORLAUF:
+		return int(doc.vorlauf_stunden or VORLAUF_VORSCHLAG)
 	return doc.wetter == "An"
 
 
-EINSTELLUNGEN = ("plans.change_on", "mail.blocked_domains", "startseite.wetter")
+# Vorlauf der Ankündigung einer geplanten Aktualisierung (MaintenanceSection.tsx): ganze Stunden 1 bis 168, Vorschlag 24
+VORLAUF = "platform.maintenance_lead_hours"
+VORLAUF_GRENZEN = (1, 168)
+VORLAUF_VORSCHLAG = 24
+EINSTELLUNGEN = ("plans.change_on", "mail.blocked_domains", "startseite.wetter", VORLAUF)
 
 
 def domain_vereinheitlichen(wert: str) -> str:
@@ -50,13 +56,17 @@ def domain_vereinheitlichen(wert: str) -> str:
 
 
 def pruefen(doc):
+	if doc.vorlauf_stunden is None or doc.vorlauf_stunden == "":
+		doc.vorlauf_stunden = VORLAUF_VORSCHLAG
+	if not VORLAUF_GRENZEN[0] <= int(doc.vorlauf_stunden) <= VORLAUF_GRENZEN[1]:
+		frappe.throw(_("Bitte ganze Stunden von 1 bis 168 angeben."))
 	gesehen = []
 	for zeile in doc.get("domains") or []:
 		zeile.domain = domain_vereinheitlichen(zeile.domain)
 		if not DOMAIN.match(zeile.domain):
-			frappe.throw(_("Bitte eine Domain wie „beispiel.de“ angeben: {0}").format(zeile.domain or "–"))
+			frappe.throw(_("Bitte eine Domain wie „beispiel.de“ angeben.") + f" ({zeile.domain or '–'})")
 		if zeile.domain in gesehen:
-			frappe.throw(_("Diese Domain ist schon gesperrt: {0}").format(zeile.domain))
+			frappe.throw(_("Diese Domain ist schon gesperrt.") + f" ({zeile.domain})")
 		gesehen.append(zeile.domain)
 	if len(gesehen) > MAX_DOMAINS:
 		frappe.throw(_("Es lassen sich höchstens 50 Domains sperren."))
@@ -110,10 +120,13 @@ def uebernehmen(schluessel: str, antwort: dict, erzwingen: bool = False) -> bool
 	doc = frappe.get_single(DT)
 	wert = antwort["wert"]
 	geaendert = _wert(doc, schluessel) != wert
+	vorher = _bild(doc)
 	if schluessel == "plans.change_on":
 		doc.paketwechsel_ab = next((k for k, v in PAKETWECHSEL.items() if v == wert), doc.paketwechsel_ab)
 	elif schluessel == "mail.blocked_domains":
 		doc.set("domains", [{"domain": d} for d in wert or []])
+	elif schluessel == VORLAUF:
+		doc.vorlauf_stunden = int(wert)
 	else:
 		doc.wetter = "An" if wert else "Aus"
 		doc.wetter_hinweis = hinweis_wetter(antwort)
@@ -122,10 +135,18 @@ def uebernehmen(schluessel: str, antwort: dict, erzwingen: bool = False) -> bool
 	doc.staende = json.dumps(staende, sort_keys=True)
 	if not any(_offen(s) for s in EINSTELLUNGEN if s != schluessel):
 		doc.uebergabe, doc.letzter_fehler = IM_PRODUKT, ""
+	if _bild(doc) == vorher:
+		# Nichts Neues: nur den Zeitpunkt vermerken, ohne Speichern (sonst „inzwischen geändert“ beim nächsten Speichern)
+		frappe.db.set_single_value(DT, "abgeglichen_am", now_datetime(), update_modified=False)
+		return False
 	doc.abgeglichen_am = now_datetime()
 	doc.flags.tc_abgleich = True
 	doc.save(ignore_permissions=True)
 	return geaendert
+
+
+def _bild(doc) -> tuple:
+	return (*(json.dumps(_wert(doc, s)) for s in EINSTELLUNGEN), doc.wetter_hinweis, doc.staende, doc.uebergabe, doc.letzter_fehler)
 
 
 def bestaetigt(auftrag, antwort):
@@ -137,7 +158,7 @@ def fehler(auftrag):
 
 
 def abholen() -> bool:
-	"""Alle drei Einstellungen aus dem Produkt lesen (beim Öffnen, auf Knopfdruck, stündlich)."""
+	"""Alle Einstellungen aus dem Produkt lesen (beim Öffnen, auf Knopfdruck, stündlich)."""
 	from tc_backoffice.produkt import aufruf as produkt_aufruf
 
 	geaendert = False
@@ -153,6 +174,7 @@ def anlegen():
 		return
 	doc.paketwechsel_ab = doc.paketwechsel_ab or "Ab jedem Tag ab heute"
 	doc.wetter = doc.wetter or "Aus"
+	doc.vorlauf_stunden = doc.vorlauf_stunden or VORLAUF_VORSCHLAG
 	doc.wetter_hinweis = _("Es gilt die Voreinstellung (aus).")
 	doc.set("domains", [{"domain": d} for d in VORGABE_DOMAINS])
 	doc.flags.tc_abgleich = True

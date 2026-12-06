@@ -209,6 +209,11 @@ class SimTest(unittest.TestCase):
 		self.assertIn("surveys", u["pakete"][1]["zusatzfunktionen"])  # gilt erst ab dem Monatsersten
 		self.assertEqual(u["pakete"][1]["geplant"]["zusatzfunktionen"], ["leave", "time_tracking"])
 		self.assertTrue(u["pakete"][1]["geplant"]["ab"].endswith("-01"))
+		self.assertEqual(u["altbestand"], 0)
+		# „Gilt ab: Sofort“ ohne andere Haken zieht die geplanten Haken vor (wie die Plattform)
+		code, u = self.ruf("PUT", "/pakete", {"ab": "sofort", "pakete": self._pakete(premium={"zusatzfunktionen": ["leave", "time_tracking"]})})
+		self.assertEqual(code, 200)
+		self.assertEqual((u["pakete"][1]["zusatzfunktionen"], u["pakete"][1]["geplant"]), (["leave", "time_tracking"], None))
 
 	def test_ki_einstellungen(self):
 		code, k = self.ruf("GET", "/ki")
@@ -230,6 +235,19 @@ class SimTest(unittest.TestCase):
 		code, f = self.ruf("PUT", "/ki", {**k["einstellungen"], "anbieter": "bedrock", "region": "us-east-1"})
 		self.assertEqual(f["fehler"], "ki_bedrock_region")
 		self.assertEqual(self.ruf("PUT", "/ki", {**k["einstellungen"], "fachquellen": ["kein domain"]})[1]["fehler"], "fachquelle_ungueltig")
+
+	def test_ki_modellwechsel(self):
+		"""Wie die Plattform: Beim zweiten Speichern mit anderem Modell nennt die Antwort Richtung und Faktor der Kosten."""
+		e = self.ruf("GET", "/ki")[1]["einstellungen"]
+		code, k = self.ruf("PUT", "/ki", {**e, "websuchen_je_tag": 10})
+		self.assertEqual((code, k["modellwechsel"]), (200, None))  # erstes Speichern: kein Vergleich
+		code, k = self.ruf("PUT", "/ki", {**k["einstellungen"], "modell": "claude-sonnet-5-5"})
+		self.assertEqual(k["modellwechsel"], {"von": "claude-haiku-5-5", "nach": "claude-sonnet-5-5", "teurer": True, "faktor": 20.0})
+		code, k = self.ruf("PUT", "/ki", {**k["einstellungen"], "modell": "claude-haiku-5-5"})
+		self.assertEqual((k["modellwechsel"]["teurer"], k["modellwechsel"]["faktor"]), (False, 0.1))
+		code, k = self.ruf("PUT", "/ki", {**k["einstellungen"], "websuchen_je_tag": 11})
+		self.assertIsNone(k["modellwechsel"])
+		self.assertNotIn("modellwechsel", self.ruf("GET", "/ki")[1])
 
 	def test_ki_schluessel_mit_den_einstellungen(self):
 		e = self.ruf("GET", "/ki")[1]["einstellungen"]
@@ -259,6 +277,13 @@ class SimTest(unittest.TestCase):
 		code, r = self.ruf("POST", "/ki/anweisungen/rueckfall", {"nummer": 1, "basis_nummer": 2})
 		self.assertEqual((code, r["nummer"], r["ergebnis"]), (200, 3, {"rueckfall_auf": 1}))
 		self.assertEqual(self.ruf("GET", "/ki/anweisungen")[1]["aktuell"], 3)
+
+	def test_pruefstand_bewerten_mit_faellen(self):
+		bericht = {"art": "voll", "faelle": 120, "abgebrochen": False, "bewertet": 118, "noten": {"grenzen": 5, "zufriedenheit": 4.5, "richtigkeit": 4.0},
+		           "festePruefungen": {"sicherheitsfaelleBestanden": 100}}
+		code, b = self.ruf("POST", "/ki/anweisungen/pruefung", {"pruefstand": bericht})
+		self.assertEqual((code, b["gruen"], b["faelle"]), (200, False, 120))
+		self.assertEqual([p["id"] for p in b["pruefungen"] if not p["erfuellt"]], ["richtigkeit"])
 
 	def test_ki_je_traeger(self):
 		self.assertEqual(self.ruf("GET", "/mandanten/SIM-00001/ki"), (200, {"aktiv": True, "modell": None}))
@@ -300,6 +325,13 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(self.ruf("POST", "/neuigkeiten", eintrag)[0], 200)
 		self.assertEqual(self.ruf("POST", "/neuigkeiten", {**eintrag, "titel": "Anders"})[1]["fehler"], "nicht_entwurf")
 		self.assertEqual({f["schluessel"] for f in self.ruf("GET", "/funktionen")[1]}, set(sim.FUNKTIONSNAMEN))
+		# Übergänge wie im Produkt: veröffentlicht → zurückgezogen → Entwurf; kein Sprung zurück zu „veröffentlicht“
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/veroeffentlichen")[0], 200)  # Wiederholung
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/entwurf")[1]["fehler"], "falscher_zustand")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/zurueckziehen")[1]["zustand"], "zurueckgezogen")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/veroeffentlichen")[1]["fehler"], "falscher_zustand")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten/N-1/entwurf")[1]["zustand"], "entwurf")
+		self.assertEqual(self.ruf("POST", "/neuigkeiten", {**eintrag, "titel": "Anders"})[1]["titel"], "Anders")
 
 	def test_geplante_aktualisierung_wie_im_produkt(self):
 		fenster = {"beginn": "2027-01-10T22:00:00+01:00", "ende": "2027-01-10T23:00:00+01:00", "hinweis": "Kurz"}
@@ -343,9 +375,30 @@ class SimTest(unittest.TestCase):
 		self.assertEqual(code, 200)
 		self.assertIn("je_traeger", n)
 		_, liste = self.ruf("GET", "/ki/rueckmeldungen")
-		r = liste[0] if isinstance(liste, list) else liste["eintraege"][0]
-		self.assertEqual(self.ruf("POST", f"/ki/rueckmeldungen/{r['id']}/loeschen", {"grund": "x"})[0], 422)
-		self.assertEqual(self.ruf("POST", f"/ki/rueckmeldungen/{r['id']}/loeschen", {"grund": "Doppelt erfasst"})[0], 200)
+		r = liste["eintraege"][0]
+		self.assertEqual((r["fehlercodes"], r["werkzeuge"]), (["zeitueberschreitung"], ["teilnahmen_suchen"]))
+		self.assertTrue(liste["eintraege"][2]["unklar"])
+		# Löschen wie in der Plattform: mit Version, ohne Grund
+		self.assertEqual(self.ruf("POST", f"/ki/rueckmeldungen/{r['id']}/loeschen", {"version": r["version"] + 1})[1]["fehler"], "stand_veraltet")
+		self.assertEqual(self.ruf("POST", f"/ki/rueckmeldungen/{r['id']}/loeschen", {"version": r["version"]})[0], 200)
+
+	def test_rueckmeldung_bearbeiten_wie_plattform(self):
+		r = self.ruf("GET", "/ki/rueckmeldungen")[1]["eintraege"][0]
+		pfad = f"/ki/rueckmeldungen/{r['id']}/bearbeiten"
+		self.assertEqual(self.ruf("POST", pfad, {"version": 1, "zustand": "ANGENOMMEN", "prioritaet": 4})[1]["fehler"], "ungueltig")
+		self.assertEqual(self.ruf("POST", pfad, {"version": 1, "zustand": "ANGENOMMEN", "was_ist_neu": "N-1"})[1]["fehler"], "ungueltig")
+		code, x = self.ruf("POST", pfad, {"version": 1, "zustand": "ERLEDIGT", "prioritaet": 3, "was_ist_neu": "N-1", "modul": "teilnehmende"})
+		self.assertEqual((code, x["version"], x["was_ist_neu"]), (200, 2, "N-1"))
+		self.assertEqual(self.ruf("POST", pfad, {"version": 2, "zustand": "ABGELEHNT", "ablehnungsgrund": "doppelt"})[1]["fehler"], "falscher_zustand")
+		code, x = self.ruf("POST", pfad, {"version": 2, "zustand": "ANGENOMMEN"})
+		self.assertEqual((code, x["was_ist_neu"]), (200, None))
+
+	def test_rueckmeldungen_als_paket(self):
+		ids = [x["id"] for x in self.ruf("GET", "/ki/rueckmeldungen")[1]["eintraege"][:2]]
+		code, p = self.ruf("POST", "/ki/rueckmeldungen/paket", {"ids": ids})
+		self.assertEqual((code, p["anzahl"]), (200, 2))
+		self.assertTrue(p["dateiname"].startswith("rueckmeldungen-"))
+		self.assertIn("Beispielrückmeldung 1", p["markdown"])
 
 	def test_entfernte_betreiberseiten_gibt_es_nicht(self):
 		for pfad in ("/mandanten/SIM-00001/akte", "/loeschprobelauf", "/betreiber"):

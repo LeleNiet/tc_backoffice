@@ -245,17 +245,19 @@ paths:
   /neuigkeiten/{schluessel}/{aktion}:
     parameters:
       - {name: schluessel, in: path, required: true, schema: {type: string}}
-      - {name: aktion, in: path, required: true, schema: {type: string, enum: [veroeffentlichen, zurueckziehen]}}
+      - {name: aktion, in: path, required: true, schema: {type: string, enum: [veroeffentlichen, zurueckziehen, entwurf]}}
     post:
       operationId: neuigkeitAktion
-      summary: Eintrag veröffentlichen oder zurückziehen (Recht neuigkeiten.pflegen)
+      summary: Eintrag veröffentlichen, zurückziehen oder wieder zum Entwurf machen (Recht neuigkeiten.pflegen)
       description: |
-        Wiederholbar: Ist der Eintrag schon im gewünschten Zustand, antwortet das Produkt mit 200. `veroeffentlichen`
-        gilt für einen Entwurf und für einen zurückgezogenen Eintrag (im Produkt: wieder Entwurf, dann veröffentlichen;
-        der Eintrag gilt danach wieder als ungelesen).
+        Übergänge wie im Produkt: `veroeffentlichen` nur aus dem Entwurf, `zurueckziehen` nur aus „veröffentlicht“,
+        `entwurf` nur aus „zurückgezogen“ (der Zeitpunkt der Veröffentlichung entfällt; erneutes Veröffentlichen macht
+        den Eintrag wieder ungelesen). Wiederholbar: Ist der Eintrag schon im Zielzustand, antwortet das Produkt mit 200.
+        Jeder andere Ausgangszustand: 409 `falscher_zustand`.
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Neuigkeit'}}}}
         '404': {$ref: '#/components/responses/Fehler'}
+        '409': {$ref: '#/components/responses/Fehler'}
   /wartung:
     put:
       operationId: wartungSetzen
@@ -266,7 +268,8 @@ paths:
         Hinweis hat höchstens 200 Zeichen und enthält keine E-Mail-Adresse und keine Telefonnummer (sonst 422).
         `vorlauf_stunden` ist die Plattform-Einstellung „Vorlauf der Ankündigung“ (`platform.maintenance_lead_hours`,
         1 bis 168 Stunden): so lange vor dem Beginn sehen die Träger die Ankündigung. Fehlt der Wert, bleibt die
-        Einstellung, wie sie ist; die Antwort nennt immer den geltenden Wert.
+        Einstellung, wie sie ist; die Antwort nennt immer den geltenden Wert. Das Backoffice pflegt den Vorlauf als eigene
+        Einstellung (`PUT /einstellungen/platform.maintenance_lead_hours`) und lässt ihn hier weg.
       requestBody:
         required: true
         content:
@@ -297,7 +300,8 @@ paths:
         enthalten sein (basic ⊆ premium ⊆ ultra), sonst 422 `paket_reihenfolge`; ein unbekannter Schlüssel ergibt 422
         `funktion_unbekannt`. Geänderte Grund- und Zusatzfunktionen gelten `sofort` oder ab dem nächsten Monatsersten
         (`monatserster`); Name und Beschreibung gelten sofort. Andere Grundfunktionen ändern alle drei Pakete (je Stand + 1),
-        sonst bleibt ein unverändertes Paket unberührt. Paketnamen im Vertrag: basic, premium, ultra = Stufen STANDARD,
+        sonst bleibt ein unverändertes Paket unberührt. Ohne andere Inhalte zieht `sofort` gespeicherte, noch nicht geltende
+        Haken und Grundfunktionen vor (sie gelten ab heute, je betroffenes Paket Stand + 1), wie „Gilt ab: Sofort“ der Plattform. Paketnamen im Vertrag: basic, premium, ultra = Stufen STANDARD,
         PREMIUM, ULTRA im Produkt.
       requestBody:
         required: true
@@ -328,7 +332,7 @@ paths:
         '422': {$ref: '#/components/responses/Fehler'}
   /einstellungen/{schluessel}:
     parameters:
-      - {name: schluessel, in: path, required: true, schema: {type: string, enum: [plans.change_on, mail.blocked_domains, startseite.wetter]}}
+      - {name: schluessel, in: path, required: true, schema: {type: string, enum: [plans.change_on, mail.blocked_domains, startseite.wetter, platform.maintenance_lead_hours]}}
     get:
       operationId: einstellungLesen
       summary: Eine Plattform-Einstellung, die das Backoffice pflegt (Recht pakete.pflegen)
@@ -340,6 +344,8 @@ paths:
         `startseite.wetter`: Ob die Kachel „Wetter“ aller Träger die Vorhersage des Deutschen Wetterdienstes zeigt
         (Bright Sky, nur gerundete Koordinaten). Aus: nur Uhrzeit, Datum und Ort. Vorgabe aus. In der Plattform steht der
         Schalter auf der Seite „Pakete“ (WetterSection.tsx, Einstellung `startseite.wetter` in plans.ts).
+        `platform.maintenance_lead_hours`: Vorlauf der Ankündigung einer geplanten Aktualisierung, ganze Stunden von 1 bis
+        168, Vorgabe 24 (MaintenanceSection.tsx); in App Control auf der Seite „Geplante Aktualisierung“.
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Einstellung'}}}}
         '404': {$ref: '#/components/responses/Fehler'}
@@ -378,7 +384,8 @@ paths:
         (422 `ki_bedrock_modell`) und den Zugang auf dem Server (409 `ki_bedrock_zugang_fehlt`). Eine ungültige Fachquelle
         lehnt alles ab (422 `fachquelle_ungueltig`). Ein mitgesandter neuer Schlüssel (`schluessel_neu`) ersetzt den
         bisherigen in derselben Transaktion, vor der Prüfung des Schalters; ein ungültiger ergibt 422 `ki_schluessel_ungueltig`.
-        Eine Änderung gilt ab der nächsten Nachricht an Smart.
+        Eine Änderung gilt ab der nächsten Nachricht an Smart. Ändert sich das Standardmodell gegenüber dem zuletzt
+        gespeicherten, nennt die Antwort `modellwechsel` (Grundlage der Kostenwarnung wie in der Plattform), sonst null.
       requestBody:
         required: true
         content:
@@ -542,12 +549,17 @@ paths:
                         seite: {type: [string, 'null']}
                         anzahl: {type: integer}
                         traeger: {type: integer, description: Zahl der Träger in der Gruppe}
+                        dringend: {type: boolean, description: mindestens eine Rückmeldung der Gruppe dringend}
   /ki/rueckmeldungen/{id}/bearbeiten:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: kiRueckmeldungBearbeiten
-      summary: Zustand, Grund der Ablehnung, Eintrag in „Was ist neu?“, Priorität 1–5, Bereich, Umfang (mit version)
+      summary: Zustand, Grund der Ablehnung, Eintrag in „Was ist neu?“, Priorität 1–3, Bereich, Umfang (mit version)
+      description: |
+        Wie in der Plattform: erlaubt sind NEU → ANGENOMMEN, ERLEDIGT, ABGELEHNT; ANGENOMMEN → ERLEDIGT, ABGELEHNT;
+        ERLEDIGT und ABGELEHNT → ANGENOMMEN. Ein anderer Wechsel oder eine zurückgezogene Rückmeldung ergibt 409
+        `falscher_zustand`, eine veraltete `version` 409 `stand_veraltet`. `was_ist_neu` nur bei ERLEDIGT.
       requestBody:
         required: true
         content:
@@ -556,41 +568,42 @@ paths:
               type: object
               required: [zustand, version]
               properties:
-                zustand: {type: string, enum: [NEU, ANGENOMMEN, ERLEDIGT, ABGELEHNT, ZURUECKGEZOGEN]}
+                zustand: {type: string, enum: [NEU, ANGENOMMEN, ERLEDIGT, ABGELEHNT]}
                 version: {type: integer, minimum: 1}
-                prioritaet: {type: [integer, 'null'], minimum: 1, maximum: 5}
+                prioritaet: {type: [integer, 'null'], minimum: 1, maximum: 3}
                 ablehnungsgrund: {type: [string, 'null'], enum: [nicht_umsetzbar, doppelt, kein_fehler, sonstiges, null], description: Pflicht bei ABGELEHNT}
-                modul: {type: [string, 'null']}
-                groesse: {type: [string, 'null']}
+                modul: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_-]{0,39}$'}
+                groesse: {type: [string, 'null'], enum: [klein, mittel, gross, null]}
                 was_ist_neu: {type: [string, 'null'], description: 'Schlüssel des Eintrags in „Was ist neu?“'}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Rueckmeldung'}}}}
         '404': {$ref: '#/components/responses/Fehler'}
-        '409': {description: stand_veraltet, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
+        '409': {description: stand_veraltet oder falscher_zustand, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
         '422': {$ref: '#/components/responses/Fehler'}
   /ki/rueckmeldungen/{id}/loeschen:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: kiRueckmeldungLoeschen
-      summary: Rückmeldung löschen, mit Grund (im Protokoll bleiben Art und Zustand)
+      summary: Rückmeldung endgültig löschen (mit version; im Protokoll bleiben nur Art und Zustand)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [grund]
+              required: [version]
               properties:
-                grund: {type: string, maxLength: 500}
+                version: {type: integer, minimum: 1}
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [geloescht], properties: {geloescht: {type: boolean}}}}}}
         '404': {$ref: '#/components/responses/Fehler'}
-        '422': {$ref: '#/components/responses/Fehler'}
+        '409': {description: stand_veraltet, content: {application/json: {schema: {$ref: '#/components/schemas/Fehler'}}}}
   /ki/rueckmeldungen/paket:
     post:
       operationId: kiRueckmeldungenPaket
-      summary: „Als Paket ausgeben“ – gewählte Rückmeldungen als JSON (1 bis 200)
+      summary: „Als Paket ausgeben“ – gewählte Rückmeldungen als Auftrag in Markdown zum Herunterladen (1 bis 200)
+      description: Wie in der Plattform; zurückgezogene ohne Text entfallen. Bleibt keine übrig, 404.
       requestBody:
         required: true
         content:
@@ -607,11 +620,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [erstellt_am, anzahl, eintraege]
+                required: [dateiname, markdown, anzahl]
                 properties:
-                  erstellt_am: {type: string, format: date-time}
+                  dateiname: {type: string, description: ohne Endung (.md)}
+                  markdown: {type: string}
                   anzahl: {type: integer}
-                  eintraege: {type: array, items: {$ref: '#/components/schemas/Rueckmeldung'}}
+        '404': {$ref: '#/components/responses/Fehler'}
         '422': {$ref: '#/components/responses/Fehler'}
 components:
   securitySchemes:
@@ -704,6 +718,8 @@ components:
         version: {type: integer}
         erstellt_am: {type: string, format: date-time}
         gruppe: {type: [integer, 'null']}
+        fehlercodes: {type: array, items: {type: string}, description: Fehlercodes aus dem Verlauf der Unterhaltung, ohne Inhalte}
+        werkzeuge: {type: array, items: {type: string}, description: zuletzt genutzte Werkzeuge von Smart}
     RechnungKopf:
       type: object
       required: [nummer, art, datum, betrag, sha256, abgelegt_am]
@@ -876,8 +892,9 @@ components:
         geaendert_am: {type: [string, 'null'], format: date-time}
     PaketUebersicht:
       type: object
-      required: [grundfunktionen, zusatzfunktionen, pakete]
+      required: [grundfunktionen, zusatzfunktionen, pakete, altbestand]
       properties:
+        altbestand: {type: integer, minimum: 0, description: 'Träger mit bisherigem Paket oder Sonderfunktionen (plans.ts legacyCompanies), ohne Testträger'}
         grundfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}, description: heute fest in jedem Paket}
         zusatzfunktionen: {type: array, items: {$ref: '#/components/schemas/Funktion'}, description: alle übrigen Funktionen des Katalogs}
         grundfunktionen_geplant:
@@ -937,6 +954,15 @@ components:
           properties:
             smart: {$ref: '#/components/schemas/SchluesselStand'}
             pruefstand: {$ref: '#/components/schemas/SchluesselStand'}
+        modellwechsel:
+          type: [object, 'null']
+          description: Nur in der Antwort auf PUT /ki bei geändertem Modell (wie die Plattform, vergleicheModelle)
+          required: [von, nach, teurer, faktor]
+          properties:
+            von: {type: string}
+            nach: {type: string}
+            teurer: {type: boolean, description: Ausgabepreis des neuen Modells höher}
+            faktor: {type: number, description: 'Verhältnis der Ausgabepreise neu / alt, eine Nachkommastelle'}
     SchluesselStand:
       type: object
       properties:
@@ -967,9 +993,10 @@ components:
         grund: {type: string, enum: [schluessel, ueberlastet, zeitueberschreitung, abgelehnt, unbekannt], description: nur ohne ok}
     KiBewertung:
       type: object
-      required: [gruen, pruefungen]
+      required: [gruen, faelle, pruefungen]
       properties:
         gruen: {type: boolean}
+        faelle: {type: integer, minimum: 0, description: Zahl der Fälle des Laufs (aus dem Bericht)}
         pruefungen:
           type: array
           items:

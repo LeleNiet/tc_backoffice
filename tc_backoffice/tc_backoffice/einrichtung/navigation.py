@@ -120,7 +120,14 @@ def leisten_einlesen() -> list[str]:
 	from frappe.modules.import_file import import_file_by_path, read_doc_from_file
 
 	eingelesen = []
-	for pfad in _eigene_dateien():
+	dateien = _eigene_dateien()
+	doppelt = _doppelte(dateien, read_doc_from_file)
+	if doppelt:
+		# Zwei Dateien für dieselbe Leiste: welche gilt, hinge an der Reihenfolge. Nichts davon einlesen und melden.
+		frappe.log_error(title="Leiste doppelt in der App", message="\n".join(doppelt))
+	for pfad in dateien:
+		if pfad in doppelt:
+			continue
 		soll = read_doc_from_file(pfad)
 		if soll.get("module") and not frappe.db.exists("Module Def", soll["module"]):
 			continue  # Leiste einer App, die hier nicht installiert ist
@@ -133,6 +140,15 @@ def leisten_einlesen() -> list[str]:
 		frappe.db.commit()
 		frappe.clear_cache()
 	return eingelesen
+
+
+def _doppelte(dateien: list[str], lesen) -> list[str]:
+	"""Dateien, die dasselbe Dokument beschreiben wie eine andere (z. B. eine liegen gebliebene alte Kopie)."""
+	je_name = {}
+	for pfad in dateien:
+		doc = lesen(pfad)
+		je_name.setdefault((doc["doctype"], doc["name"]), []).append(pfad)
+	return sorted(p for liste in je_name.values() if len(liste) > 1 for p in liste)
 
 
 def _eigene_dateien() -> list[str]:

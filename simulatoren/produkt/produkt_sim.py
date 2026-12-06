@@ -66,12 +66,19 @@ FUNKTIONSNAMEN = {**GRUNDFUNKTIONEN, **{f["schluessel"]: f["name"] for f in KATA
 # Bereich jeder Funktion, falls sie Zusatzfunktion ist (Grundfunktionen des Katalogs: keiner, also „Weitere Funktionen“)
 HEIMAT = {f: ZUSATZFUNKTIONEN.get(f) for f in FUNKTIONSNAMEN}
 MODELLE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5"}
+# Ausgabepreis in US-Dollar je Million Token wie im Produkt (src/lib/smart/preise.ts); Grundlage der Warnung beim Modellwechsel
+AUSGABEPREIS = {"claude-haiku-5-5": 0.5, "claude-sonnet-5-5": 10, "claude-opus-5-5": 20}
 EU_REGIONEN = {"eu-central-1", "eu-central-2", "eu-west-1", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2"}
 # Grundfassung der Anweisungen wörtlich wie im Produkt (src/lib/smart/schleife/anweisungen-v1.ts, ANWEISUNGEN_V1)
 ANWEISUNG_1 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "anweisung_v1.txt"), encoding="utf-8").read()
 
 lock = threading.Lock()
 zustand: dict = {}
+
+
+def vorlauf_gueltig(wert) -> bool:
+	"""Vorlauf der Ankündigung (platform.maintenance_lead_hours): ganze Stunden von 1 bis 168."""
+	return isinstance(wert, int) and not isinstance(wert, bool) and 1 <= wert <= 168
 
 
 def jetzt() -> dt.datetime:
@@ -162,7 +169,7 @@ def anschrift_fehler(d: dict) -> str | None:
 
 def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> None:
 	zustand.clear()
-	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "vorlauf": 24, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
+	zustand.update({"mandanten": {}, "nutzung": {}, "neuigkeiten": {}, "wartung": None, "stoerung": 0, "nur_lesen": [], "rechnungen": {}})
 	zustand.update(
 		{
 			"pakete": {
@@ -179,6 +186,7 @@ def zuruecksetzen(anzahl: int | None = None, nummer_ab: int | None = None) -> No
 				"plans.change_on": {"wert": "any_day", "stand": 0, "geaendert_am": None},
 				"mail.blocked_domains": {"wert": ["azav-pilot.de"], "stand": 0, "geaendert_am": None},
 				"startseite.wetter": {"wert": False, "stand": 0, "geaendert_am": None},
+				"platform.maintenance_lead_hours": {"wert": 24, "stand": 0, "geaendert_am": None},
 			},
 		}
 	)
@@ -245,6 +253,7 @@ def pakete_uebersicht() -> dict:
 	zahl_je_paket = {k: sum(1 for m in zustand["mandanten"].values() if m["paket"]["aktuell"] == k) for k in PAKETE}
 	grund = zustand["grund"]["liste"]
 	return {
+		"altbestand": zustand.get("altbestand", 0),
 		"grundfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": HEIMAT[f]} for f in grund],
 		"zusatzfunktionen": [{"schluessel": f, "name": FUNKTIONSNAMEN[f], "gruppe": HEIMAT[f]} for f in FUNKTIONSNAMEN if f not in grund],
 		"grundfunktionen_geplant": zustand["grund"]["geplant"],
@@ -270,6 +279,12 @@ def ki_stand() -> dict:
 
 def anweisungen() -> list:
 	return [*zustand["anweisungen"], {"nummer": 1, "text": ANWEISUNG_1, "notiz": None, "erstellt_am": None, "ergebnis": None}]
+
+
+def modellwechsel(von: str, nach: str) -> dict:
+	"""Wie das Produkt (vergleicheModelle): Verhältnis der Ausgabepreise, eine Nachkommastelle."""
+	alt, neu = AUSGABEPREIS.get(von, 20), AUSGABEPREIS.get(nach, 20)
+	return {"von": von, "nach": nach, "teurer": neu > alt, "faktor": 1 if not alt else round(neu / alt, 1)}
 
 
 def pruefstand_bewerten(p: dict) -> dict:
@@ -423,9 +438,14 @@ class Handler(BaseHTTPRequestHandler):
 			eintrag = zustand["neuigkeiten"].get(t[1])
 			if not eintrag:
 				return self.fehler(404, "nicht_gefunden", "Eintrag unbekannt")
-			if t[2] == "entwurf" and eintrag["zustand"] != "zurueckgezogen":
-				return self.fehler(409, "nicht_zurueckgezogen", "Nur ein zurückgezogener Eintrag wird wieder Entwurf")
-			eintrag["zustand"] = {"veroeffentlichen": "veroeffentlicht", "zurueckziehen": "zurueckgezogen", "entwurf": "entwurf"}[t[2]]
+			# Übergänge wie im Produkt (changelog/entries.ts); schon im Zielzustand: 200 (Wiederholung eines Auftrags)
+			uebergang = {"veroeffentlichen": ("entwurf", "veroeffentlicht"), "zurueckziehen": ("veroeffentlicht", "zurueckgezogen"), "entwurf": ("zurueckgezogen", "entwurf")}
+			if t[2] not in uebergang:
+				return self.fehler(404, "nicht_gefunden", "Unbekannte Aktion")
+			von, nach = uebergang[t[2]]
+			if eintrag["zustand"] not in (von, nach):
+				return self.fehler(409, "falscher_zustand", f"Aus „{eintrag['zustand']}“ geht „{t[2]}“ nicht")
+			eintrag["zustand"] = nach
 			return self.antwort(200, eintrag)
 		if t == ["wartung"] and methode == "PUT":
 			beginn, ende = dt.datetime.fromisoformat(d["beginn"]), dt.datetime.fromisoformat(d["ende"])
@@ -438,10 +458,12 @@ class Handler(BaseHTTPRequestHandler):
 			if len(hinweis) > 200 or EMAIL_IM_TEXT.search(hinweis) or TELEFON.search(hinweis):
 				return self.fehler(422, "ungueltig", "Hinweis zu lang oder mit Kontaktdaten")
 			# Vorlauf der Ankündigung: Einstellung der Plattform, 1 bis 168 Stunden; ohne Angabe bleibt sie
-			vorlauf = d.get("vorlauf_stunden", zustand["vorlauf"])
-			if isinstance(vorlauf, bool) or not isinstance(vorlauf, int) or not 1 <= vorlauf <= 168:
+			einstellung = zustand["einstellungen"]["platform.maintenance_lead_hours"]
+			vorlauf = d.get("vorlauf_stunden", einstellung["wert"])
+			if not vorlauf_gueltig(vorlauf):
 				return self.fehler(422, "ungueltig", "Vorlauf zwischen 1 und 168 Stunden")
-			zustand["vorlauf"] = vorlauf
+			if vorlauf != einstellung["wert"]:
+				einstellung.update({"wert": vorlauf, "stand": einstellung["stand"] + 1, "geaendert_am": iso(jetzt())})
 			zustand["wartung"] = {"beginn": d["beginn"], "ende": d["ende"], "hinweis": d.get("hinweis", ""), "vorlauf_stunden": vorlauf}
 			return self.antwort(200, zustand["wartung"])
 		if t == ["wartung"] and methode == "DELETE":
@@ -523,7 +545,9 @@ class Handler(BaseHTTPRequestHandler):
 			if not isinstance(d.get("pruefstand"), dict):
 				return self.fehler(422, "ungueltig", "Der Bericht des Prüfstands fehlt")
 			einzeln = pruefstand_einzeln(d["pruefstand"])
-			return self.antwort(200, {"gruen": all(e["erfuellt"] for e in einzeln), "pruefungen": einzeln})
+			faelle = d["pruefstand"].get("faelle")
+			faelle = faelle if isinstance(faelle, int) and not isinstance(faelle, bool) else 0
+			return self.antwort(200, {"gruen": all(e["erfuellt"] for e in einzeln), "faelle": faelle, "pruefungen": einzeln})
 		if t == ["ki", "anweisungen"] and methode == "GET":
 			return self.antwort(200, {"aktuell": anweisungen()[0]["nummer"], "fassungen": anweisungen()})
 		if t == ["ki", "anweisungen"] and methode == "POST":
@@ -548,6 +572,7 @@ class Handler(BaseHTTPRequestHandler):
 			"plans.change_on": lambda w: w in ("any_day", "month_start"),
 			"mail.blocked_domains": lambda w: isinstance(w, list) and len(w) <= 50 and len(set(w)) == len(w) and all(isinstance(x, str) and DOMAIN.match(x) for x in w),
 			"startseite.wetter": lambda w: isinstance(w, bool),
+			"platform.maintenance_lead_hours": vorlauf_gueltig,
 		}[schluessel]
 		if not gueltig(wert):
 			return self.fehler(422, "ungueltig", f"Wert für {schluessel} ungültig")
@@ -582,10 +607,21 @@ class Handler(BaseHTTPRequestHandler):
 			and sorted(ziel_funktionen(k)) == sorted(neu[k]["zusatzfunktionen"])
 		)
 		grund_gleich = grund == sorted(ziel_grund())
-		if grund_gleich and all(gleich(k) for k in PAKETE):
+		unveraendert = grund_gleich and all(gleich(k) for k in PAKETE)
+		vorziehen = d["ab"] == "sofort" and (zustand["grund"]["geplant"] or any(zustand["pakete"][k]["geplant"] for k in PAKETE))
+		if unveraendert and not vorziehen:
 			return self.antwort(200, pakete_uebersicht())
 		if any(zustand["pakete"][k]["stand"] != neu[k]["stand"] for k in PAKETE):
 			return self.fehler(409, "stand_veraltet", "Die Pakete wurden inzwischen geändert")
+		if unveraendert:
+			# „Gilt ab: Sofort“ ohne andere Haken: geplante Inhalte gelten ab heute
+			if zustand["grund"]["geplant"]:
+				zustand["grund"].update({"liste": zustand["grund"]["geplant"]["liste"], "geplant": None})
+			for k in PAKETE:
+				p = zustand["pakete"][k]
+				if p["geplant"]:
+					p.update({"zusatzfunktionen": p["geplant"]["zusatzfunktionen"], "geplant": None, "stand": p["stand"] + 1})
+			return self.antwort(200, pakete_uebersicht())
 		if not grund_gleich:
 			# Andere Grundfunktionen ändern alle drei Pakete
 			if d["ab"] == "sofort":
@@ -637,8 +673,10 @@ class Handler(BaseHTTPRequestHandler):
 		if neu["aktiv"] and neu["anbieter"] == "bedrock":
 			return self.fehler(409, "ki_bedrock_zugang_fehlt", "Zum Einschalten fehlt der Zugang zu AWS Bedrock")
 		zustand["ki_schluessel"].update(schluessel_neu)
+		vorher = (alt or {}).get("modell")  # wie im Produkt: erst ab dem zweiten Speichern
 		zustand["ki"] = {**neu, "stand": str(uuid.uuid4())}
-		return self.antwort(200, ki_stand())
+		# Nur in der Antwort auf das Speichern: Grundlage der Kostenwarnung beim Modellwechsel
+		return self.antwort(200, {**ki_stand(), "modellwechsel": modellwechsel(vorher, neu["modell"]) if vorher and vorher != neu["modell"] else None})
 
 	def anweisung(self, basis: int, text: str, notiz, herkunft: dict):
 		liste = anweisungen()

@@ -1,4 +1,4 @@
-"""Plattform-Einstellungen (Regeln für Pakete, gesperrte E-Mail-Domains, Wetter) gegen den Simulator des Produkts."""
+"""Plattform-Einstellungen (Regeln für Pakete, gesperrte E-Mail-Domains, Wetter, Vorlauf der Aktualisierung) gegen den Simulator."""
 
 import os
 from unittest.mock import patch
@@ -48,7 +48,22 @@ class TestPlattformEinstellungen(IntegrationTestCase):
 		self.assertEqual(m.paketwechsel_ab, "Ab jedem Tag ab heute")
 		self.assertEqual([z.domain for z in m.domains], ["azav-pilot.de"])
 		self.assertEqual((m.wetter, m.wetter_hinweis), ("Aus", "Es gilt die Voreinstellung (aus)."))
+		self.assertEqual(m.vorlauf_stunden, 24)
 		self.assertEqual(m.uebergabe, "Im Produkt")
+
+	def test_vorlauf_der_ankuendigung(self):
+		m = maske()
+		m.vorlauf_stunden = 72
+		m.save()
+		[auftrag] = alle_ausfuehren("einstellung")
+		self.assertEqual((auftrag.status, auftrag.kundennummer), ("Erledigt", "platform.maintenance_lead_hours"))
+		self.assertEqual(produkt("GET", "/einstellungen/platform.maintenance_lead_hours")["wert"], 72)
+		for falsch in (0, 169):
+			m = maske()
+			m.vorlauf_stunden = falsch
+			with self.assertRaises(frappe.ValidationError) as fall:
+				m.save()
+			self.assertIn("Bitte ganze Stunden von 1 bis 168 angeben.", str(fall.exception))
 
 	def test_wetter_einschalten(self):
 		m = maske()
@@ -72,13 +87,21 @@ class TestPlattformEinstellungen(IntegrationTestCase):
 		self.assertEqual(produkt("GET", "/einstellungen/mail.blocked_domains")["wert"], ["azav-pilot.de", "beispiel.de"])
 		self.assertEqual(produkt("GET", "/einstellungen/startseite.wetter")["stand"], 0)
 
+	def test_lesen_ohne_neues_laesst_die_maske_unberuehrt(self):
+		plattform_einstellungen.abholen()
+		vorher = maske().modified
+		self.assertFalse(plattform_einstellungen.abholen())
+		self.assertEqual(maske().modified, vorher)
+
 	def test_domain_pruefen(self):
 		m = maske()
 		m.append("domains", {"domain": "keine-domain"})
-		self.assertRaises(frappe.ValidationError, m.save)
+		with self.assertRaisesRegex(frappe.ValidationError, "Bitte eine Domain wie „beispiel.de“ angeben."):
+			m.save()
 		m = maske()
 		m.append("domains", {"domain": "AZAV-pilot.de"})
-		self.assertRaises(frappe.ValidationError, m.save)
+		with self.assertRaisesRegex(frappe.ValidationError, "Diese Domain ist schon gesperrt."):
+			m.save()
 		m = maske()
 		m.set("domains", [{"domain": f"d{i}.de"} for i in range(51)])
 		self.assertRaises(frappe.ValidationError, m.save)

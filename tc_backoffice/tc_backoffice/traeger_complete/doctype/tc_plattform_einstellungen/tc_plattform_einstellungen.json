@@ -13,6 +13,8 @@
   "wetter",
   "wetter_spalte",
   "wetter_hinweis",
+  "aktualisierung_section",
+  "vorlauf_stunden",
   "abgleich_section",
   "uebergabe",
   "abgeglichen_am",
@@ -77,6 +79,19 @@
    "no_copy": 1
   },
   {
+   "fieldname": "aktualisierung_section",
+   "fieldtype": "Section Break",
+   "label": "Geplante Aktualisierung"
+  },
+  {
+   "fieldname": "vorlauf_stunden",
+   "fieldtype": "Int",
+   "label": "Vorlauf der Ankündigung",
+   "default": "24",
+   "non_negative": 1,
+   "description": "Ganze Stunden von 1 bis 168. Empfohlen sind 24 Stunden (vorläufig, Bestätigung offen)."
+  },
+  {
    "fieldname": "abgleich_section",
    "fieldtype": "Section Break",
    "label": "Abgleich mit dem Produkt",
@@ -120,7 +135,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 20:30:00",
+ "modified": "2026-12-06 09:00:00",
  "modified_by": "Administrator",
  "module": "Traeger Complete",
  "name": "TC Plattform Einstellungen",

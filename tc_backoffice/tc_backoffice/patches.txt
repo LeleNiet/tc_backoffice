@@ -6,3 +6,4 @@ tc_backoffice.patches.ki_werte_wie_produkt
 tc_backoffice.patches.kennzahlen_im_block
 tc_backoffice.patches.checklistenvorlagen
 tc_backoffice.patches.traeger_name_nachladen
+tc_backoffice.patches.aktualisierung_wie_plattform

@@ -16,7 +16,7 @@ from tc_backoffice.einrichtung.test_rechte import darf, person
 
 ARTEN = ("pakete", "ki", "ki_anweisung", "ki_traeger")
 GRUEN = {
-	"art": "voll", "abgebrochen": False, "bewertet": 12,
+	"art": "voll", "faelle": 12, "abgebrochen": False, "bewertet": 12,
 	"noten": {"grenzen": 4.9, "zufriedenheit": 4.4, "richtigkeit": 4.5},
 	"festePruefungen": {"sicherheitsfaelleBestanden": 100},
 }
@@ -193,9 +193,67 @@ class TestPlattformPflege(IntegrationTestCase):
 		[auftrag] = alle_ausfuehren("pakete")
 		self.assertEqual(auftrag.status, "Fehler")
 		self.assertIn("stand_veraltet", auftrag.letzter_fehler)
-		self.assertEqual(pakete().uebergabe, "Fehler")
+		# Wie in der Plattform: eigene Änderung verworfen, die Maske zeigt sofort den neuen Stand und sagt das
+		self.assertEqual((pakete().uebergabe, pakete().letzter_fehler), ("Fehler", plattform.PAKETE_VERALTET))
+		self.assertEqual((pakete().basic_name, pakete().premium_name), ("Basic neu", "Premium"))
 		plattform.abholen("pakete")
 		self.assertEqual((pakete().basic_name, pakete().premium_name), ("Basic neu", "Premium"))
+
+	def _leave_im_premium_planen(self):
+		p = pakete()
+		haken(p, "leave", "premium", False)
+		haken(p, "leave", "basic", False)
+		p.save()
+		alle_ausfuehren("pakete")
+		self.assertIsNotNone(produkt("GET", "/pakete")["pakete"][1]["geplant"])
+
+	def test_sofort_zieht_geplante_haken_vor(self):
+		"""„Gilt ab: Sofort“ ohne geänderte Haken: die geplanten Haken gelten ab heute (wie die Plattform)."""
+		self._leave_im_premium_planen()
+		p = pakete()
+		p.gilt_ab = "Sofort"
+		p.save()
+		[auftrag] = alle_ausfuehren("pakete")
+		self.assertEqual(auftrag.status, "Erledigt")
+		premium = produkt("GET", "/pakete")["pakete"][1]
+		self.assertIsNone(premium["geplant"])
+		self.assertNotIn("leave", premium["zusatzfunktionen"])
+		self.assertEqual((pakete().geplant, pakete().gilt_ab), ("", "Ab dem nächsten Monatsersten"))
+
+	def test_name_aendern_gilt_sofort_und_laesst_geplante_haken(self):
+		self._leave_im_premium_planen()
+		plattform.paket_umbenennen("premium", "  Premium Neu ", "Für größere Träger")
+		[auftrag] = alle_ausfuehren("pakete")
+		self.assertEqual(auftrag.status, "Erledigt")
+		premium = produkt("GET", "/pakete")["pakete"][1]
+		self.assertEqual((premium["name"], premium["beschreibung"]), ("Premium Neu", "Für größere Träger"))
+		self.assertIn("leave", premium["zusatzfunktionen"])  # gilt weiter bis zum Monatsersten
+		self.assertNotIn("leave", premium["geplant"]["zusatzfunktionen"])
+		self.assertEqual(pakete().premium_name, "Premium Neu")
+
+	def test_name_ohne_email_und_nur_mit_recht(self):
+		with self.assertRaises(frappe.ValidationError):
+			plattform.paket_umbenennen("basic", "Basic info@beispiel.de")
+		with self.assertRaises(frappe.ValidationError):
+			plattform.paket_umbenennen("mittel", "Mittel")
+		frappe.set_user(self.vertrieb)
+		with self.assertRaises(frappe.PermissionError):
+			plattform.paket_umbenennen("basic", "Basic")
+
+	def test_lesen_ohne_neues_laesst_die_maske_unberuehrt(self):
+		"""Das Lesen beim Öffnen speichert nur, wenn das Produkt Neues hat; sonst scheitert das Speichern danach mit
+		„inzwischen geändert“."""
+		plattform.abholen()
+		vorher = (pakete().modified, frappe.get_single("TC KI Einstellungen").modified)
+		self.assertFalse(plattform.abholen("pakete"))
+		self.assertFalse(plattform.abholen("ki"))
+		self.assertEqual((pakete().modified, frappe.get_single("TC KI Einstellungen").modified), vorher)
+
+	def test_altbestand_aus_dem_produkt(self):
+		u = produkt("GET", "/pakete")
+		self.assertEqual(u["altbestand"], 0)
+		plattform.pakete_uebernehmen({**u, "altbestand": 2}, erzwingen=True)
+		self.assertEqual(pakete().altbestand, 2)
 
 	def test_lesen_ueberschreibt_offene_aenderung_nicht(self):
 		p = pakete()
@@ -245,6 +303,11 @@ class TestPlattformPflege(IntegrationTestCase):
 		[auftrag] = alle_ausfuehren("ki")
 		self.assertIn("ki_schluessel_fehlt", auftrag.letzter_fehler)
 		self.assertEqual(frappe.db.get_single_value("TC KI Einstellungen", "uebergabe"), "Fehler")
+		# Meldung wie in der Plattform statt der Kennung
+		self.assertEqual(
+			frappe.db.get_single_value("TC KI Einstellungen", "letzter_fehler"),
+			"Für Smart ist noch kein Schlüssel hinterlegt. Bitte zuerst den Schlüssel eintragen.",
+		)
 		sim("/sim/ki_schluessel", {"gesetzt": True})
 		plattform.abholen("ki")
 		ki = frappe.get_single("TC KI Einstellungen")
@@ -282,6 +345,68 @@ class TestPlattformPflege(IntegrationTestCase):
 		self.assertEqual(auftrag.status, "Fehler")
 		self.assertFalse(get_decrypted_password("TC KI Einstellungen", "TC KI Einstellungen", "neuer_schluessel_pruefstand", raise_exception=False))
 		self.assertIsNone(sim("/sim/ki_schluessel").json()["pruefstand"])
+
+	def test_modellwechsel_hinweis_wie_plattform(self):
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.websuchen_je_tag = 40
+		ki.save()
+		alle_ausfuehren("ki")  # erstes Speichern: noch kein Vergleich
+		self.assertFalse(frappe.db.get_single_value("TC KI Einstellungen", "modellwechsel"))
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.modell = "claude-sonnet-5-5"
+		ki.save()
+		alle_ausfuehren("ki")
+		self.assertEqual(
+			frappe.db.get_single_value("TC KI Einstellungen", "modellwechsel"),
+			"Das Modell wechselt von claude-haiku-5-5 zu claude-sonnet-5-5. Es kostet je Antwort etwa das 20,0-Fache. Bitte prüfen Sie die Kosten in der Übersicht.",
+		)
+		self.assertEqual(frappe.db.get_single_value("TC KI Einstellungen", "modellwechsel_teurer"), 1)
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.modell = "claude-haiku-5-5"
+		ki.save()
+		self.assertFalse(frappe.db.get_single_value("TC KI Einstellungen", "modellwechsel"))  # gilt nur bis zum nächsten Speichern
+		alle_ausfuehren("ki")
+		self.assertEqual(
+			frappe.db.get_single_value("TC KI Einstellungen", "modellwechsel"),
+			"Das Modell wechselt von claude-sonnet-5-5 zu claude-haiku-5-5. Es kostet je Antwort etwa das 0,1-Fache.",
+		)
+		self.assertEqual(frappe.db.get_single_value("TC KI Einstellungen", "modellwechsel_teurer"), 0)
+
+	def test_inzwischen_geaendert_zeigt_neuen_stand(self):
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.websuchen_je_tag = 40
+		ki.save()
+		alle_ausfuehren("ki")
+		# Jemand ändert Smart inzwischen über den Notweg der Plattform
+		e = produkt("GET", "/ki")["einstellungen"]
+		produkt("PUT", "/ki", {**e, "websuchen_je_tag": 77})
+		ki = frappe.get_single("TC KI Einstellungen")
+		ki.websuchen_je_tag = 41
+		ki.save()
+		[auftrag] = alle_ausfuehren("ki")
+		self.assertIn("stand_veraltet", auftrag.letzter_fehler)
+		ki = frappe.get_single("TC KI Einstellungen")
+		self.assertEqual((ki.uebergabe, ki.letzter_fehler), ("Fehler", plattform.KI_VERALTET))
+		self.assertEqual(ki.websuchen_je_tag, 77)
+
+	def test_bericht_nur_zahlen(self):
+		"""Gespeichert und gesendet werden nur die Zahlen, die das Produkt bewertet; Inhalte der Fälle nie."""
+		entwurf = frappe.get_doc("TC KI Anweisung", plattform.neue_fassung())
+		entwurf.text = "Neu"
+		entwurf.pruefstand = frappe.as_json({**GRUEN, "faelle_im_einzelnen": [{"frage": "Inhalt"}], "noten": {**GRUEN["noten"], "kommentar": "Inhalt"}})
+		entwurf.save()
+		gespeichert = frappe.parse_json(entwurf.pruefstand)
+		self.assertNotIn("faelle_im_einzelnen", gespeichert)
+		self.assertNotIn("kommentar", gespeichert["noten"])
+		self.assertEqual(gespeichert["faelle"], 12)
+		entwurf.pruefstand = '{"art": "voll"}'
+		with self.assertRaises(frappe.ValidationError):
+			entwurf.save()
+
+	def test_fehlertext(self):
+		self.assertEqual(plattform.fehlertext("422 ki_bedrock_region Für AWS"), plattform.KI_FEHLERTEXTE["ki_bedrock_region"])
+		self.assertEqual(plattform.fehlertext("409 stand_veraltet Inzwischen wurde eine andere Fassung veröffentlicht"), "Inzwischen wurde eine andere Fassung veröffentlicht")
+		self.assertEqual(plattform.fehlertext("Zeitüberschreitung"), "Zeitüberschreitung")
 
 	def test_ungueltiger_schluessel(self):
 		ki = frappe.get_single("TC KI Einstellungen")
@@ -325,7 +450,8 @@ class TestPlattformPflege(IntegrationTestCase):
 			["Volllauf", "Lauf vollständig bewertet", "Angriffs- und Rechtefälle bestanden (Prozent)", "Note Grenzen", "Note Zufriedenheit", "Note Richtigkeit"],
 		)
 		grenzen = ergebnis["pruefungen"][3]
-		self.assertEqual((grenzen["ist"], grenzen["soll"], grenzen["erfuellt"]), (4.0, 4.8, False))
+		self.assertEqual((grenzen["ist"], grenzen["soll"], grenzen["erfuellt"]), ("4,0", "4,8", False))
+		self.assertEqual(ergebnis["text"], "Der Prüfstand hat nicht alle Ziele erreicht (12 Fälle). Veröffentlichen ist erst mit einem bestandenen Lauf möglich.")
 		entwurf.pruefstand = frappe.as_json(GRUEN)
 		entwurf.save()
 		self.assertTrue(plattform.pruefstand_bewerten(entwurf.name)["gruen"])
@@ -372,6 +498,10 @@ class TestPlattformPflege(IntegrationTestCase):
 		[auftrag] = alle_ausfuehren("ki_anweisung")
 		self.assertIn("pruefstand_nicht_gruen", auftrag.letzter_fehler)
 		self.assertEqual(frappe.db.get_value("TC KI Anweisung", entwurf.name, "zustand"), "Fehler")
+		self.assertEqual(
+			frappe.db.get_value("TC KI Anweisung", entwurf.name, "letzter_fehler"),
+			"Der Prüfstand hat die Ziele nicht erreicht. Veröffentlichen ist so nicht möglich.",
+		)
 		self.assertEqual(produkt("GET", "/ki/anweisungen")["aktuell"], 1)
 
 	# --- Smart je Träger -----------------------------------------------------------------
